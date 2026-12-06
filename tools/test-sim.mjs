@@ -28,7 +28,7 @@ function group(name, check, controls) { groups.push({ name, check, controls }); 
 
 /** a sim in the grey-box yard with no props unless asked; over = content override */
 function mk(over, opts = {}) { return createSim({ seed: opts.seed ?? 1, room: opts.room || greybox(), content: over, props: opts.props || { dummy: false, pitcher: false }, loadout: opts.loadout }); }
-const I = (sim, o = {}) => ({ ...NO_INPUT, ax: sim.player.x + 100, ay: sim.player.y - 10, ...o });
+const I = (sim, o = {}) => ({ ...NO_INPUT, ax: sim.player.x + 100, ay: sim.player.y - LIFT, ...o });
 function steps(sim, n, f) { const log = []; for (let k = 0; k < n; k++) { const ev = sim.step(f ? f(sim, k) : I(sim)); for (const e of ev) log.push({ ...e, ws: sim.worldSteps }); } return log; }
 const first = (log, type, pred) => log.find((e) => e.type === type && (!pred || pred(e)));
 const all = (log, type) => log.filter((e) => e.type === type);
@@ -38,6 +38,7 @@ const kill = (sim, s) => { if (s.alive) { s.alive = false; sim.hostileN--; } };
 /** a room of open turf with no props, for clean geometry */
 function openRoom(tw = 34, th = 20) { const r = makeRoom('open', tw, th); fillTiles(r, 0, 0, tw, 1, SOLID.WALL); fillTiles(r, 0, th - 1, tw, 1, SOLID.WALL); fillTiles(r, 0, 0, 1, th, SOLID.WALL); fillTiles(r, tw - 1, 0, 1, th, SOLID.WALL); r.spawn = { x: 150, y: 200 }; return r; }
 const ref = DEFAULTS; // the data the sim must obey; controls perturb what the sim runs, never this
+const LIFT = ref.bram.chestLift; // the height everything fights at: swings, aims and shots (never a literal here)
 
 // =====================================================================================================================
 // 1. lint: no nondeterministic maths or clocks in sim, world or content code
@@ -194,20 +195,20 @@ function immunityCheck(fault) {
   const R = ref.bram.roll;
   for (let k = 1; k <= R.ticks; k++) {
     const sim = mk(fault); let s = null;
-    for (let t = 1; t <= k; t++) { if (t === k) { const p = sim.player; s = shotAt(sim, 'hard', p.x, p.y - 10); } sim.step(I(sim, { roll: t === 1, mx: 1 })); }
+    for (let t = 1; t <= k; t++) { if (t === k) { const p = sim.player; s = shotAt(sim, 'hard', p.x, p.y - LIFT); } sim.step(I(sim, { roll: t === 1, mx: 1 })); }
     kill(sim, s); sim.step(I(sim));
     eq(sim.player.hp < ref.bram.hp, k > R.immune, `roll tick ${k}: hurt`);
   }
   const H = ref.bram.hurt.immune;
   for (const [gap, want] of [[H - 1, false], [H + 1, true]]) { // world freeze of 7 holds the clock: count world steps
-    const sim = mk(fault); let s = shotAt(sim, 'hard', sim.player.x, sim.player.y - 10); sim.step(I(sim)); eq(sim.player.hp, ref.bram.hp - 1, 'first hit');
+    const sim = mk(fault); let s = shotAt(sim, 'hard', sim.player.x, sim.player.y - LIFT); sim.step(I(sim)); eq(sim.player.hp, ref.bram.hp - 1, 'first hit');
     let n = 0; while (n < gap) { const w = sim.worldSteps; sim.step(I(sim)); if (sim.worldSteps > w) n++; }
-    s = shotAt(sim, 'hard', sim.player.x, sim.player.y - 10); sim.step(I(sim)); kill(sim, s);
+    s = shotAt(sim, 'hard', sim.player.x, sim.player.y - LIFT); sim.step(I(sim)); kill(sim, s);
     eq(sim.player.hp === ref.bram.hp - 2, want, `second hit ${gap} world steps later`);
   }
   for (let k = 1; k <= ref.bram.shove.ticks + 1; k++) {
     const sim = mk(fault); let s = null;
-    for (let t = 1; t <= k; t++) { if (t === k) s = shotAt(sim, 'hard', sim.player.x, sim.player.y - 10); sim.step(I(sim, { shove: t === 1 })); }
+    for (let t = 1; t <= k; t++) { if (t === k) s = shotAt(sim, 'hard', sim.player.x, sim.player.y - LIFT); sim.step(I(sim, { shove: t === 1 })); }
     kill(sim, s); sim.step(I(sim));
     eq(sim.player.hp < ref.bram.hp, k > ref.bram.shove.ticks, `shove tick ${k}: hurt`);
   }
@@ -226,7 +227,7 @@ function parryCheck(fault) {
   function tryAt(t, d, a, kind = 'gold') {
     const sim = mk(fault, { room: openRoom() }); let s = null, got = '';
     for (let k = 1; k <= 30; k++) {
-      if (k === t) { const p = sim.player; s = shotAt(sim, kind, p.x + dcos(a) * d, p.y - 10 + dsin(a) * d); }
+      if (k === t) { const p = sim.player; s = shotAt(sim, kind, p.x + dcos(a) * d, p.y - LIFT + dsin(a) * d); }
       const ev = sim.step(I(sim, { swing: k === 1 }));
       for (const e of ev) if (e.type === 'parry' || e.type === 'scuff') got = got || e.type;
       if (k === t && s && s.alive && !s.friendly) kill(sim, s);
@@ -250,7 +251,7 @@ function parryCheck(fault) {
   eq(tryAt(late, 12, 0, 'hard'), '', 'a hard shot cannot be scuffed');
   { // the slug: speed x2.2 (at least 4), aimed at the enemy that fired it, makes one shell, cuts the shove cooldown
     const sim = mk(fault, { room: openRoom() }); const ei = sim.spawn('surveyor', 300, 200); sim.player.ammo = 0; sim.player.shoveCd = 200;
-    const s = spawnShot(sim, 'gold', sim.player.x + 34, sim.player.y - 10, Math.PI, 1.7, 4, false, ei);
+    const s = spawnShot(sim, 'gold', sim.player.x + 34, sim.player.y - LIFT, Math.PI, 1.7, 4, false, ei);
     let log = []; for (let k = 0; k < 8; k++) for (const e of sim.step(I(sim, { swing: k === 0 }))) log.push({ ...e });
     const pr = first(log, 'parry'); need(pr, 'orb from a surveyor not parried'); eq(pr.d, ei, 'slug seeks the enemy that fired it');
     near(Math.sqrt(s.vx * s.vx + s.vy * s.vy), Math.max(P.minSpeed, 1.7 * P.speedMul), 1e-9, 'slug speed');
@@ -260,7 +261,7 @@ function parryCheck(fault) {
   }
   { // the scuff: orb gone, Bram unhurt, and nothing more: no slug, no shells, no stun, no freeze, a stop of at most scuffStop
     const sim = mk(fault, { room: openRoom() }); const ei = sim.spawn('surveyor', 300, 200); sim.player.ammo = 0; sim.player.shoveCd = 200;
-    const o = spawnShot(sim, 'gold', sim.player.x + 12, sim.player.y - 10, Math.PI, 1.7, 4, false, ei); const serial = o.id;
+    const o = spawnShot(sim, 'gold', sim.player.x + 12, sim.player.y - LIFT, Math.PI, 1.7, 4, false, ei); const serial = o.id;
     let log = [], maxStop = 0; for (let k = 0; k < 20; k++) { for (const e of sim.step(I(sim, { swing: k === 0, ax: sim.player.x + 100 }))) log.push({ ...e }); if (sim.player.stop > maxStop) maxStop = sim.player.stop; }
     const sc = first(log, 'scuff'); need(sc, 'no scuff'); eq(sc.n, serial, 'scuff carries the shot serial'); need(first(log, 'shot_end', (e) => e.n === 5), 'shot_end reason 5');
     eq(first(log, 'parry'), undefined, 'no parry'); eq(sim.shots.some((s) => s.alive && s.kind === 'slug'), false, 'no slug'); eq(sim.player.ammo, 0, 'no shells');
@@ -269,7 +270,7 @@ function parryCheck(fault) {
     eq(sim.player.shoveCd >= 200 - 20, true, 'no shove cooldown cut');
   }
   { // the shove through a gold orb is still a perfect parry
-    const sim = mk(fault, { room: openRoom() }); spawnShot(sim, 'gold', sim.player.x + 10, sim.player.y - 10, Math.PI, 1.7, 4, false, -1);
+    const sim = mk(fault, { room: openRoom() }); spawnShot(sim, 'gold', sim.player.x + 10, sim.player.y - LIFT, Math.PI, 1.7, 4, false, -1);
     const log = steps(sim, 6, (s, k) => I(s, { shove: k === 0 })); need(first(log, 'parry', (e) => e.k === 'shove'), 'shove parry'); eq(first(log, 'scuff'), undefined, 'a shove never scuffs');
   }
   return `reach ${R}, sweet band ${R - P.sweet}..${R}, half ${(S.half + P.halfPad)} deg, window wind ${W - P.windTicks + 1}..active ${W + A}`;
@@ -490,17 +491,17 @@ function surveyorCheck(fault) {
   // tokenHold counts the volley tick: the token frees on its tokenHold-th tick, so the next plant comes tokenHold - 1 world steps after the volley
   if (ref.surveyor.tokenHold > 0) eq(minGap, ref.surveyor.tokenHold - 1, `next plant after a volley (world steps), tokenHold ${ref.surveyor.tokenHold}`);
   // its own orb, struck back, stuns it
-  const s3 = mk(fault, { room: openRoom() }); const e3 = s3.spawn('surveyor', 300, 190); const o = spawnShot(s3, 'gold', s3.player.x + 34, s3.player.y - 10, Math.PI, 1.7, 4, false, e3);
+  const s3 = mk(fault, { room: openRoom() }); const e3 = s3.spawn('surveyor', 300, 190); const o = spawnShot(s3, 'gold', s3.player.x + 34, s3.player.y - LIFT, Math.PI, 1.7, 4, false, e3);
   const l3 = steps(s3, 120, (s, k) => I(s, { swing: k === 0 })); const st = first(l3, 'enemy_stun'); need(st, 'no stun'); eq(st.n, K.stun, 'stun ticks');
   // crowded (round 3): Bram held inside keepMin; it backs away while it waits, then plants where it stands after `crowd` move ticks in a
   // row and runs its normal volley; the orbs start no nearer than lensNear to his chest
   { const s4 = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), e4i = s4.spawn('surveyor', 200, 200), e4 = s4.enemies[e4i]; let firstIn = -1, plantAt = -1, backing = 0, waited = 0, orbs = [];
     for (let k = 0; k < 400 && orbs.length < K.orbs.n; k++) {
       const p = s4.player, dx = e4.x - p.x, dy = e4.y - p.y, d = Math.sqrt(dx * dx + dy * dy), chase = d > 30 && e4.state === 'move';
-      const x0 = e4.x, y0 = e4.y, ev = s4.step(I(s4, { mx: chase ? Math.sign(Math.round(dx / d * 2)) : 0, my: chase ? Math.sign(Math.round(dy / d * 2)) : 0, ax: e4.x, ay: e4.y - 10 }));
+      const x0 = e4.x, y0 = e4.y, ev = s4.step(I(s4, { mx: chase ? Math.sign(Math.round(dx / d * 2)) : 0, my: chase ? Math.sign(Math.round(dy / d * 2)) : 0, ax: e4.x, ay: e4.y - LIFT }));
       if (e4.state === 'move' && e4.t > 1) { waited++; const nd = Math.sqrt((e4.x - p.x) ** 2 + (e4.y - p.y) ** 2), od = Math.sqrt((x0 - p.x) ** 2 + (y0 - p.y) ** 2); if (nd > od) backing++; }
       if (firstIn < 0 && e4.state === 'move' && e4.crowd === 1) firstIn = s4.worldSteps;
-      for (const q of ev) { if (q.type === 'enemy_state' && q.id === e4i && q.k === 'plant' && plantAt < 0) plantAt = s4.worldSteps; if (q.type === 'shot') { const sh = s4.shots[q.id]; orbs.push({ k: q.k, d: Math.sqrt((sh.x - sh.vx - p.x) ** 2 + (sh.y - sh.vy - (p.y - 10)) ** 2) }); } }
+      for (const q of ev) { if (q.type === 'enemy_state' && q.id === e4i && q.k === 'plant' && plantAt < 0) plantAt = s4.worldSteps; if (q.type === 'shot') { const sh = s4.shots[q.id]; orbs.push({ k: q.k, d: Math.sqrt((sh.x - sh.vx - p.x) ** 2 + (sh.y - sh.vy - (p.y - LIFT)) ** 2) }); } }
     }
     need(plantAt > 0, 'a crowded Surveyor never planted'); eq(plantAt - firstIn, K.crowd - 1, 'plants on its crowd-th move tick in a row with Bram inside keepMin');
     need(e4.crowded, 'the plant is marked crowded'); need(backing >= waited * 0.8, `it backs away while it waits (${backing} of ${waited} ticks)`);
@@ -576,11 +577,11 @@ function yardCheck(fault) {
   }
   { // the safe room: a hit at 1 health plays out in full (event, freeze, immunity) and takes nothing; at 2 health a hit still costs 1
     const room = openRoom(); room.safe = true; const sim = createSim({ seed: 1, room, content: over, props: { dummy: false, pitcher: false }, loadout: { hp: 2 } }); if (f.patch) f.patch(sim);
-    const hitNow = () => { const s = spawnShot(sim, 'hard', sim.player.x, sim.player.y - 10, 0, 0, 4, false, -1); s.vx = s.vy = 0; s.warn = 99; const ev = []; for (let k = 0; k < 12; k++) for (const e of sim.step(I(sim))) ev.push({ ...e }); return ev; };
+    const hitNow = () => { const s = spawnShot(sim, 'hard', sim.player.x, sim.player.y - LIFT, 0, 0, 4, false, -1); s.vx = s.vy = 0; s.warn = 99; const ev = []; for (let k = 0; k < 12; k++) for (const e of sim.step(I(sim))) ev.push({ ...e }); return ev; };
     let ev = hitNow(); let h = ev.find((e) => e.type === 'player_hurt'); need(h, 'no hurt at 2'); eq(h.n, 1, 'a hit at 2 health costs 1'); eq(sim.player.hp, 1, 'health 1');
     sim.player.immune = 0; ev = hitNow(); h = ev.find((e) => e.type === 'player_hurt'); need(h, 'the hit at 1 health still plays out (player_hurt)'); eq(h.n, 0, 'n = 0 at 1 health'); eq(sim.player.hp, 1, 'never the last pip'); eq(sim.over, null, 'not dead');
     need(ev.some((e) => e.type === 'freeze' && e.k === 'hurt'), 'the hurt freeze plays'); need(sim.player.immune > 0, 'immunity after the hit');
-    const r2 = openRoom(), s2 = createSim({ seed: 1, room: r2, content: over, props: { dummy: false, pitcher: false }, loadout: { hp: 1 } }); const sh = spawnShot(s2, 'hard', s2.player.x, s2.player.y - 10, 0, 0, 4, false, -1); sh.vx = sh.vy = 0; sh.warn = 99; s2.step(I(s2)); eq(s2.over, 'dead', 'outside a safe room the last pip goes');
+    const r2 = openRoom(), s2 = createSim({ seed: 1, room: r2, content: over, props: { dummy: false, pitcher: false }, loadout: { hp: 1 } }); const sh = spawnShot(s2, 'hard', s2.player.x, s2.player.y - LIFT, 0, 0, 4, false, -1); sh.vx = sh.vy = 0; sh.warn = 99; s2.step(I(s2)); eq(s2.over, 'dead', 'outside a safe room the last pip goes');
   }
   { // sim.alive: live hostile enemies, not the dummy, not one in die
     const sim = createSim({ seed: 1, room: yardRoom(), content: over, props: { dummy: true, pitcher: false } }); if (f.patch) f.patch(sim);
@@ -659,8 +660,8 @@ group('hit-stop', stopCheck, [
 const longBurn = (fault) => (c) => { if (typeof fault === 'function') fault(c); else if (fault) { const m = makeContent(fault); c.fire = m.fire; c.sim = m.sim; } c.fire.burnMin = c.fire.burnMax = c.fire.playerGrace + 100; };
 function fairCheck(fault) {
   { // a shot that appears on top of Bram is unfair; one that flies 100 px is not
-    const s1 = mk(fault, { room: openRoom() }); shotAt(s1, 'hard', s1.player.x, s1.player.y - 10).warn = 0; s1.step(I(s1)); eq(s1.fair.unfair, 1, 'a shot seen for 0 ticks');
-    const s2 = mk(fault, { room: openRoom() }); const s = spawnShot(s2, 'hard', s2.player.x + 100, s2.player.y - 10, Math.PI, 1.7, 4, false, -1); s.warn = 0;
+    const s1 = mk(fault, { room: openRoom() }); shotAt(s1, 'hard', s1.player.x, s1.player.y - LIFT).warn = 0; s1.step(I(s1)); eq(s1.fair.unfair, 1, 'a shot seen for 0 ticks');
+    const s2 = mk(fault, { room: openRoom() }); const s = spawnShot(s2, 'hard', s2.player.x + 100, s2.player.y - LIFT, Math.PI, 1.7, 4, false, -1); s.warn = 0;
     for (let k = 0; k < 90 && s2.player.hp === ref.bram.hp; k++) s2.step(I(s2)); eq(s2.player.hp, ref.bram.hp - 1, 'the far shot lands'); eq(s2.fair.unfair, 0, 'a shot seen for ~55 ticks is fair');
   }
   { // trapped: Bram in the middle of a burning field
@@ -745,7 +746,7 @@ function heapChild(mode) {
   const inp = { ...NO_INPUT, ax: 0, ay: 0 }, leak = [], gc = globalThis.gc; let junk = null, junkSum = 0;
   const drive = (k) => { // a scripted player: circles, swings, fires, rolls and shoves on fixed beats, aims round the clock
     const ph = k % 240; inp.mx = ph < 60 ? 1 : ph < 120 ? 0 : ph < 180 ? -1 : 0; inp.my = ph < 60 ? 0 : ph < 120 ? 1 : ph < 180 ? 0 : -1;
-    inp.ax = sim.player.x + ((k * 7) % 160) - 80; inp.ay = sim.player.y - 10 + ((k * 13) % 160) - 80;
+    inp.ax = sim.player.x + ((k * 7) % 160) - 80; inp.ay = sim.player.y - LIFT + ((k * 13) % 160) - 80;
     inp.swing = k % 9 === 0; inp.fire = k % 41 === 0; inp.roll = k % 97 === 0; inp.shove = k % 301 === 0;
     sim.step(inp);
     if (mode === 'garbage') { junk = new Array(256).fill(k); junkSum += junk[k & 255]; } else if (mode === 'leak') leak.push([k, k + 1, k + 2, k + 3]);

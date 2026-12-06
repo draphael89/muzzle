@@ -24,7 +24,7 @@ export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32,
 const FLASH_T = { light: 3, third: 4, shove: 5, pellet: 2, burn: 2, blast: 2, detonation: 4, parry: 3, kill: 4, slug: 4, test: 2 };
 /** px from an enemy's feet to the top of its head, until the foes art exports a socket (NOT WIRED) */
 const HEAD = { surveyor: 42, dummy: 30, pitcher: 26 };
-const LIFT = 10; // chest height of shots, Bram's chest
+const LIFT = 14; // chest height of shots, Bram's chest (src/content/player/bram.js chestLift)
 const RID = (n) => R[n];
 
 // bit kinds: lit tumbling debris (particles) with a cel set; the last cel is the resting one

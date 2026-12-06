@@ -32,7 +32,7 @@ for (let t = 0; t < TICKS; t++) {
   const p = S.sim.player; let target = null, best = 1e9;
   for (const e of S.sim.enemies) if (e.alive && e.kind === 'surveyor' && e.state !== 'die') { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < best) { best = d; target = e; } }
   if (!target) { if (t % 400 === 0) S.spawn('surveyor', p.x + 120, p.y - 30); target = { x: p.x + 40, y: p.y }; best = 40; }
-  I.ax = target.x; I.ay = target.y - 10; const ph = Math.floor(t / 90) % 6;
+  I.ax = target.x; I.ay = target.y - C.bram.chestLift; const ph = Math.floor(t / 90) % 6;
   I.mx = best > 40 ? Math.sign(target.x - p.x) : ph === 3 ? 1 : 0; I.my = best > 40 ? Math.sign(target.y - p.y) : ph === 4 ? -1 : 0;
   I.swing = t % 21 === 0 && ph !== 5; I.fire = t % 47 === 0; I.roll = t % 131 === 0; I.shove = ph === 5 && t % 90 === 30;
   if (rnd() < 0.02) { I.ax = p.x + (rnd() - 0.5) * 200; I.ay = p.y + (rnd() - 0.5) * 200; }

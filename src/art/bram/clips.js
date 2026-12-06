@@ -2,6 +2,10 @@
 // hold is in sim TICKS (60 a second). The swing's phases are the sim's: wind 4 / active 5 / recover 9, and 6 / 6 / 14 for the third hit.
 import { VIEWS, STAND } from './pose.js';
 import { BALL, DOWN } from './maps.js';
+import * as VE from './views/e.js';
+
+/** whole typed poses by view and clip (the second pass). A view without one falls back to the offset tables below, on the same beat */
+const TYPED = { E: VE };
 
 const add = (q, dx = 0, dy = 0) => [q[0] + dx, q[1] + dy];
 const each = (fn) => Object.fromEntries(VIEWS.map((v) => [v, fn(v, STAND[v])]));
@@ -38,17 +42,17 @@ const STEP = {
 const STRIDE = [[4, 4], [2, 4], [-1, 4], [-4, 3], [-4, 1], [-1, 0], [2, 1], [4, 2]]; // profile: the ankle, from the hip
 // the scarf streams behind him: root, middle, tip for each tail
 const STREAM = {
-  S: [[[5, -20], [9, -23], [12, -26]], [[5, -19], [9, -20], [13, -22]]],
-  SE: [[[-5, -19], [-9, -22], [-13, -24]], [[-5, -18], [-10, -19], [-14, -19]]],
-  E: [[[-6, -19], [-11, -20], [-16, -19]], [[-6, -18], [-11, -17], [-15, -15]]],
-  NE: [[[-2, -15], [-5, -12], [-9, -10]], [[-1, -15], [-3, -10], [-6, -7]]],
-  N: [[[1, -15], [2, -11], [4, -7]], [[0, -15], [-1, -11], [-2, -8]]],
+  S: [[[5, -24], [9, -27], [12, -30]], [[5, -23], [9, -24], [13, -26]]],
+  SE: [[[-5, -23], [-9, -26], [-13, -28]], [[-5, -22], [-10, -23], [-14, -23]]],
+  E: [[[-6, -23], [-11, -24], [-16, -23]], [[-6, -22], [-11, -21], [-15, -19]]],
+  NE: [[[-2, -19], [-5, -16], [-9, -14]], [[-1, -19], [-3, -14], [-6, -11]]],
+  N: [[[1, -19], [2, -15], [4, -11]], [[0, -19], [-1, -15], [-2, -12]]],
 };
-const run = each((v, b) => BOB.map((bob, i) => {
+const run = each((v, b) => (TYPED[v] && TYPED[v].run) || BOB.map((bob, i) => {
   const [lx, ly] = LEAN[v], p = moved(b, { chest: [lx, ly + bob], head: [lx, ly + HEADB[i]], paw: [lx, ly + PAWB[i]] }), [fx, fy] = FLUTTER[v];
   p.legs = b.legs.map((l, n) => {
     const ph = (i + n * 4) % 8;
-    if (l.k) { const hip = [n ? -2 : 1, -7 + bob], a = add(hip, ...STRIDE[ph]); return { ...l, hip, a, k: [Math.round((hip[0] + a[0]) / 2) + 1, Math.round((hip[1] + a[1]) / 2)] }; }
+    if (l.k) { const hip = [n ? -2 : 1, -11 + bob], a = add(hip, ...STRIDE[ph]); return { ...l, hip, a, k: [Math.round((hip[0] + a[0]) / 2) + 1, Math.round((hip[1] + a[1]) / 2)] }; }
     return { ...l, hip: add(l.hip, 0, bob), x: l.x + STEP[v][ph][0], y: l.y + STEP[v][ph][1] };
   });
   p.tails = STREAM[v].map((t, j) => { const m = WAVE[(i + j * 2) % 8], w = WAVE[(i + j * 2 + 7) % 8]; return [add(t[0], lx, bob), add(t[1], lx + fx * Math.sign(m), fy * Math.sign(m)), add(t[2], lx + fx * w, fy * w)]; });
@@ -66,18 +70,20 @@ const roll = each((v, b) => {
 // ---- the cleaver: three swings. The trunk winds back, jumps along the aim and holds; the blade is drawn for the aim itself (see figure.js),
 // so one set of cels serves every direction. off = the blade's angle from the aim, reach = how far the paw is thrown, smear = the arc's stage.
 const SWINGS = {
-  swing1: { hold: [4, 2, 3, 4, 5], lunge: [-1, 3, 3, 1, 0], head: [-1, 3, 4, 2, 0], dip: [0, 1, 1, 2, 0], off: [115, -60, -75, -95, -110], reach: [4, 7, 7, 5, 4], smear: [-1, 0, 1, 2, -1], dir: -1, from: 65, hit: 1 },
-  swing2: { hold: [4, 2, 3, 4, 5], lunge: [-1, 3, 3, 1, 0], head: [-1, 3, 4, 2, 0], dip: [0, 1, 1, 2, 0], off: [-115, 60, 75, 95, 110], reach: [4, 7, 7, 5, 4], smear: [-1, 0, 1, 2, -1], dir: 1, from: -65, hit: 1 },
+  swing1: { hold: [4, 2, 3, 3, 3, 3], lunge: [-1, 3, 3, 1, 0, 0], head: [-1, 3, 4, 2, 1, 0], dip: [0, 1, 1, 2, 1, 0], off: [-115, 60, 75, 95, 110, 118], reach: [4, 7, 7, 5, 4, 4], smear: [-1, 0, 1, 2, -1, -1], dir: 1, from: -65, hit: 1 },
+  swing2: { hold: [4, 2, 3, 4, 5], lunge: [-1, 3, 3, 1, 0], head: [-1, 3, 4, 2, 0], dip: [0, 1, 1, 2, 0], off: [115, -60, -75, -95, -110], reach: [4, 7, 7, 5, 4], smear: [-1, 0, 1, 2, -1], dir: -1, from: 65, hit: 1 },
   swing3: { hold: [6, 2, 4, 6, 8], lunge: [-2, 4, 4, 2, 0], head: [-2, 4, 5, 2, 0], dip: [-1, 2, 2, 3, 0], off: [150, -100, -115, -130, -140], reach: [4, 9, 9, 5, 4], smear: [-1, 0, 1, 2, -1], dir: -1, from: 105, hit: 1 },
 };
-const swing = (s) => each((v, b) => s.hold.map((_, i) => {
+// a typed swing cel names only its own joints and blade; the arc it belongs to (direction, where it starts, where it lands) is the beat's
+const typedSwing = (s, cels) => cels.map((p) => (p.swing ? { ...p, swing: { ...p.swing, dir: s.dir, from: s.from, at: { off: s.off[s.hit], reach: s.reach[s.hit] }, wide: s.from > 90 || s.from < -90 } } : p));
+const swing = (s, name) => each((v, b) => (TYPED[v] && TYPED[v][name] ? typedSwing(s, TYPED[v][name]) : s.hold.map((_, i) => {
   const [fx, fy] = FWD[v], c = [fx * s.lunge[i], fy * s.lunge[i] + s.dip[i]], p = moved(b, { chest: c, head: [fx * s.head[i], fy * s.head[i] + s.dip[i]] }), [ax, ay] = FLUTTER[v];
-  p.swing = { sh: p.armC.p[0], pv: add([0, -12], ...c), off: s.off[i], reach: s.reach[i], stage: s.smear[i], dir: s.dir, from: s.from, at: { off: s.off[s.hit], reach: s.reach[s.hit] }, wide: s.from > 90 };
+  p.swing = { sh: p.armC.p[0], pv: add([0, -16], ...c), off: s.off[i], reach: s.reach[i], stage: s.smear[i], dir: s.dir, from: s.from, at: { off: s.off[s.hit], reach: s.reach[s.hit] }, wide: s.from > 90 };
   p.armC = null;
   const whip = [0, -2, 2, 1, 0][i]; p.tails = p.tails.map((t) => [t[0], t[1], add(t[2], ax * whip, ay * whip)]); // the scarf arrives late and overshoots
   if (i === 1 || i === 2) p.legs = p.legs.map((l, n) => (n ? l : l.k ? { ...l, a: add(l.a, fx * 2, 0), k: add(l.k, fx, 0) } : { ...l, x: l.x + fx * 2, y: l.y + Math.max(0, fy) })); // one foot goes with the blow
   return p;
-}));
+})));
 
 // ---- shove: a shoulder barge. Back a pixel, then the whole trunk goes four along the facing and the cleaver paw punches out ahead of it.
 const SHOVE = { hold: [2, 4, 4], lunge: [-1, 4, 2], head: [-1, 4, 3], paw: [-2, 7, 3], dip: [0, 1, 1] };
@@ -114,4 +120,4 @@ export const clips = {
   hurt: { loop: false, cels: cels(HURT.hold) },
   die: { loop: false, holdLast: true, cels: cels(DIE) },
 };
-export const DATA = { idle, run, roll, swing1: swing(SWINGS.swing1), swing2: swing(SWINGS.swing2), swing3: swing(SWINGS.swing3), shove, hurt, die };
+export const DATA = { idle, run, roll, swing1: swing(SWINGS.swing1, 'swing1'), swing2: swing(SWINGS.swing2, 'swing2'), swing3: swing(SWINGS.swing3, 'swing3'), shove, hurt, die };

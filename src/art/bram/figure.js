@@ -2,7 +2,7 @@
 // The gun arm is its own layer, drawn for the aim: the game puts it behind the body when he aims up the screen and over it otherwise.
 import { layer, stamp, over, cast, turnEdge, declutter, trim, islands, limb, blade, shaft, poly, bladeTip, crescent } from '../rig/index.js';
 import { K, P, KEEP, GP } from './kit.js';
-import { HEAD, TORSO, COLLAR, FOOT, HAND, STUB } from './maps.js';
+import { HEAD, TORSO, COLLAR, FOOT, HAND, STUB, HEADV, TORSOV, FOOTS } from './maps.js';
 import { BACK } from './pose.js';
 
 const LIMBS = new Set([P.legF, P.legN, P.armF, P.armN]);
@@ -10,12 +10,13 @@ const LIT = new Set([...LIMBS, P.collar, P.tail, P.blade, P.gun]); // parts the 
 
 function drawLeg(t, l, view) {
   const far = !!l.far, part = far ? P.legF : P.legN, lit = far ? 'k' : 'f';
-  if (l.k) { // profile: a short bent leg, thick at the hip, and a paw that points forward
-    limb(K, t, [l.hip, l.k, [l.a[0], l.a[1] + 1]], [2.6, 2.3, 2], [2.6, 2.2, 1.9], lit, far ? null : 'k', part, 1.2);
-    stamp(K, t, FOOT.side, l.a[0] - 2, l.a[1] + 1, { far, part: P.paw });
-  } else { // front and back: a stub, then the paw map with its sole row on y - 1
-    const m = FOOT[BACK.has(view) ? 'back' : 'front'];
-    limb(K, t, [l.hip, [l.x + 0.5, l.y - 2.5]], [2.6, 2.4], [2.6, 2.4], lit, far ? null : 'k', part, 1.3);
+  if (l.k) { // profile: hip, knee, ankle, thick at the hip, and a paw that meets the ground the way the pose says (l.f)
+    const foot = FOOTS[l.f || 'flat'];
+    limb(K, t, [l.hip, l.k, [l.a[0], l.a[1] + 1]], [2.6, 2.3, 1.8], [2.6, 2.2, 1.7], lit, far ? null : 'k', part, 1.2);
+    stamp(K, t, foot.m, l.a[0] + foot.at[0], l.a[1] + foot.at[1], { far, part: P.paw });
+  } else { // front and back: the leg down to the paw map (through a knee when the pose gives one), sole row on y - 1
+    const m = FOOT[BACK.has(view) ? 'back' : 'front'], top = [l.x + 0.5, l.y - 2.5];
+    limb(K, t, l.kn ? [l.hip, l.kn, top] : [l.hip, top], l.kn ? [2.6, 2.5, 2.3] : [2.6, 2.4], l.kn ? [2.6, 2.5, 2.3] : [2.6, 2.4], lit, far ? null : 'k', part, 1.3);
     stamp(K, t, m, l.x - 3, l.y - m.length, { far, part: P.paw, mirror: l.mirror });
   }
 }
@@ -50,7 +51,8 @@ export function drawGun(t, h, deg) {
   return [Math.floor(o[0] + Math.cos(r) * (8 * f + 3)), Math.floor(o[1] + Math.sin(r) * (8 * f + 3))];
 }
 function drawTails(t, tails) {
-  tails.forEach((pts, i) => limb(K, t, pts, [1.5, 1.4, 0.9], [1.5, 1.3, 0.9], i ? 'r' : 'R', i ? 'd' : 'r', P.tail, 0.7));
+  // three points (root, middle, tip) or five for a ribbon that carries a wave: thick at the knot, a point at the end
+  tails.forEach((pts, i) => { const five = pts.length > 3; limb(K, t, pts, five ? [2.1, 2, 1.9, 1.6, 1] : [1.5, 1.4, 0.9], five ? [2, 1.9, 1.7, 1.4, 1] : [1.5, 1.3, 0.9], i ? 'r' : 'R', i ? 'd' : 'r', P.tail, 0.7); });
 }
 
 /** where the gun paw sits for an aim, in local pixels */
@@ -92,7 +94,8 @@ export function drawBody(p, view) {
   const b = layer(K), back = BACK.has(view), side = view === 'E', front = !back && !side;
   if (p.ball) return stamp(K, b, p.ball.m, p.ball.at[0], p.ball.at[1], { part: P.torso, parts: GP });
   const part = (fn, { seam = true, shadow = 0 } = {}) => { const t = layer(K); fn(t); if (shadow) cast(K, b, t, shadow, LIT); over(K, b, t, { seam }); };
-  const map = (set, at, id, o = {}) => part((t) => { const m = set[view]; stamp(K, t, m.m, at[0] - m.ax, at[1] - (m.ay ?? 0), { part: id, parts: GP }); }, { seam: false, ...o });
+  // at[2] names a tilted or leaning map for this view; without one the standing map is used
+  const map = (set, vset, at, id, o = {}) => part((t) => { const m = (vset && at[2] && vset[view] && vset[view][at[2]]) || set[view]; stamp(K, t, m.m, at[0] - m.ax, at[1] - (m.ay ?? 0), { part: id, parts: GP }); }, { seam: false, ...o });
   const cleaver = () => { part((t) => drawCleaver(t, p.armC.p[2], p.cleaver), { seam: false }); part((t) => { drawArm(t, p.armC.p, !!p.armC.far, p.armC.far ? P.armF : P.armN); paw(t, p.armC.p[2], !!p.armC.far); }); };
   const tails = () => part((t) => drawTails(t, p.tails), { seam: false });
   const stub = () => p.stub && part((t) => stamp(K, t, STUB[back ? 'N' : 'E'], p.stub[0], p.stub[1], { part: P.tail }));
@@ -101,13 +104,13 @@ export function drawBody(p, view) {
   if (p.armC && p.armC.far) cleaver(); // a far paw and its blade go in first: the body covers the root
   p.legs.forEach((l) => part((t) => drawLeg(t, l, view)));
   if (!back) stub();
-  map(TORSO, p.torso, P.torso);
+  map(TORSO, TORSOV, p.torso, P.torso);
   if (back) stub();
-  if (!back) map(COLLAR, p.collar, P.collar);
+  if (!back) map(COLLAR, null, p.collar, P.collar);
   if (side) tails();
   if (p.armC && !p.armC.far) cleaver();
-  map(HEAD, p.head, P.head, { shadow: 1 }); // one row of cast shadow under the jaw: the only baked shadow on him
-  if (back) { map(COLLAR, p.collar, P.collar); tails(); } // from behind the scarf is a whole band over the nape, and the tails hang down the back
+  map(HEAD, HEADV, p.head, P.head, { shadow: 1 }); // one row of cast shadow under the jaw: the only baked shadow on him
+  if (back) { map(COLLAR, null, p.collar, P.collar); tails(); } // from behind the scarf is a whole band over the nape, and the tails hang down the back
 
   trim(b, LIMBS); islands(b); declutter(K, b, { max: 2, keep: KEEP });
   return b;

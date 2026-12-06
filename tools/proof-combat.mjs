@@ -91,7 +91,7 @@ function drawFrame(img, fr, ox, oy, k, room) {
     if (e.state === 'aim') line(img, x, y, ox + e.aimX / k, oy + e.aimY / k, [255, 40, 150]);
   }
   for (const s of fr.s) { const c = s.kind === 'hard' ? [255, 40, 140] : s.kind === 'gold' ? [255, 205, 40] : s.kind === 'slug' ? [255, 240, 120] : s.kind === 'mote' ? [255, 220, 120] : [40, 30, 30]; disc(img, ox + s.x / k, oy + s.y / k, s.kind === 'pellet' ? 0.6 : 1.4, c); }
-  const p = fr.p, px = ox + p.x / k, py = oy + (p.y - 10) / k;
+  const p = fr.p, px = ox + p.x / k, py = oy + (p.y - 14) / k;
   if (p.swing) for (let a = -p.swing.h; a <= p.swing.h; a += 0.08) img.rect(Math.round(px + Math.cos(p.swing.a + a) * p.swing.r / k), Math.round(py + Math.sin(p.swing.a + a) * p.swing.r / k), 1, 1, p.swing.ph === 'active' ? [255, 255, 255] : [160, 160, 160]);
   disc(img, px, py, 2.5, p.roll ? [90, 60, 140] : p.immune ? [120, 40, 40] : [25, 20, 30]);
   line(img, px, py, px + Math.cos(p.aim) * 6, py + Math.sin(p.aim) * 6, [255, 255, 255]);

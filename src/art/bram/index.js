@@ -32,8 +32,8 @@ function build(clip, cel, facing, deg, kick) {
   const { mirror, v, p } = pose(clip, cel, facing), local = mirror ? (540 - deg) % 360 : deg, back = [], front = [], flip = (b) => (mirror ? b.mirror() : b), fx = (q) => (mirror ? [-q[0], q[1]] : q);
   const sockets = { head: fx([p.head[0], p.head[1] - 5]), feet: p.legs.map((l) => fx(l.a ? l.a : [l.x, l.y - 1])), tip: p.armC ? fx(p.armC.p[2]) : null, muzzle: null };
   if (p.gun) { const r = (local * Math.PI) / 180, k = [Math.round(-kick * Math.cos(r)), Math.round(-kick * Math.sin(r))], g = drawGunArm(kick ? { sh: p.gun.sh, pv: [p.gun.pv[0] + k[0], p.gun.pv[1] + k[1]] } : p.gun, local); (away(local) ? back : front).push(g.buf); sockets.muzzle = fx(g.muzzle); }
-  if (p.swing) { const s = drawSwing(p.swing, local, mirror ? -1 : 1); (away(s.deg) ? back : front).push(s.arm); if (s.smear) front.push(s.smear); sockets.tip = fx(s.tip); }
-  return { layers: [...back, drawBody(p, v), ...front].map(flip), sockets };
+  if (p.swing) { const s = drawSwing(p.swing, local, mirror ? -1 : 1); (away(s.deg) ? back : front).push(s.arm); if (s.smear) { s.smear.tag = 'smear'; front.push(s.smear); } sockets.tip = fx(s.tip); }
+  return { layers: [...back, drawBody(p, v), ...front].map((b) => { const o = flip(b); if (b.tag) o.tag = b.tag; return o; }), sockets };
 }
 const get = (clip, cel, facing, aim, kick) => {
   const { mirror, v } = pose(clip, cel, facing), deg = aimOf(aim, mirror, v), k = kick > 0 ? Math.min(3, kick | 0) : 0, key = `${clip}:${cel}:${facing}:${deg}:${k}`;

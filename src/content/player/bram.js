@@ -5,8 +5,8 @@ export default {
   id: 'bram',
   hp: 6,
   bodyR: 5, // wall circle at the feet
-  hurtR: 4, hurtLift: 10, // hurt circle, centred this far above the feet
-  chestLift: 10, // swings and aim start at the chest
+  hurtR: 4, hurtLift: 14, // hurt circle, centred this far above the feet
+  chestLift: 14, // swings and aim start at the chest, and every shot flies at this height (10 -> 14 when he grew to 33 px: the plane still crosses his chest)
   move: { speed: 1.6, accelTicks: 3, stopTicks: 2, swingMul: 0.35, waterMul: 0.6 },
   hurt: { immune: 60, ordinary: 1, heavy: 2 },
   buffer: 7, // one press slot, newest wins, held this many ticks

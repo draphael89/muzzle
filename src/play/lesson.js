@@ -36,7 +36,7 @@ export function createLesson(S) {
     if (M.free < 0 && M.parry >= 0 && M.spark >= 0) M.free = t;
     // the gold shot coming at him, if any, and whether it is time
     L.orb = null; L.cue = false; let best = 1e9;
-    for (const s of sim.shots) { if (!s.alive || s.friendly || s.kind !== 'gold') continue; const dx = p.x - s.x, dy = p.y - 10 - s.y, d = Math.sqrt(dx * dx + dy * dy); if (dx * s.vx + dy * s.vy > 0 && d < best) { best = d; L.orb = s; } }
+    for (const s of sim.shots) { if (!s.alive || s.friendly || s.kind !== 'gold') continue; const dx = p.x - s.x, dy = p.y - sim.C.bram.chestLift - s.y, d = Math.sqrt(dx * dx + dy * dy); if (dx * s.vx + dy * s.vy > 0 && d < best) { best = d; L.orb = s; } }
     if (L.orb && best <= CUE && best > NEAR) L.cue = true;
     const di = dummyId(), D = di >= 0 ? sim.enemies[di] : null;
     L.show = M.act < 0 ? (t > 40 ? 'move' : '') : M.parry < 0 && L.orb ? 'strike' : M.powder < 0 && D ? 'fire' : M.spark < 0 && D && D.powder > 0 ? 'spark' : M.free >= 0 && t - M.free < 420 ? 'roll' : sim.pitcher && near(sim.pitcher.x, sim.pitcher.y, 34) && M.act >= 0 ? 'switch' : '';

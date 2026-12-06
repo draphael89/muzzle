@@ -99,7 +99,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     hero.px = hero.x; hero.py = hero.y; for (let i = 0; i < foe.length; i++) { const a = foe[i]; if (a.on) { a.px = a.x; a.py = a.y; } }
     if (S.auto) I = S.auto(sim, I) || I; // a bot or an attract mode plays through the same input a person does
     inp.mx = I.mx || 0; inp.my = I.my || 0; inp.ax = I.ax === undefined ? null : I.ax; inp.ay = I.ay === undefined ? null : I.ay;
-    if (I.pointer === false) { if (inp.mx || inp.my) { inp.ax = p.x + inp.mx * 60; inp.ay = p.y - 10 + inp.my * 60; } else inp.ax = inp.ay = null; } // keys only: he faces the way he walks
+    if (I.pointer === false) { if (inp.mx || inp.my) { inp.ax = p.x + inp.mx * 60; inp.ay = p.y - sim.C.bram.chestLift + inp.my * 60; } else inp.ax = inp.ay = null; } // keys only: he faces the way he walks
     inp.fire = !!I.fire; inp.swing = !!I.swing; inp.roll = !!I.roll; inp.shove = !!I.shove; inp.interact = !!I.interact; inp.fireHeld = !!I.fireHeld; inp.swingHeld = !!I.swingHeld;
     sim.step(inp); S.t = sim.tick;
     kickT++; hurtT++; for (let i = 0; i < foe.length; i++) foe[i].hurtT++; if (pitcher) pitcher.throwT++;
