@@ -128,7 +128,7 @@ const swing = (s, name) => each((v, b) => (TYPED[v] && TYPED[v][name] ? typedSwi
 
 // ---- shove: a shoulder barge. Back a pixel, then the whole trunk goes four along the facing and the cleaver paw punches out ahead of it.
 const SHOVE = { hold: [2, 4, 4], lunge: [-1, 4, 2], head: [-1, 4, 3], paw: [-2, 7, 3], dip: [0, 1, 1] };
-const shove = each((v, b) => SHOVE.hold.map((_, i) => {
+const shove = each((v, b) => (TYPED[v] && TYPED[v].shove) || SHOVE.hold.map((_, i) => {
   const [fx, fy] = FWD[v], d = SHOVE.dip[i], at = (n) => [fx * n, fy * n + d];
   return moved(b, { chest: at(SHOVE.lunge[i]), head: at(SHOVE.head[i]), paw: at(SHOVE.paw[i]) });
 }));
@@ -139,7 +139,7 @@ const hurtPose = (v, b, i) => {
   const [fx, fy] = FWD[v], d = HURT.dip[i], p = moved(b, { chest: [fx * HURT.chest[i], fy * HURT.chest[i] + d], head: [fx * HURT.head[i], fy * HURT.head[i] + d] });
   p.tails = p.tails.map((t) => [t[0], t[1], add(t[2], fx * HURT.whip[i], fy * HURT.whip[i])]); return p;
 };
-const hurt = each((v, b) => HURT.hold.map((_, i) => hurtPose(v, b, i)));
+const hurt = each((v, b) => (TYPED[v] && TYPED[v].hurt) || HURT.hold.map((_, i) => hurtPose(v, b, i)));
 
 // ---- die: the blow, the knees go, he pitches onto his paws, lands and bounces once, settles, lies still. Ends lower and flatter than he
 // stood. The cleaver leaves his paw as he pitches and lies where it fell; the gun ends on the ground in front of him. Every view falls the
@@ -148,7 +148,7 @@ const DIE = [3, 4, 4, 4, 8, 30];
 const die = each((v, b) => {
   const [fx, fy] = FWD[v], sag = (c, h) => { const p = moved(b, { chest: [fx, c + fy], head: [fx * 3, h + fy * 2], paw: [fx, c + 2] }); p.legs = b.legs.map((l) => bent(l, 2)); return p; };
   const lying = (m, lift, o) => ({ ball: { m, at: [-(m[0].length >> 1), -m.length - lift], blade: o.blade, gun: o.gun }, head: [8, -6 - lift], legs: [], tails: o.tails });
-  return [hurtPose(v, b, 0), sag(3, 5),
+  return [(TYPED[v] && TYPED[v].hurt) ? TYPED[v].hurt[0] : hurtPose(v, b, 0), sag(3, 5),
     lying(PITCH, 0, { blade: [[18, -17], 300], gun: [[6, -3], 30], tails: [[[3, -13], [1, -17], [-2, -20], [-4, -22], [-5, -24]], [[4, -12], [3, -16], [1, -19]]] }),
     lying(DOWN, 2, { blade: [[13, 0], 25], gun: [[-7, 0], 0], tails: [[[3, -8], [2, -12], [0, -15], [-3, -17], [-5, -18]], [[4, -8], [4, -12], [2, -14]]] }),
     lying(DOWN, 0, { blade: [[9, 3], 8], gun: [[-7, 1], 0], tails: [[[3, -6], [1, -9], [-2, -10], [-5, -9], [-7, -7]], [[4, -6], [3, -9], [1, -10]]] }),
