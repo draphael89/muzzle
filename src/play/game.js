@@ -28,7 +28,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
 
   const S = {
     room, painted, grid: sim.grid, actors, shots: [], zones: [], lights: [], cam: { x: 0, y: 0 }, post: { vignette: 0, danger: 0, flash: 0, freezeTint: 0 }, t: 0, mood: null, bloomRing: null, particles: null, labels: null,
-    hero, sim, seed, fx, audio, hud, ambient, auto: null, aim: { x: p.x, y: p.y }, shake: { trauma: 0, kickX: 0, kickY: 0 },
+    hero, sim, seed, fx, audio, hud, ambient, auto: null, lesson: null, aim: { x: p.x, y: p.y }, shake: { trauma: 0, kickX: 0, kickY: 0 },
     spawn: (kind, x, y) => sim.spawn(kind, x, y),
   };
 
@@ -102,7 +102,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     inp.fire = !!I.fire; inp.swing = !!I.swing; inp.roll = !!I.roll; inp.shove = !!I.shove; inp.interact = !!I.interact; inp.fireHeld = !!I.fireHeld; inp.swingHeld = !!I.swingHeld;
     sim.step(inp); S.t = sim.tick;
     kickT++; hurtT++; for (let i = 0; i < foe.length; i++) foe[i].hurtT++; if (pitcher) pitcher.throwT++;
-    listen(); showBram(); showFoes(); collect();
+    listen(); showBram(); showFoes(); collect(); if (S.lesson) S.lesson.step(inp);
     if (inp.ax !== null) { S.aim.x = inp.ax; S.aim.y = inp.ay; }
     showRoom(); if (ambient) ambient.step();
     if (fx) {
@@ -122,7 +122,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     if (ambient) S.particles = ambient.write(P);
   };
   /** the HUD, into the shell's ui overlay */
-  S.ui = function ui(ov) { hud.draw(ov, { hp: p.hp, hpMax: sim.C.bram.hp, ammo: p.ammo, ammoMax: sim.C.blunderbuss.shells * 3, shoveCd: p.shoveCd, shoveMax: sim.C.bram.shove.cooldown, tick: sim.tick }); };
+  S.ui = function ui(ov) { if (S.lesson) S.lesson.ui(ov, S.cam); hud.draw(ov, { hp: p.hp, hpMax: sim.C.bram.hp, ammo: p.ammo, ammoMax: sim.C.blunderbuss.shells * 3, shoveCd: p.shoveCd, shoveMax: sim.C.bram.shove.cooldown, tick: sim.tick }); };
 
   for (let i = 0; i < foes; i++) sim.spawn('surveyor', room.spawn.x + 150 + i * 30, room.spawn.y - 40 + i * 50);
   showBram(); showFoes(); collect(); S.pose();
