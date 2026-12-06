@@ -125,6 +125,6 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   S.ui = function ui(ov) { if (S.lesson) S.lesson.ui(ov, S.cam); hud.draw(ov, { hp: p.hp, hpMax: sim.C.bram.hp, ammo: p.ammo, ammoMax: sim.C.blunderbuss.shells * 3, shoveCd: p.shoveCd, shoveMax: sim.C.bram.shove.cooldown, tick: sim.tick }); };
 
   for (let i = 0; i < foes; i++) sim.spawn('surveyor', room.spawn.x + 150 + i * 30, room.spawn.y - 40 + i * 50);
-  showBram(); showFoes(); collect(); S.pose();
+  showRoom(); showBram(); showFoes(); collect(); S.pose(); // a paused boot draws before any step: everything has its first drawing now
   return S;
 }

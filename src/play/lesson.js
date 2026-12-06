@@ -6,7 +6,7 @@
 import { createTitle } from '../ui/title.js';
 import { row, chevron } from '../ui/prompt.js';
 
-const CUE = 70; // px: a gold shot this near lights the strike key (the press works from about 51 px in to 27 px)
+const LEAD = 10; // ticks a person needs between seeing the key light and pressing
 const MOVE = [['key', 'W'], ['key', 'A'], ['key', 'S'], ['key', 'D'], ['word', 'MOVE']];
 const STRIKE = [['mouse', 'right'], ['or'], ['key', 'K'], ['word', 'STRIKE IT BACK']];
 const FIRE = [['mouse', 'left'], ['or'], ['key', 'J'], ['word', 'FIRE']];
@@ -16,6 +16,10 @@ const SWITCH = [['key', 'E'], ['word', 'PITCHER']];
 
 export function createLesson(S) {
   const sim = S.sim, p = sim.player, title = createTitle();
+  // a gold shot this near lights the strike key: the far edge of the parry's reach, plus what the shot flies during the swing's wind-up
+  // and a person's reaction (about 70 px with round 2's numbers; the press then works from about 51 px in to 27 px)
+  const W = sim.C.hedge_cleaver, sw = W.swings[0], speed = sim.C.pitcher ? sim.C.pitcher.speed : 1.7;
+  const CUE = sw.reach + W.parry.reachPad + speed * (sw.wind + sw.active + LEAD), NEAR = Math.max(12, sw.reach + W.parry.reachPad - (W.parry.sweet || 14) - 2);
   const L = { title, marks: { act: -1, parry: -1, fire: -1, powder: -1, spark: -1, free: -1 }, cue: false, orb: null, show: '' };
   const dummyId = () => { for (let i = 0; i < sim.enemies.length; i++) if (sim.enemies[i].alive && sim.enemies[i].kind === 'dummy') return i; return -1; };
   const near = (x, y, r) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < r * r;
@@ -34,7 +38,7 @@ export function createLesson(S) {
     // the gold shot coming at him, if any, and whether it is time
     L.orb = null; L.cue = false; let best = 1e9;
     for (const s of sim.shots) { if (!s.alive || s.friendly || s.kind !== 'gold') continue; const dx = p.x - s.x, dy = p.y - 10 - s.y, d = Math.sqrt(dx * dx + dy * dy); if (dx * s.vx + dy * s.vy > 0 && d < best) { best = d; L.orb = s; } }
-    if (L.orb && best <= CUE && best > 20) L.cue = true;
+    if (L.orb && best <= CUE && best > NEAR) L.cue = true;
     const di = dummyId(), D = di >= 0 ? sim.enemies[di] : null;
     L.show = M.act < 0 ? (t > 40 ? 'move' : '') : M.parry < 0 && L.orb ? 'strike' : M.powder < 0 && D ? 'fire' : M.spark < 0 && D && D.powder > 0 ? 'spark' : M.free >= 0 && t - M.free < 420 ? 'roll' : sim.pitcher && near(sim.pitcher.x, sim.pitcher.y, 34) && M.act >= 0 ? 'switch' : '';
     L.target = (L.show === 'fire' || L.show === 'spark') && D ? D : null;

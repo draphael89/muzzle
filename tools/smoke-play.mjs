@@ -54,6 +54,26 @@ for (let t = 0; t < TICKS; t++) {
 // 3. coverage: what the fight should have shown
 for (const k of ['bram.idle', 'bram.run', 'bram.roll', 'bram.swing1', 'bram.swing2', 'bram.swing3', 'bram.shove', 'surveyor.walk', 'surveyor.plant', 'surveyor.aim', 'surveyor.fire', 'surveyor.rest', 'dummy.idle', 'pitcher.on'])
   if (!seen.has(k)) fail(`never shown in ${TICKS} ticks: ${k}`);
+// 4. the first minute: the Hollow as the shell will run it (painted room, effects, motes, lesson), played by a script that only does
+// what the prompt on screen asks. Every verb must be learnt, the first parry inside 15 s, and nothing may throw on the way.
+{
+  const { createHollow } = await import('../src/play/hollow.js'); const { Overlay } = await import('../src/fx/overlay.js');
+  const H = createHollow({ seed: SEED }), L = H.lesson, p = H.sim.player, ui = new Overlay(480, 270), g = new Overlay(484, 274), f = new Overlay(484, 274);
+  const I = { mx: 0, my: 0, ax: 400, ay: 200, fire: false, swing: false, roll: false, shove: false, interact: false };
+  if (!H.painted.animated.every((r) => r.buf)) fail('hollow: an animated room sprite has no drawing before the first step');
+  for (let t = 0; t < 1800 && L.marks.free < 0; t++) {
+    I.mx = t > 50 && t < 80 ? 1 : 0; I.my = 0; I.swing = I.fire = false;
+    if (L.cue && t % 6 === 0) { I.ax = L.orb.x; I.ay = L.orb.y; I.swing = true; }
+    const d = H.sim.enemies.find((e) => e.alive && e.kind === 'dummy');
+    if ((L.show === 'fire' || L.show === 'spark') && d) { I.ax = d.x; I.ay = d.y - 14; const dx = d.x - p.x, dy = d.y - p.y, dd = Math.hypot(dx, dy), want = L.show === 'fire' ? 60 : 26; if (dd > want) { I.mx = Math.sign(Math.round((dx / dd) * 2)); I.my = Math.sign(Math.round((dy / dd) * 2)); } else if (t % 24 === 0) { if (L.show === 'fire') I.fire = true; else I.swing = true; } }
+    H.step(I); H.pose(); H.cam = { x: Math.max(0, p.x - 240), y: Math.max(0, p.y - 150) }; g.begin(H.cam.x, H.cam.y); f.begin(H.cam.x, H.cam.y); H.paint({ ground: g, fx: f }, 1); ui.begin(0, 0); H.ui(ui);
+    for (const a of H.actors) frameOf(a);
+  }
+  const M = L.marks; for (const k of ['act', 'parry', 'fire', 'powder', 'spark', 'free']) if (M[k] < 0) fail(`first minute: "${k}" never happened (marks ${JSON.stringify(M)})`);
+  if (M.parry > 900) fail(`first minute: first parry at tick ${M.parry}, later than 15 s`);
+  if (!L.title.done) fail('first minute: the wordmark never left');
+  console.log(`first minute: act ${M.act} parry ${M.parry} fire ${M.fire} powder ${M.powder} spark ${M.spark} (ticks), hp ${p.hp}, motes ${H.ambient.alive}`);
+}
 const st = S.sim.stats;
 console.log([...seen].sort().map(([k, n]) => `${k} ${n}`).join('  '));
 console.log(`classes: ${[...classes.keys()].sort().join(' ')}   kills ${st.kills} parries ${st.parries} blasts ${st.blasts} hits taken ${st.hitsTaken} hp ${S.sim.player.hp} over ${S.sim.over}`);
