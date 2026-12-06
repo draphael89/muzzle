@@ -89,15 +89,44 @@ Counts in the concept are ceilings. Nothing ships standing in.
   (`ambient.js`), the first minute (`src/ui/title.js`, `src/ui/prompt.js`, `src/play/lesson.js`), `tools/verify.mjs`
   (every check, one command) and `tools/gate.mjs` (the gate's frames, by a rule fixed before any frame is seen).
 
+- 2026-12-06 (evening): **the real game runs in the browser shell** (`?scene=hollow`). First frame about 0.55 s warm,
+  1.5 s cold in the headless browser. Shade fixed from the first in-engine frame: the leaf mask's contract, tree and
+  hedge shadows cast from a per-pixel height field (`occluderField`, see below), dry grass lit as ground. Effects
+  round 2 (a detonation that is not a disc, fire as a ragged front) and sim round 3 (the crowded Surveyor fires,
+  `interact`, exits, the safe yard, `powder_clear`) merged; `scuff` and `powder_clear` now have an effect, `scuff` a
+  sound. `node tools/verify.mjs`: all ten checks pass.
+- 2026-12-06 (evening): **animation compared with FARSICK, blind** (Gemini, two reads, order swapped): FARSICK 86 and
+  84, MUZZLE 45 and 38. Cause: Bram is one standing pose per view slid by offset tables, on 4-7 px legs; FARSICK
+  types a whole pose per cel per view. Proof of the fix in `src/art/bram2/` (run and first swing facing E as typed
+  poses, legs 4 px longer). **The gate is held until Bram is re-posed**, because re-posing him voids its frames.
+
+## Contracts added at the browser integration (lead)
+
+- **`occluderField`** (`{ w, h, height, id }`, one byte each per room pixel) rides beside the rect `occluders` from
+  `src/art/env/paint.js` through `src/play/adapt.js` to `src/render/room.js`. Trees and hedges cast from it, so a
+  shadow keeps its caster's outline; props stay rects. Casters above z 80 are cut off by the sun ray's length.
+- **The leaf mask is the renderer's** (`src/render/dapple.js` `dappleMask(seed)`: 0 = gap, 1..255 = cluster id); the
+  env painter supplies only the 8 px coverage map (`dappleCover`). The painter's own `dapple(seed)` is unused.
+- **A hit flash is light, not paint.** Every actor flashes to the top of `blaze` for 2-4 ticks; rule 6 ("blaze
+  belongs to Bram") governs authored pixels only.
+- **The sim owns `interact`.** The lesson no longer switches the pitcher; `room.safe` is set by the Hollow factory
+  (`src/play/hollow.js`). A fight room must set `sim.canLeave = false` at its start; nothing changes rooms on `exit` yet.
+
 ## Gaps (what is not done, not proven, or below the bar)
 
-- **Nothing has been seen in the real renderer with the real art yet.** The gate has not run.
-- Proof (a) (three sizes) was not run: Bram was drawn once at 28 px, inside the addendum's ruling. Proof (b)
-  (outline three-way) is folded into the gate's captures.
-- Bram: limbs still read a little tube-like; hips and legs are one dark mass; the roll ball is small beside the
-  standing figure; S and N run are subtle; the death map is a first pass. Nobody but the lead has looked.
-- Surveyor: only the E view reads as a theodolite at once; hurt and stun look alike.
-- Combat: questions 3 (parry) and 6 (masher) failed in round 1.
-- The first minute's lesson switches the pitcher itself on `interact` (a yard toy, not a sim rule yet), and the
-  pitcher's shots hurt like any other: the yard can kill a new player. Not judged by anyone outside.
-- Interact (in the sim), pickups, the Live Fuse, stages, the other three enemies and the boss are not built.
+- **The gate has not run.** It waits on Bram's re-posing (see the timeline). Fight frames exist to look at
+  (`node tools/gate.mjs <dir outside the repo> --n 2`), read by the lead only.
+- **Bram's animation is below the bar** (38-45 against FARSICK's 84-86, blind): every clip but the two in
+  `src/art/bram2/` slides one pose; cleaver and gun vanish mid-roll and mid-death; roll cels 1 and 6 are the same;
+  the death pops from a lean to flat. The Surveyor: a small tell, legs frozen through `aim`, legs gone on its last
+  death cel, tilted head maps that read as jagged.
+- Proof (a) (three sizes) was not run. Proof (b) (outline three-way) is folded into the gate's captures.
+- Combat, round 3, held-out: the masher still takes 9.6 hits a minute (band 4-8), and a lone Surveyor fires twice in
+  only 50% (melee) and 12% (reader) of fights against a 90% mark: it dies first. Hp, stun, slug damage and the bots
+  are the lead's levers and have not been pulled. Open choices: `lensNear` 24 or 28, `tokenHold` 60 or 90.
+- Shade: the leaf clusters read a little regular; the open lawn keeps a 0.1 floor of leaf cover.
+- Effects: smoke reads as grey stones, the blast's first tick as a sticker star; a blast costs 0.14-0.35 ms.
+- Audio has been checked by rule and never heard by anyone.
+- Perf figures were taken on a loaded machine and are void; the per-tick allocation budgets are not met.
+- Only one outside model family (Gemini) has judged anything; Codex was under its quota floor.
+- Pickups, the Live Fuse, stages, room changes, the other three enemies and the boss are not built.
