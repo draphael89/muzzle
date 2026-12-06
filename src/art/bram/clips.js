@@ -2,10 +2,18 @@
 // hold is in sim TICKS (60 a second). The swing's phases are the sim's: wind 4 / active 5 / recover 9, and 6 / 6 / 14 for the third hit.
 import { VIEWS, STAND } from './pose.js';
 import { BALL, DOWN } from './maps.js';
+import { VARIANT } from './figure.js';
+import { checkMap } from '../rig/index.js';
+import { K } from './kit.js';
 import * as VE from './views/e.js';
+import * as VS from './views/s.js';
 
 /** whole typed poses by view and clip (the second pass). A view without one falls back to the offset tables below, on the same beat */
-const TYPED = { E: VE };
+const TYPED = { E: VE, S: VS };
+for (const [v, m] of Object.entries(TYPED)) { // a view's own tilted heads and leaning torsos, checked against the kit's tones
+  VARIANT.head[v] = m.HEADS || {}; VARIANT.torso[v] = m.TORSOS || {};
+  for (const [k, q] of Object.entries({ ...VARIANT.head[v], ...VARIANT.torso[v] })) checkMap(K, `${v} ${k}`, q.m);
+}
 
 const add = (q, dx = 0, dy = 0) => [q[0] + dx, q[1] + dy];
 const each = (fn) => Object.fromEntries(VIEWS.map((v) => [v, fn(v, STAND[v])]));

@@ -302,94 +302,8 @@ for (const [n, set] of Object.entries({ FOOT, HAND, STUB })) for (const [v, m] o
 for (const [v, set] of Object.entries(BALL)) set.forEach((m, i) => checkMap(K, `BALL.${v}.${i}`, m));
 checkMap(K, 'DOWN', DOWN);
 
-// ---- second pass: a pose is a choice of maps, never a rotation. Heads carry a tilt, torsos a lean, paws an angle. Typed by hand.
-/** tilted heads by view. Ed = nose down (a lunge, a landing), Eu = nose up (a coil, a blow taken). ax, ay = the neck point */
-export const HEADV = { E: {
-  Ed: { ax: 5, ay: 11, m: [
-    '..wMM..........',
-    '.wMMMM.........',
-    '.WMMMMWWWW.....',
-    'WWWMMMMWWWWW...',
-    'WWwwMMMMWWWWWW.',
-    'WwwwwMMMMMWWWWW',
-    'wwwwwwwMMMMWWWW',
-    'wwwwwwwwMMeMMWW',
-    'wwwwwwwwwwMMMMn',
-    '.mwwwwwwwwwMMnn',
-    '..mmwwwwwwwwmmn',
-    '....mmwwwwwmm..',
-    '......mmmmm....',
-  ] },
-  Eu: { ax: 5, ay: 10, m: [
-    '...wM....WWW...',
-    '..wMMM.WWWWWWW.',
-    '.wMMMMWWWWWWWWW',
-    '.WMMMMMWWWWWWWW',
-    'WWWwMMMMMMWWWWn',
-    'WWwwwwMMMMeMMnn',
-    'WwwwwwwwwMMMmmn',
-    'wwwwwwwwwwwwmm.',
-    'wwwwwwwwwwwmm..',
-    '.mwwwwwwwwmm...',
-    '..mmwwwwwmm....',
-    '....mmmmm......',
-  ] },
-} };
-/** leaning torsos by view, 15 wide so each is stamped from the same column (ax 7 = the spine at the belt). l1, l2 = leaning 1, 2 px into the
- *  run; b1 = leaning back; lo = crouched (a row shorter, the rump a pixel wider) */
-export const TORSOV = { E: {
-  l1: { ax: 7, m: [
-    '.....lllllll...',
-    '...LLllllllkk..',
-    '..LLlllllllkkk.',
-    '..Llllllllllkk.',
-    '.Lllllllllllkk.',
-    '.Llllllllllljj.',
-    '.Llllllllllljj.',
-    '.jjjjjjjjjjgjj.',
-    '.Fffffffffffff.',
-    '..Fffffffffffk.',
-    '...ffffffffkk..',
-  ] },
-  l2: { ax: 7, m: [
-    '......lllllll..',
-    '....LLllllllkk.',
-    '...LLlllllllkkk',
-    '..Llllllllllkk.',
-    '..Lllllllllllkk',
-    '..Llllllllllljj',
-    '.Llllllllllljj.',
-    '.jjjjjjjjjjgjj.',
-    '.Fffffffffffff.',
-    '..Fffffffffffk.',
-    '...ffffffffkk..',
-  ] },
-  b1: { ax: 7, m: [
-    '...lllllll.....',
-    '.LLllllllkk....',
-    'LLlllllllkkk...',
-    'Llllllllllkk...',
-    '.Lllllllllllkk.',
-    '.Llllllllllljj.',
-    '.Llllllllllljj.',
-    '.jjjjjjjjjjgjj.',
-    '.Fffffffffffff.',
-    '..Fffffffffffk.',
-    '...ffffffffkk..',
-  ] },
-  lo: { ax: 7, m: [
-    '......lllllll..',
-    '....LLllllllkk.',
-    '...LLlllllllkkk',
-    '..Lllllllllllkk',
-    '..Llllllllllljj',
-    '.Llllllllllljj.',
-    '.jjjjjjjjjjgjj.',
-    'FFfffffffffffff',
-    '.Fffffffffffffk',
-    '..fffffffffkkk.',
-  ] },
-} };
+// ---- second pass: a pose is a choice of maps, never a rotation. Tilted heads and leaning torsos live in the view file that uses them
+// (views/<view>.js HEADS, TORSOS); the paws below are shared.
 /** side paws by how the foot meets the ground. at = where the map's top-left sits from the ankle. flat: the sole row is ankle + 2 */
 export const FOOTS = {
   flat: { at: [-2, 1], m: ['.Fff..', 'kfffff'] },
@@ -398,6 +312,11 @@ export const FOOTS = {
   air: { at: [-1, 0], m: ['kF.', 'ff.', '.ff', '..f'] }, // kicked up behind: the sole faces back
   tuck: { at: [-2, 1], m: ['.Fff.', 'kffff'] }, // swinging through, level and small
 };
-for (const v of Object.values(HEADV)) for (const [k, q] of Object.entries(v)) checkMap(K, 'head ' + k, q.m);
-for (const v of Object.values(TORSOV)) for (const [k, q] of Object.entries(v)) checkMap(K, 'torso ' + k, q.m);
+/** front and back paws by what the leg is doing. The sole row of a planted paw is y - 1; fwd comes toward the camera, so it is a row taller
+ *  and sits a row lower; tip is the push off (heel up, toes only); hang is the paw of a lifted leg, small and dark under the knee */
+export const FOOTF = {
+  front: { front: FOOT.front, fwd: ['.Ffff.', 'Ffffff', 'kffffk'], tip: ['..Ff..', '.kffk.'], hang: ['.Ff.', 'kffk'] },
+  back: { front: FOOT.back, fwd: ['.ffff.', '.kkkk.'], tip: ['.ffff.', 'kffffk', '.kkkk.'], hang: ['.ff.', '.kk.'] }, // seen from behind, the push-off paw shows its sole
+};
+for (const [v, set] of Object.entries(FOOTF)) for (const [k, q] of Object.entries(set)) checkMap(K, 'footf ' + v + ' ' + k, q);
 for (const [k, q] of Object.entries(FOOTS)) checkMap(K, 'foot ' + k, q.m);

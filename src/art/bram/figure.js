@@ -2,9 +2,11 @@
 // The gun arm is its own layer, drawn for the aim: the game puts it behind the body when he aims up the screen and over it otherwise.
 import { layer, stamp, over, cast, turnEdge, declutter, trim, islands, limb, blade, shaft, poly, bladeTip, crescent } from '../rig/index.js';
 import { K, P, KEEP, GP } from './kit.js';
-import { HEAD, TORSO, COLLAR, FOOT, HAND, STUB, HEADV, TORSOV, FOOTS } from './maps.js';
+import { HEAD, TORSO, COLLAR, HAND, STUB, FOOTS, FOOTF } from './maps.js';
 import { BACK } from './pose.js';
 
+/** tilted heads and leaning torsos by view, filled by clips.js from the view files (views/<view>.js HEADS, TORSOS) */
+export const VARIANT = { head: {}, torso: {} };
 const LIMBS = new Set([P.legF, P.legN, P.armF, P.armN]);
 const LIT = new Set([...LIMBS, P.collar, P.tail, P.blade, P.gun]); // parts the jaw's cast shadow never darkens
 
@@ -15,9 +17,9 @@ function drawLeg(t, l, view) {
     limb(K, t, [l.hip, l.k, [l.a[0], l.a[1] + 1]], [2.6, 2.3, 1.8], [2.6, 2.2, 1.7], lit, far ? null : 'k', part, 1.2);
     stamp(K, t, foot.m, l.a[0] + foot.at[0], l.a[1] + foot.at[1], { far, part: P.paw });
   } else { // front and back: the leg down to the paw map (through a knee when the pose gives one), sole row on y - 1
-    const m = FOOT[BACK.has(view) ? 'back' : 'front'], top = [l.x + 0.5, l.y - 2.5];
+    const m = FOOTF[BACK.has(view) ? 'back' : 'front'][l.f || 'front'], w = m[0].length, top = [l.x + 0.5, l.y - m.length - 0.5];
     limb(K, t, l.kn ? [l.hip, l.kn, top] : [l.hip, top], l.kn ? [2.6, 2.5, 2.3] : [2.6, 2.4], l.kn ? [2.6, 2.5, 2.3] : [2.6, 2.4], lit, far ? null : 'k', part, 1.3);
-    stamp(K, t, m, l.x - 3, l.y - m.length, { far, part: P.paw, mirror: l.mirror });
+    stamp(K, t, m, l.x - (w >> 1), l.y - m.length, { far, part: P.paw, mirror: l.mirror });
   }
 }
 // grizzled above the elbow, black below it, as a badger is. The paw is stamped by the caller, over whatever it holds.
@@ -104,12 +106,12 @@ export function drawBody(p, view) {
   if (p.armC && p.armC.far) cleaver(); // a far paw and its blade go in first: the body covers the root
   p.legs.forEach((l) => part((t) => drawLeg(t, l, view)));
   if (!back) stub();
-  map(TORSO, TORSOV, p.torso, P.torso);
+  map(TORSO, VARIANT.torso, p.torso, P.torso);
   if (back) stub();
   if (!back) map(COLLAR, null, p.collar, P.collar);
   if (side) tails();
   if (p.armC && !p.armC.far) cleaver();
-  map(HEAD, HEADV, p.head, P.head, { shadow: 1 }); // one row of cast shadow under the jaw: the only baked shadow on him
+  map(HEAD, VARIANT.head, p.head, P.head, { shadow: 1 }); // one row of cast shadow under the jaw: the only baked shadow on him
   if (back) { map(COLLAR, null, p.collar, P.collar); tails(); } // from behind the scarf is a whole band over the nape, and the tails hang down the back
 
   trim(b, LIMBS); islands(b); declutter(K, b, { max: 2, keep: KEEP });

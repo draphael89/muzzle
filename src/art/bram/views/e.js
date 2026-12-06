@@ -5,7 +5,97 @@
 // legs: far one first; hip, knee, ankle, and how the paw meets the ground. armC: the cleaver arm at rest and the angle its blade is carried
 // at. gun: shoulder and the point the paw swings round. tails: the scarf's two ribbons, five points each.
 // swing: the cleaver arm thrown for the aim: shoulder, pivot, the blade's angle from the aim, how far the paw is thrown, the smear's stage.
+import { RUN, runRibbon } from './beat.js';
+
 const leg = (hip, k, a, f = 'flat', far = false) => ({ hip, k, a, f, far });
+
+/** tilted heads. Ed = nose down (a lunge, a landing), Eu = nose up (a coil, a blow taken). ax, ay = the neck point. Typed, never rotated */
+export const HEADS = {
+  Ed: { ax: 5, ay: 11, m: [
+    '..wMM..........',
+    '.wMMMM.........',
+    '.WMMMMWWWW.....',
+    'WWWMMMMWWWWW...',
+    'WWwwMMMMWWWWWW.',
+    'WwwwwMMMMMWWWWW',
+    'wwwwwwwMMMMWWWW',
+    'wwwwwwwwMMeMMWW',
+    'wwwwwwwwwwMMMMn',
+    '.mwwwwwwwwwMMnn',
+    '..mmwwwwwwwwmmn',
+    '....mmwwwwwmm..',
+    '......mmmmm....',
+  ] },
+  Eu: { ax: 5, ay: 10, m: [
+    '...wM....WWW...',
+    '..wMMM.WWWWWWW.',
+    '.wMMMMWWWWWWWWW',
+    '.WMMMMMWWWWWWWW',
+    'WWWwMMMMMMWWWWn',
+    'WWwwwwMMMMeMMnn',
+    'WwwwwwwwwMMMmmn',
+    'wwwwwwwwwwwwmm.',
+    'wwwwwwwwwwwmm..',
+    '.mwwwwwwwwmm...',
+    '..mmwwwwwmm....',
+    '....mmmmm......',
+  ] },
+};
+/** leaning torsos, 15 wide so each is stamped from the same column (ax 7 = the spine at the belt). l1, l2 = leaning 1, 2 px into the
+ *  run; b1 = leaning back; lo = crouched (a row shorter, the rump a pixel wider); up = the standing torso on the same column */
+export const TORSOS = {
+  l1: { ax: 7, m: [
+    '.....lllllll...',
+    '...LLllllllkk..',
+    '..LLlllllllkkk.',
+    '..Llllllllllkk.',
+    '.Lllllllllllkk.',
+    '.Llllllllllljj.',
+    '.Llllllllllljj.',
+    '.jjjjjjjjjjgjj.',
+    '.Fffffffffffff.',
+    '..Fffffffffffk.',
+    '...ffffffffkk..',
+  ] },
+  l2: { ax: 7, m: [
+    '......lllllll..',
+    '....LLllllllkk.',
+    '...LLlllllllkkk',
+    '..Llllllllllkk.',
+    '..Lllllllllllkk',
+    '..Llllllllllljj',
+    '.Llllllllllljj.',
+    '.jjjjjjjjjjgjj.',
+    '.Fffffffffffff.',
+    '..Fffffffffffk.',
+    '...ffffffffkk..',
+  ] },
+  b1: { ax: 7, m: [
+    '...lllllll.....',
+    '.LLllllllkk....',
+    'LLlllllllkkk...',
+    'Llllllllllkk...',
+    '.Lllllllllllkk.',
+    '.Llllllllllljj.',
+    '.Llllllllllljj.',
+    '.jjjjjjjjjjgjj.',
+    '.Fffffffffffff.',
+    '..Fffffffffffk.',
+    '...ffffffffkk..',
+  ] },
+  lo: { ax: 7, m: [
+    '......lllllll..',
+    '....LLllllllkk.',
+    '...LLlllllllkkk',
+    '..Lllllllllllkk',
+    '..Llllllllllljj',
+    '.Llllllllllljj.',
+    '.jjjjjjjjjjgjj.',
+    'FFfffffffffffff',
+    '.Fffffffffffffk',
+    '..fffffffffkkk.',
+  ] },
+};
 
 // ---- run: eight cels, two strides. 0 contact, 1 down (the lowest: the weight lands), 2 passing, 3 up (the highest), then the other leg.
 // The chest drops 3 px on the down; the gun follows it within a pixel, so the aim holds steady; the cleaver arm pumps behind him; the
@@ -21,7 +111,6 @@ const STRIDE = [
   [[0, -10], [4, -7], [1, -5], 'tuck'],
   [[1, -12], [5, -9], [7, -6], 'heel'],
 ];
-const BOB = [0, 3, 1, -1, 0, 3, 1, -1], GUNB = [0, 2, 1, -1, 0, 2, 1, -1];
 // the cleaver arm, from the chest: elbow, paw, and the blade's angle. Carried high and behind, clear of the legs on every cel
 const CARRY = [
   [[-5, -16], [-6, -13], 145], [[-5, -16], [-6, -13], 148], [[-6, -16], [-7, -14], 153], [[-6, -17], [-8, -15], 160],
@@ -29,17 +118,14 @@ const CARRY = [
 ];
 // the ribbons: where each point rides and how far it is lifted (+ = down) on each cel. One wave runs down both; the lower is two cels behind
 const T1 = [[-5, -24], [-8, -25], [-11, -26], [-14, -26], [-17, -25]], T2 = [[-5, -22], [-8, -21], [-11, -19], [-13, -17], [-15, -15]];
-const WAVE = [[0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 1, 0, 0, -1, -1, 0], [-1, 0, 1, 1, 1, 0, -1, -1], [-1, -1, 0, 1, 1, 1, 0, -1], [-2, -1, 0, 1, 2, 1, 0, -1]];
-const LAG = [0, 0, 1, 1, 2]; // how many cels late each point of a ribbon feels the bob
-export const run = BOB.map((b, i) => {
+export const run = RUN.bob.map((b, i) => {
   const L = (ph, far) => { const [hip, k, a, f] = STRIDE[ph]; return leg(hip, k, a, f, far); }, [e, h, deg] = CARRY[i];
-  const ribbon = (T, shift) => T.map((q, j) => [q[0], q[1] + BOB[(i - LAG[j] + 8) % 8] + WAVE[j][(i + shift) % 8]]);
   return {
     head: [3, -22 + b, 'E'], collar: [1, -23 + b], torso: [0, -21 + b, 'l1'],
     legs: [L((i + 4) % 8, true), L(i)],
     armC: { p: [[-2, -19 + b], [e[0], e[1] + b], [h[0], h[1] + b]], far: true }, cleaver: deg,
-    gun: { sh: [1, -19 + b], pv: [2, -16 + GUNB[i]] },
-    tails: [ribbon(T1, 0), ribbon(T2, 6)], stub: [-10, -14 + b],
+    gun: { sh: [1, -19 + b], pv: [2, -16 + RUN.gun[i]] },
+    tails: [runRibbon(T1, i, 0, 1), runRibbon(T2, i, 6, 1)], stub: [-10, -14 + b],
   };
 });
 
