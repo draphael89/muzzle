@@ -4,6 +4,7 @@
 // frame(clip, cel, facing, aim) -> layers back to front. aim = screen degrees (0 east, 90 south), snapped to AIMS steps; leave it out
 // and he aims where the view faces. The gun arm is its own layer: behind the body when he aims up the screen, over it otherwise. In a
 // swing the cleaver arm and its smear are layers too, drawn for the same aim, so the blow goes exactly where the sim's arc goes.
+// kick = 0..3: how far the gun is thrown back along the aim by its recoil, in px.
 import { K, P } from './kit.js';
 import { VIEWS, AIM } from './pose.js';
 import { clips, DATA } from './clips.js';
@@ -24,17 +25,17 @@ const aimOf = (aim, mirror, v) => snap(aim === null ? (mirror ? 180 - AIM[v] : A
 /** the facing 0..7 whose 45 degree slice holds an aim */
 export const facingOf = (deg) => [2, 1, 0, 7, 6, 5, 4, 3][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
-function build(clip, cel, facing, deg) {
+function build(clip, cel, facing, deg, kick) {
   const { mirror, v, p } = pose(clip, cel, facing), local = mirror ? (540 - deg) % 360 : deg, back = [], front = [], flip = (b) => (mirror ? b.mirror() : b), fx = (q) => (mirror ? [-q[0], q[1]] : q);
   const sockets = { head: fx([p.head[0], p.head[1] - 5]), feet: p.legs.map((l) => fx(l.a ? l.a : [l.x, l.y - 1])), tip: p.armC ? fx(p.armC.p[2]) : null, muzzle: null };
-  if (p.gun) { const g = drawGunArm(p.gun, local); (away(local) ? back : front).push(g.buf); sockets.muzzle = fx(g.muzzle); }
+  if (p.gun) { const r = (local * Math.PI) / 180, k = [Math.round(-kick * Math.cos(r)), Math.round(-kick * Math.sin(r))], g = drawGunArm(kick ? { sh: p.gun.sh, pv: [p.gun.pv[0] + k[0], p.gun.pv[1] + k[1]] } : p.gun, local); (away(local) ? back : front).push(g.buf); sockets.muzzle = fx(g.muzzle); }
   if (p.swing) { const s = drawSwing(p.swing, local, mirror ? -1 : 1); (away(s.deg) ? back : front).push(s.arm); if (s.smear) front.push(s.smear); sockets.tip = fx(s.tip); }
   return { layers: [...back, drawBody(p, v), ...front].map(flip), sockets };
 }
-const get = (clip, cel, facing, aim) => {
-  const { mirror, v } = pose(clip, cel, facing), deg = aimOf(aim, mirror, v), key = `${clip}:${cel}:${facing}:${deg}`;
-  if (!cache.has(key)) cache.set(key, build(clip, cel, facing, deg)); return cache.get(key);
+const get = (clip, cel, facing, aim, kick) => {
+  const { mirror, v } = pose(clip, cel, facing), deg = aimOf(aim, mirror, v), k = kick > 0 ? Math.min(3, kick | 0) : 0, key = `${clip}:${cel}:${facing}:${deg}:${k}`;
+  if (!cache.has(key)) cache.set(key, build(clip, cel, facing, deg, k)); return cache.get(key);
 };
-export const frame = (clip, cel, facing, aim = null) => get(clip, cel, facing, aim).layers;
+export const frame = (clip, cel, facing, aim = null, kick = 0) => get(clip, cel, facing, aim, kick).layers;
 /** head, feet, the cleaver's point or paw (tip) and the muzzle, in local pixels */
-export const sockets = (clip, cel, facing, aim = null) => get(clip, cel, facing, aim).sockets;
+export const sockets = (clip, cel, facing, aim = null, kick = 0) => get(clip, cel, facing, aim, kick).sockets;

@@ -285,6 +285,19 @@ export const BALL = {
   ]],
 };
 
+// Down: face first in the grass, head toward the way he was facing (right), eyes shut. One drawing, mirrored for the west side.
+export const DOWN = [
+  '..........lll......M..M.',
+  '.......LLlllllj...wMMwMM',
+  '.....LLlllllllljRRWMMWMM',
+  '...FFflllllllljjRRWWMWWM',
+  '..FfffjjjjjjjjjrRwwMMMww',
+  '.kffffffffffffkrrwwwMwwn',
+  'kkkfffffffffkkkdrmwwwwnn',
+  'kk..kkkkkkkkk....mmwwmm.',
+];
+
 for (const [n, set] of Object.entries({ HEAD, TORSO, COLLAR })) for (const [v, o] of Object.entries(set)) checkMap(K, `${n}.${v}`, o.m);
 for (const [n, set] of Object.entries({ FOOT, HAND, STUB })) for (const [v, m] of Object.entries(set)) checkMap(K, `${n}.${v}`, m);
 for (const [v, set] of Object.entries(BALL)) set.forEach((m, i) => checkMap(K, `BALL.${v}.${i}`, m));
+checkMap(K, 'DOWN', DOWN);

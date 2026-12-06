@@ -1,7 +1,7 @@
 // Bram's motion: whole-pixel tables, typed by hand, applied to the standing poses. Every part is on its own clock.
 // hold is in sim TICKS (60 a second). The swing's phases are the sim's: wind 4 / active 5 / recover 9, and 6 / 6 / 14 for the third hit.
 import { VIEWS, STAND } from './pose.js';
-import { BALL } from './maps.js';
+import { BALL, DOWN } from './maps.js';
 
 const add = (q, dx = 0, dy = 0) => [q[0] + dx, q[1] + dy];
 const each = (fn) => Object.fromEntries(VIEWS.map((v) => [v, fn(v, STAND[v])]));
@@ -79,6 +79,29 @@ const swing = (s) => each((v, b) => s.hold.map((_, i) => {
   return p;
 }));
 
+// ---- shove: a shoulder barge. Back a pixel, then the whole trunk goes four along the facing and the cleaver paw punches out ahead of it.
+const SHOVE = { hold: [2, 4, 4], lunge: [-1, 4, 2], head: [-1, 4, 3], paw: [-2, 7, 3], dip: [0, 1, 1] };
+const shove = each((v, b) => SHOVE.hold.map((_, i) => {
+  const [fx, fy] = FWD[v], d = SHOVE.dip[i], at = (n) => [fx * n, fy * n + d];
+  return moved(b, { chest: at(SHOVE.lunge[i]), head: at(SHOVE.head[i]), paw: at(SHOVE.paw[i]) });
+}));
+
+// ---- hurt: the white flash is the renderer's. Here he is thrown back off the blow, head first, and the scarf is left behind.
+const HURT = { hold: [3, 7], chest: [-2, -1], head: [-3, -1], dip: [0, 1], whip: [3, 1] };
+const hurtPose = (v, b, i) => {
+  const [fx, fy] = FWD[v], d = HURT.dip[i], p = moved(b, { chest: [fx * HURT.chest[i], fy * HURT.chest[i] + d], head: [fx * HURT.head[i], fy * HURT.head[i] + d] });
+  p.tails = p.tails.map((t) => [t[0], t[1], add(t[2], fx * HURT.whip[i], fy * HURT.whip[i])]); return p;
+};
+const hurt = each((v, b) => HURT.hold.map((_, i) => hurtPose(v, b, i)));
+
+// ---- die: the blow, the knees go, he pitches, he lands and bounces once, he lies still. Ends lower and flatter than he stood.
+const DIE = [4, 5, 6, 8, 30];
+const die = each((v, b) => {
+  const [fx, fy] = FWD[v], sag = (c, h) => { const p = moved(b, { chest: [fx, c + fy], head: [fx * 3, h + fy * 2], paw: [fx, c + 2] }); p.gun = null; return p; };
+  const down = (lift) => ({ ball: { m: DOWN, at: [-12, -DOWN.length - lift] }, head: [8, -5], legs: [], tails: [] });
+  return [hurtPose(v, b, 0), sag(3, 5), sag(6, 10), down(1), down(0)];
+});
+
 const cels = (holds) => holds.map((hold) => ({ hold }));
 export const clips = {
   idle: { loop: true, cels: cels([10, 10, 16, 10, 10, 16]) },
@@ -87,5 +110,8 @@ export const clips = {
   swing1: { loop: false, cels: cels(SWINGS.swing1.hold) },
   swing2: { loop: false, cels: cels(SWINGS.swing2.hold) },
   swing3: { loop: false, cels: cels(SWINGS.swing3.hold) },
+  shove: { loop: false, cels: cels(SHOVE.hold) },
+  hurt: { loop: false, cels: cels(HURT.hold) },
+  die: { loop: false, holdLast: true, cels: cels(DIE) },
 };
-export const DATA = { idle, run, roll, swing1: swing(SWINGS.swing1), swing2: swing(SWINGS.swing2), swing3: swing(SWINGS.swing3) };
+export const DATA = { idle, run, roll, swing1: swing(SWINGS.swing1), swing2: swing(SWINGS.swing2), swing3: swing(SWINGS.swing3), shove, hurt, die };
