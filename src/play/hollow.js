@@ -1,0 +1,20 @@
+// The Briar Hollow as a scene the shell can run: the authored room, painted once, with the sim, the effects and the air in it.
+// DOM-free: the shell makes the audio (it needs a user's gesture) and hands it in.
+//   const S = createHollow({ seed, audio?, foes?, pitcher? });
+import { hollow } from '../world/rooms/hollow.js';
+import { paintRoom } from '../art/env/paint.js';
+import { adaptPainted } from './adapt.js';
+import { createGame } from './game.js';
+import { createFx } from '../fx/index.js';
+
+const PAINTED = new Map(); // seed -> the painted room (half a second of work; a restart must not pay it again)
+
+export function createHollow({ seed = 1, audio = null, foes = 0, pitcher = false } = {}) {
+  const room = hollow();
+  let painted = PAINTED.get(seed); if (!painted) { painted = adaptPainted(paintRoom(room, seed)); PAINTED.clear(); PAINTED.set(seed, painted); }
+  for (const r of painted.sprites) if (r.cells) r.cell = r.cells[0]; // a restart: every fringe stands again
+  const S = createGame({ seed, room, painted, fx: createFx({ seed }), audio, foes });
+  S.name = 'hollow'; S.stress = false;
+  if (pitcher && S.sim.setPitcher) S.sim.setPitcher(true);
+  return S;
+}

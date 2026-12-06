@@ -1,9 +1,11 @@
 // The game scene: the sim, shown. One fixed step asks the sim for a tick and turns what it then holds into the scene the shell draws.
 // DOM-free, deterministic in (seed, inputs). Nothing here is a rule of MUZZLE: rules live in src/game and src/content.
-//   const S = createGame({ seed, room, painted, fx?, audio?, foes? });   S.step(input)   then the shell draws S
+//   const S = createGame({ seed, room, painted, fx?, audio?, foes? });   S.step(input)   then the shell draws S:
+//   S.pose() before it asks the actors for their frames, S.paint(layers, alpha) once the overlays are open, S.ui(overlay) for the HUD
 import { createSim } from '../game/index.js';
 import { installActors, celAt, BRAM, ART } from './actors.js';
 import { createHud } from '../ui/hud.js';
+import { createAmbient } from './ambient.js';
 
 const DEG = 180 / Math.PI;
 const KICK = [3, 3, 2, 2, 1, 1]; // gun recoil in px on the ticks after a shot
@@ -20,13 +22,24 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   const pitcher = sim.pitcher ? { kind: 'pitcher', x: sim.pitcher.x, y: sim.pitcher.y, z: 0, facing: 0, clip: 'off', cel: 0, flash: 0, dissolve: 0, slot: 'pitcher', cast: true, blob: BLOB.pitcher, throwT: 0 } : null;
   const actors = [];
   const inp = { mx: 0, my: 0, ax: null, ay: null, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false };
+  const animated = (painted && painted.animated) || [], fringe = painted && painted.sprites ? painted.sprites.filter((r) => r.cells && r.cells.length) : [];
+  const ambient = painted && painted.emitters && painted.emitters.length ? createAmbient({ seed, emitters: painted.emitters }).warm() : null;
   let kickT = 99, hurtT = 99, idleT = 0;
 
   const S = {
     room, painted, grid: sim.grid, actors, shots: [], zones: [], lights: [], cam: { x: 0, y: 0 }, post: { vignette: 0, danger: 0, flash: 0, freezeTint: 0 }, t: 0, mood: null, bloomRing: null, particles: null, labels: null,
-    hero, sim, seed, fx, audio, hud, aim: { x: p.x, y: p.y }, shake: { trauma: 0, kickX: 0, kickY: 0 },
+    hero, sim, seed, fx, audio, hud, ambient, auto: null, aim: { x: p.x, y: p.y }, shake: { trauma: 0, kickX: 0, kickY: 0 },
     spawn: (kind, x, y) => sim.spawn(kind, x, y),
   };
+
+  /** the room's own moving things, on the sim's clock: reeds, the hearth's flame, the stake's ribbon; and grass fringes that are gone */
+  function showRoom() {
+    for (let i = 0; i < animated.length; i++) { const r = animated[i]; r.buf = r.anim.bufs[celAt(r.anim, sim.tick + 1 + i * 7)]; }
+    if ((sim.tick & 3) === 0) { // a fringe stands while any of its grass does (the renderer hides a record whose one `cell` is cut, ash or alight)
+      const st = sim.grid.state;
+      for (let i = 0; i < fringe.length; i++) { const r = fringe[i], c = r.cells; let live = -1; for (let k = 0; k < c.length; k++) if (st[c[k]] === 0 || st[c[k]] === 3) { live = c[k]; break; } r.cell = live >= 0 ? live : c[0]; }
+    }
+  }
 
   function showBram() {
     const h = hero; h.x = p.x; h.y = p.y;
@@ -84,19 +97,30 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   /** one fixed step. I: the shell's input for this step { mx, my, ax, ay, fire, swing, roll, shove, interact, fireHeld, swingHeld } */
   S.step = function step(I) {
     hero.px = hero.x; hero.py = hero.y; for (let i = 0; i < foe.length; i++) { const a = foe[i]; if (a.on) { a.px = a.x; a.py = a.y; } }
+    if (S.auto) I = S.auto(sim, I) || I; // a bot or an attract mode plays through the same input a person does
     inp.mx = I.mx || 0; inp.my = I.my || 0; inp.ax = I.ax === undefined ? null : I.ax; inp.ay = I.ay === undefined ? null : I.ay;
     inp.fire = !!I.fire; inp.swing = !!I.swing; inp.roll = !!I.roll; inp.shove = !!I.shove; inp.interact = !!I.interact; inp.fireHeld = !!I.fireHeld; inp.swingHeld = !!I.swingHeld;
     sim.step(inp); S.t = sim.tick;
     kickT++; hurtT++; for (let i = 0; i < foe.length; i++) foe[i].hurtT++; if (pitcher) pitcher.throwT++;
     listen(); showBram(); showFoes(); collect();
     if (inp.ax !== null) { S.aim.x = inp.ax; S.aim.y = inp.ay; }
-    S.shake.trauma = sim.fx.trauma;
-    if (fx) fx.consume(sim);
+    showRoom(); if (ambient) ambient.step();
+    if (fx) {
+      fx.consume(sim); const O = fx.out; // fx owns the feedback: the shake (whole px), the white flashes, the lights, the post
+      S.shake.trauma = 0; S.shake.kickX = O.shake.x; S.shake.kickY = O.shake.y; S.lights = O.lights; S.post = O.post; S.bloomRing = O.bloomRing;
+      if (O.flashBram > hero.flash) hero.flash = O.flashBram;
+      for (let i = 0; i < foe.length; i++) if (foe[i].on && O.flash[i] > foe[i].flash) foe[i].flash = O.flash[i];
+      if (p.hp <= 2 && !p.dead) { const low = 5 + (3 - p.hp) * 3; if (O.post.vignette < low) O.post.vignette = low; } // one or two hips left: the edges close in
+    } else { S.shake.trauma = sim.fx.trauma; S.post.vignette = p.hp <= 2 && !p.dead ? 5 + (3 - p.hp) * 3 : 0; }
     if (audio) audio.consume(sim);
-    S.post.vignette = p.hp <= 2 && !p.dead ? 6 + (3 - p.hp) * 4 : 0;
   };
   /** before the shell draws: Bram's aim and recoil reach his art module */
   S.pose = function pose() { BRAM.aim = hero.aim === undefined ? 90 : hero.aim; BRAM.kick = hero.kick || 0; };
+  /** once the shell's overlays are open: the effects paint themselves (ground and fx layers) and the air fills with motes */
+  S.paint = function paint(layers, alpha = 1) {
+    let P = null; if (fx) { fx.draw(S, sim, layers, alpha); P = fx.out.particles; }
+    if (ambient) S.particles = ambient.write(P);
+  };
   /** the HUD, into the shell's ui overlay */
   S.ui = function ui(ov) { hud.draw(ov, { hp: p.hp, hpMax: sim.C.bram.hp, ammo: p.ammo, ammoMax: sim.C.blunderbuss.shells * 3, shoveCd: p.shoveCd, shoveMax: sim.C.bram.shove.cooldown, tick: sim.tick }); };
 
