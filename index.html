@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUZZLE</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d0c; overflow: hidden; }
+  #game { display: block; width: 100vw; height: 100vh; outline: none; cursor: crosshair; touch-action: none; }
+  #fail { position: fixed; inset: 0; display: grid; place-items: center; color: #d8d2c4; font: 14px/1.4 ui-monospace, Menlo, monospace; padding: 16px; text-align: center; }
+  #fail[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<p id="fail" hidden></p>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
