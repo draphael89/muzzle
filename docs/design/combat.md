@@ -1,0 +1,144 @@
+# MUZZLE combat, v0 (unplayed: the grey-box proof decides every number)
+
+This is the contract the sim, the bots, the effects and the audio are built to. It replaces the combat sections of
+`docs/brief/01-concept.md` where they differ. `docs/brief/02-farsick-addendum.md` still rules on how things are timed and
+checked. Units: ticks (60 a second) and ground pixels. Every number lives in `src/content/` data, never in code.
+
+## What changed from the concept, and why
+
+1. **No weapon swap.** One ranged weapon on Fire, one melee weapon on Swing, both always live. The concept's loop
+   (coat with powder, then spark it) needed a swap between every pair of actions; two buttons make it a two-finger
+   rhythm. Seen done: Hyper Light Drifter (sword hits refill the gun).
+2. **Only gold can be struck back.** Hostile shots come in two kinds that differ by colour *and shape*. Magenta round
+   shots must be dodged; a swing does nothing to them. Gold diamond shots are reflected by a swing. This keeps melee
+   from being a bullet eraser and gives every pattern a readable rhythm. Seen done: Cuphead's pink parry.
+3. **Two reagents, not four.** Powder (on enemies, and as smoke clouds) and fire on dry grass. Oil arrives with the
+   Pitch-Flask later. Resin and cinder-tar are cut until the first two are proven fun.
+4. **Your own powder never hurts you.** A melee spark is always at point-blank range, so powder blasts skip the player.
+   Fire on the ground does hurt, after a grace window.
+5. **Shells come from steel.** The gun holds a few shells and has no reload. Melee hits and parries make shells. You
+   cannot stand back and shoot for long, and you cannot run dry while you are willing to swing.
+6. **Cut grass does not burn.** A swing mows tall grass in its arc. That is a firebreak the player can cut on purpose.
+
+## Controls
+
+| Action | Mouse and keys | Notes |
+|---|---|---|
+| Move | WASD or arrows | 8-way, normalised |
+| Aim | mouse position | the body faces the aim |
+| Fire | left button, or J | needs a shell |
+| Swing | right button, or K, or F | no cost |
+| Roll | Space | along the move input, else along the aim |
+| Shove | Shift, or Q | Bram's active skill, on a cooldown |
+| Interact | E | hub and pickups |
+
+Input per tick: `{ mx, my, ax, ay, fire, swing, roll, shove, interact, fireHeld, swingHeld }`. `mx, my` are -1, 0 or 1;
+`ax, ay` is the aim point in room pixels; the five verbs are true only on the tick they go down. Presses are buffered
+in one slot, newest wins, held 7 ticks.
+
+## Bram
+
+- Body: wall collision is a circle of radius 5 at the feet. The **hurt circle is radius 4**, centred 10 px above the feet.
+- Health: 6 pips. An ordinary hit costs 1, a heavy one (saw, boss slam) 2. After a hit: 60 ticks immune, 7-tick world
+  freeze. Death at 0.
+- Move: 1.6 px a tick. Full speed after 3 ticks of input, stopped 2 ticks after release. While winding or swinging: 35%.
+- **Roll:** 16 ticks. Ticks 1-11 immune to shots, blasts and fire, at 3.25 px a tick; ticks 12-16 ease down to walking
+  speed and are not immune. From tick 12 a swing or a shot may begin. No cooldown beyond that.
+- **Swing (Hedge-Cleaver):** a three-hit string. Each swing has `wind`, `active`, `recover` ticks and an arc
+  (`reach` from the chest, `half` angle either side of the aim, fixed when the swing starts).
+
+  | Hit | wind | active | recover | reach | half | damage | notes |
+  |---|---|---|---|---|---|---|---|
+  | 1, 2 | 4 | 5 | 9 | 30 | 65° | 12 | the next swing may begin from recover tick 4 |
+  | 3 | 6 | 6 | 14 | 34 | 105° | 20 | throws 3 spark motes 28 px along the aim; each is a spark |
+
+  The body steps 6 px along the aim over the first 3 active ticks. A string lapses 24 ticks after a swing ends.
+  A melee hit on an enemy is a **spark** on it, makes **a third of a shell**, and mows tall grass in the arc.
+- **Parry:** on any active tick, and on the last 2 wind ticks, a **gold** hostile shot whose centre is inside the arc
+  (reach + 6, half + 10°) is struck back. It becomes a friendly slug: speed ×2.2 (at least 4 px a tick), aimed at the
+  enemy that fired it if alive, else the nearest enemy within 60° of the aim, else along the aim; it turns toward its
+  target by up to 3° a tick, deals 30, pierces one enemy, and is a spark where it lands. The parry makes **one shell**,
+  cuts 60 ticks off the shove cooldown, holds attacker and shot for 4 ticks and the world for 1.
+- **Fire (Flintlock Blunderbuss):** costs 1 shell of 4. 7 pellets across 32°, 6 px a tick, alive 18 ticks, 5 damage
+  each. Each pellet that hits an enemy adds one **powder** stack to it (at most 2 per blast, 3 on a body). The blast
+  leaves a **smoke cloud** 14 px ahead of the muzzle: radius 16 growing to 22 over 30 ticks, alive 150. Recoil pushes
+  Bram 8 px back over 4 ticks. 22 ticks between shots.
+- **Shove (Flint-Shoulder Shove):** 10 ticks, 44 px along the aim, immune to shots while moving. An enemy struck is
+  pushed 48 px (20 bonus damage if it meets a wall) and takes a spark. A gold shot struck counts as a parry. Cooldown
+  270 ticks.
+
+## Powder, spark, fire
+
+- **Powder** sits on an enemy in stacks of 0 to 3. It does nothing until sparked.
+- **Smoke clouds** are pooled circles with a radius and a life. At most 24 exist.
+- A **spark** is an event at a place or on a body. Sources: a melee hit, a spark mote, a reflected slug landing, a
+  shove, a burning cell under an enemy (once per 20 ticks per enemy), and a blast reaching powder.
+- **Detonation** (spark on a body with powder): 22 damage per stack to that body, stacks cleared. A blast of radius
+  26 + 6 per stack deals 10 per stack to other enemies, pushes them 14 px, lights burnable cells, and after **4 ticks**
+  sparks every powdered enemy and every cloud it reached. That delay is the visible domino.
+- **Cloud blast** (spark touching a cloud): 18 damage within the cloud's radius + 8, a 14 px push, cells lit, and
+  the same delayed chain.
+- Chain safety: a blast carries a depth; nothing chains past depth 6, and at most 64 blasts resolve in a tick.
+- **The floor** is a grid of 4 px cells with a material (turf, tall dry grass, dirt, stone, water) and a state (none,
+  burning with ticks left, ash, cut, oiled). Only tall dry grass burns. A burning cell lights each burnable neighbour
+  after 2-4 ticks (the `grid` RNG stream decides), burns 90-150 ticks, then turns to ash. Work per tick is capped and
+  processed from a queue in a fixed order.
+- A burning cell under an enemy: 4 damage every 10 ticks and a spark. Under Bram: nothing for his first 27 ticks in
+  fire (counted while standing in it, drained at the same rate out of it), then 1 pip with the usual immunity.
+
+## Hostile shots
+
+| Kind | Look | Rule |
+|---|---|---|
+| `hard` | round, magenta, white core, dark rim | cannot be struck. Roll through it or step round it |
+| `gold` | diamond, gold, pulsing | a swing strikes it back |
+
+Both cost 1 pip. Shots are circles (radius 3 or 4) against the hurt circle. At most 150 hostile shots exist.
+A shot that would be created off screen, or by an enemy off screen, is not created.
+
+## The Theodolite Surveyor (the parry lesson)
+
+55 health, radius 7, walks 0.8 px a tick. It keeps 90-130 px from Bram with a clear line, then:
+`plant` 12 ticks (legs set) → `aim` 39 ticks (a thin line in the danger colour from lens to target; the aim locks at
+tick 23 and the line flashes pale for 2 ticks) → `fire`: three orbs 18° apart at 1.7 px a tick, radius 4, **the
+centre one gold**, and a small smoke cloud at its lens (radius 12, alive 120) → `rest` 50 ticks → move again.
+Struck by its own orb: 60 ticks stunned. Only one Surveyor may be in `aim` at a time (attack tokens).
+
+## The practice yard (hub)
+
+- **Dummy:** cannot die; takes powder and detonates; reports damage dealt in the last 3 seconds.
+- **Pitcher:** when switched on, lobs one gold orb at Bram every 132 ticks.
+
+## Feel table
+
+Per-entity hit-stop (ticks), camera trauma, knockback (px over ticks), flash (ticks). The longest stop wins; stops never
+add; a new stop may begin at most every 4 ticks. Knockback begins after the stop.
+
+| Hit | Stop | Trauma | Knock | Flash |
+|---|---|---|---|---|
+| light swing | 2 | .12 | 6 over 6 | 3 |
+| third swing | 4 | .25 | 18 over 10 | 4 |
+| shove | 6 | .40 | 48 over 12 | 5 |
+| pellet, burn, blast | 0 | .05 | 4 over 4 | 2 |
+| detonation (on the powdered body) | 3 | .30 | 14 over 6 | 4 |
+| parry | 4, world 1 | .22 | none | 3 |
+| kill by Bram's own hand | 5 | .28 | 20 over 6 | 4 |
+
+World freezes: Bram hit 7; last kill of a fight 8 then slow motion (7 world steps in 20, for 30 ticks). Only blows of
+Bram's own hands stop Bram.
+
+## Fairness, counted by the sim
+
+- `unfair`: damage to Bram whose warning (a shot on screen, a telegraph) was visible for fewer than 24 ticks.
+- `trapped`: Bram hurt by fire with no unburnt cell within 40 px to step to.
+- Bots report both; both must be zero.
+
+## What the grey-box proof must answer
+
+1. Does prime-then-spark kill clearly faster than swinging alone or shooting alone? Target: 1.6× to 3× the damage per
+   second of the better single tool, for a bot that plays the circuit.
+2. Is pure melee viable (a bot that never fires clears the test fight)? Is pure ranged *not* viable for long?
+3. Is the parry window learnable? A bot with a human reaction delay (12 ticks ± 4) should land 60-85% of attempts.
+4. Does the shell economy hold? A circuit bot should rarely sit at 0 shells for more than 4 seconds, and rarely at 4.
+5. How long do chains run, and do they ever stall the tick or kill everything at once?
+6. Hits taken per minute against three Surveyors: a button-masher 4-8, a careful reader under 1.5.
