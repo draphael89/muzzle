@@ -16,6 +16,8 @@ const CHECKS = [
   ['render', 'tools/test-render.mjs', [], 'browser'],
   ['boot', 'tools/play.mjs', ['boot'], 'browser'],
   ['determinism', 'tools/play.mjs', ['determinism'], 'browser'],
+  ['boot-hollow', 'tools/play.mjs', ['boot', '--scene', 'hollow'], 'browser'],
+  ['determinism-hollow', 'tools/play.mjs', ['determinism', '--scene', 'hollow'], 'browser'],
 ];
 let bad = 0; const rows = [];
 for (const [name, file, argv, kind] of CHECKS) {

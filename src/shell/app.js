@@ -14,6 +14,7 @@ const SCENES = { lab: (o) => createLab(o), hollow: (o) => createHollow(o) };
 
 export function boot(canvas, q, errors) {
   const seed = (Number(q.get('seed')) | 0) || 1, paused = q.get('paused') === '1', stress = q.get('stress') === '1', first = q.get('scene') || 'hollow', mute = q.get('mute') === '1';
+  const marks = { boot: performance.now(), scene: 0, frame: 0 }; // ms since the page began to load: module graph in, room built and painted, first frame drawn
   const R = createRenderer(canvas), input = createInput(), D = createDraw(R);
   input.attach(window, canvas);
   const audio = createAudio({ seed, mute }), wake = () => audio.unlock(); // sound may only start inside a gesture: every key and click asks
@@ -34,12 +35,13 @@ export function boot(canvas, q, errors) {
       I.pointer = input.mouse.inside || s.ax !== S.hero.x || s.ay !== S.hero.y - 18; // false: nothing points anywhere (keys only), the scene aims along the walk
       S.step(I, v); input.tick(); AIM.x = I.ax; AIM.y = I.ay; app.cam.step(S.hero, I.pointer ? AIM : null, S.shake || null, false, S.hero); // aim look-ahead 28 px (addendum 3.2); with no pointer the aim is the body, so no look
     },
-    draw(alpha) { const S = app.scene, h = S.hero; her.x = h.px + (h.x - h.px) * alpha; her.y = h.py + (h.y - h.py) * alpha; S.cam = app.cam.at(alpha, 1, her); D.draw(S, alpha); if (S.sim) audio.frame(S.sim, S.sim.player); },
+    draw(alpha) { const S = app.scene, h = S.hero; her.x = h.px + (h.x - h.px) * alpha; her.y = h.py + (h.y - h.py) * alpha; S.cam = app.cam.at(alpha, 1, her); D.draw(S, alpha); if (S.sim) audio.frame(S.sim, S.sim.player); if (!marks.frame) marks.frame = performance.now(); },
   };
-  app.goto(first);
+  app.goto(first); marks.scene = performance.now();
   const loop = createLoop({ step: app.step, draw: app.draw, frameStart: fit, onError: (e) => { console.error('loop stopped: ' + (e && e.stack || e)); } });
   loop.paused = paused;
   const dbg = installDebug({ app, R, loop, input, errors });
+  dbg.boot = marks;
   window.__game = dbg;
   loop.start();
   return { app, R, loop, input, D };

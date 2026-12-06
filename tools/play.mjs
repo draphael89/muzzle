@@ -53,7 +53,9 @@ async function capture() {
 
 async function determinism() {
   // step(120), then a scripted walk that lights grass (the fire spreads by the seeded stream) and runs a bloom ring
-  const run = (seed) => withPage({ seed }, async (p) => { await p.eval('__game.step(120)'); const h1 = await p.eval('__game.hash()'); await p.eval(`__game.press('up:60 right:30 lab2 .:60 lab3 .:20')`); const h2 = await p.eval('__game.hash()'); const bad = await problems(p); if (bad.length) fail(bad.join('\n')); return h1 + ':' + h2; });
+  // --scene hollow: the game itself, three Surveyors in the yard and a scripted fight (walk, fire, swing, roll), so shots, fire and effects are in the hash
+  const hollow = flag.scene === 'hollow', script = hollow ? 'right:70 down:30 fire .:8 swing .:25 fire .:40 roll .:30 left:40 swing .:20 fire .:90' : 'up:60 right:30 lab2 .:60 lab3 .:20';
+  const run = (seed) => withPage({ seed, scene: flag.scene }, async (p) => { if (hollow) await p.eval(`__game.goto('hollow', { foes: 3, lesson: false })`); await p.eval('__game.step(120)'); const h1 = await p.eval('__game.hash()'); await p.eval(`__game.press('${script}')`); const h2 = await p.eval('__game.hash()'); const st = await p.eval('__game.state().scene'); if (st !== (flag.scene || 'lab')) fail('ran scene ' + st); const bad = await problems(p); if (bad.length) fail(bad.join('\n')); return h1 + ':' + h2; });
   const a = await run(7), b = await run(7), c = await run(8);
   console.log(JSON.stringify({ seed7a: a, seed7b: b, seed8: c }));
   if (typeof a !== 'string' || a.length !== 17) fail('no hash'); else if (a !== b) fail('same seed, different frames'); else if (a.split(':').some((x, i) => x === c.split(':')[i])) fail('control: a different seed gave the same frame'); else console.log('PASS determinism (control differs)');
