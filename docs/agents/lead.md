@@ -20,9 +20,26 @@ so one set of body cels serves every direction and the blow goes where the sim's
 | 7 | swings looked like a rotated arm | five cels per swing, uneven holds, lunge and dip, scarf whip, crescent smears (full, hollow, flecks) matched to the sim's arc |
 | 8 | no shove, hurt or death | three more clips, the down map, gun recoil 0..3 px |
 
-**Weak spots.** Limbs still a little tube-like. Hips and legs are one dark mass. The roll ball (15x13) is small beside the standing
-figure. Run in S and N is subtle. The death map is a first pass. SE and NE rolls reuse the side ball. About 9-10% of the body fades
-into the darkest ground. Proof (a), three sizes, was not run: he was drawn once at 28 px, inside the addendum's ruling.
+**Weak spots of the first pass** are superseded by the second pass below (the roll ball, the death map, the subtle S and N runs).
+
+## Bram, second pass (2026-12-06): whole typed poses
+
+The first Bram slid one standing pose per view by offset tables. Read blind beside FARSICK it scored 38-45 against 84-86; the cause
+was the method, not the drawing. The second pass types a whole pose per cel per view.
+
+- **Layout.** `views/beat.js` holds each clip's beat once (which cel is contact, coil, strike; bob and ribbon wave; the blade's angle
+  per cel). `views/<s|se|e|ne|n>.js` hold only joints and that view's own tilted heads, leaning torsos and paws. `clips.js` keeps the
+  holds and falls back to the old offset tables for any clip a view has not typed.
+- **He grew.** 33 px, hips at y -11: on the old 4-7 px legs no stride could be seen. The fight plane (`chestLift`) went 10 -> 14.
+- **The swings.** The sim's arc has no direction, so the art picks one that can be read: 1 chops down and ends low in front, 2 is the
+  backhand up, 3 comes from high on the far side and ends low on the near side. West-side views are true mirrors (they used to turn
+  the same way round on screen, which made the chop a chop up behind his head).
+- **Measured** (silhouette change per cel, body only; `node src/art/tools/bram.mjs motion`): run S 34, SE 36, E 39, NE 36, N 36
+  (were 17-24); first swing 32, 41, 49, 44, 38. FARSICK's run facing the camera measures 35.
+- **Who typed what.** E and S run and first swing: the lead. SE, NE, N: one Opus worker each, from a brief with the two finished
+  views as examples, marks set first, at least six look-and-fix passes. Their sheets were read by the lead only.
+- **Still to do after this entry:** idle and the roll's dive and rise are generic; nobody outside has scored the folded-in Bram
+  against FARSICK.
 
 ## Decisions taken as lead
 
