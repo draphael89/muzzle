@@ -52,9 +52,11 @@ export function drawGun(t, h, deg) {
   bar(t, o, deg, 8 * f, 8 * f + 2.6, 3.4, 6, 'g', 'b');
   return [Math.floor(o[0] + Math.cos(r) * (8 * f + 3)), Math.floor(o[1] + Math.sin(r) * (8 * f + 3))];
 }
-function drawTails(t, tails) {
-  // three points (root, middle, tip) or five for a ribbon that carries a wave: thick at the knot, a point at the end
-  tails.forEach((pts, i) => { const five = pts.length > 3; limb(K, t, pts, five ? [2.1, 2, 1.9, 1.6, 1] : [1.5, 1.4, 0.9], five ? [2, 1.9, 1.7, 1.4, 1] : [1.5, 1.3, 0.9], i ? 'r' : 'R', i ? 'd' : 'r', P.tail, 0.7); });
+function drawTails(t, tails, slim = false) {
+  // three points (root, middle, tip) or five for a ribbon that carries a wave: thick at the knot, a point at the end.
+  // slim: from behind the ribbons lie on his back, so they are drawn narrower or they hide the vest and he reads as a red cape
+  const W = slim ? [[1.5, 1.5, 1.4, 1.2, 0.8], [1.5, 1.4, 1.3, 1.1, 0.8]] : [[2.1, 2, 1.9, 1.6, 1], [2, 1.9, 1.7, 1.4, 1]];
+  tails.forEach((pts, i) => { const five = pts.length > 3; limb(K, t, pts, five ? W[0] : [1.5, 1.4, 0.9], five ? W[1] : [1.5, 1.3, 0.9], i ? 'r' : 'R', i ? 'd' : 'r', P.tail, 0.7); });
 }
 
 /** where the gun paw sits for an aim, in local pixels */
@@ -106,7 +108,7 @@ export function drawBody(p, view) {
   // at[2] names a tilted or leaning map for this view; without one the standing map is used
   const map = (set, vset, at, id, o = {}) => part((t) => { const m = (vset && at[2] && vset[view] && vset[view][at[2]]) || set[view]; stamp(K, t, m.m, at[0] - m.ax, at[1] - (m.ay ?? 0), { part: id, parts: GP }); }, { seam: false, ...o });
   const cleaver = () => { part((t) => drawCleaver(t, p.armC.p[2], p.cleaver), { seam: false }); part((t) => { drawArm(t, p.armC.p, !!p.armC.far, p.armC.far ? P.armF : P.armN); paw(t, p.armC.p[2], !!p.armC.far); }); };
-  const tails = () => part((t) => drawTails(t, p.tails), { seam: false });
+  const tails = () => part((t) => drawTails(t, p.tails, back), { seam: false });
   const stub = () => p.stub && part((t) => stamp(K, t, STUB[back ? 'N' : 'E'], p.stub[0], p.stub[1], { part: P.tail }));
 
   if (front) tails(); // from the front the knot is behind the neck
