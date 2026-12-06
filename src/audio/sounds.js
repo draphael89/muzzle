@@ -68,6 +68,11 @@ function dry(v, p) {
   v.burst('white', 'bandpass', 900 * rate(p), 7, 0.14, 0.0005, 0.03);
   v.burst('white', 'bandpass', 600, 7, 0.08, 0.0005, 0.03, { at: 0.07 });
 }
+/** a gold shot blocked too near the chest: steel on something soft. A dull clack and no bell, so the ear cannot take it for a parry */
+function scuff(v, p) {
+  v.burst('white', 'bandpass', 1400 * rate(p), 3, 0.14, 0.0005, 0.035);
+  v.tone('triangle', 210, 0.1, 0.001, 0.07);
+}
 /** shells: a brass tick per third gained; a whole shell is a small rising figure (delayed after a parry so the bell is alone) */
 function shell(v, p) {
   const at = p.k === 'parry' ? 0.2 : 0, whole = Math.floor(p.n / 3) > Math.floor((p.n - p.d) / 3);
@@ -250,5 +255,5 @@ export const SOUNDS = {
   player_hurt: playerHurt, player_die: playerDie,
   pellet_hit: pelletHit, powder, spark, detonate, cloud_blast: cloudBlast, ignite, burnout,
   shot, shot_end: shotEnd, slug_hit: slugHit, mote, enemy_tell: enemyTell, enemy_lock: enemyLock, enemy_fire: enemyFire,
-  enemy_hurt: enemyHurt, enemy_stun: enemyStun, enemy_die: enemyDie, prop_hit: propHit, pitch, parry, clear,
+  enemy_hurt: enemyHurt, enemy_stun: enemyStun, enemy_die: enemyDie, prop_hit: propHit, pitch, parry, scuff, clear,
 };

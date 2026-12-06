@@ -150,6 +150,12 @@ class Fx {
         break;
       }
       case 'dry': this.puffAt(PK.PALE, 1, x + this.r(-1, 1), y, 0, 1, 2, 0, -0.1, 10); this.star(SK.FLECK, x, y); break;
+      case 'scuff': { // blocked too near the chest: the orb goes out with a dull pop. No ring, no flash, no bell: it must not pass for a parry
+        this.star(SK.DIAPOP, x, y); this.puffAt(PK.PALE, 1, x, y, 0, 1, 3, 0, -0.06, 12);
+        for (let k = 0; k < 3; k++) this.spark(x, y + LIFT, LIFT, d + this.r(-1.2, 1.2), this.r(0.8, 1.8), (this.r(5, 9)) | 0);
+        this.kick(-dcos(d), -dsin(d), 1, 3); break;
+      }
+      case 'powder_clear': if (e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; const n = Math.min(3, e.n | 0); for (let k = 0; k < n; k++) this.puffAt(PK.SOOT, 1, x + this.r(-4, 4), y - this.r(2, LIFT), 0, 1, 2.5, this.r(-0.1, 0.1), 0.12, 16, k * 2); } break; // the powder falls off him
       case 'parry': {
         this.star(SK.PARRY, x, y);
         const g = this.rings.take(10); this.rings.kind[g] = RK.PARRY; this.rings.x[g] = x; this.rings.y[g] = y; this.rings.r0[g] = 12; this.rings.r1[g] = 22; this.rings.seed[g] = (this.rand() * 65536) | 0;

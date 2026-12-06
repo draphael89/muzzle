@@ -12,6 +12,7 @@ export const CASES = [
   ['mow', E('mow', { n: 10 })],
   ['fire', E('fire', { n: 3, d: 7 })],
   ['dry', E('dry')],
+  ['scuff', E('scuff', { x: 160, y: 110 })],
   ['shell_third', E('shell', { n: 1, d: 1, k: 'hit' })], ['shell_whole', E('shell', { n: 3, d: 1, k: 'hit' })], ['shell_parry', E('shell', { n: 6, d: 3, k: 'parry' })],
   ['shove', E('shove')], ['shove_hit', E('shove_hit', { x: 200, y: 100, id: 0, n: 0 })], ['shove_hit_wall', E('shove_hit', { x: 200, y: 100, id: 0, d: 1 })],
   ['player_hurt', E('player_hurt', { n: 1, d: 5, k: 'shot' })], ['player_die', E('player_die')],
