@@ -9,6 +9,7 @@ import { K, P } from './kit.js';
 import { VIEWS, AIM } from './pose.js';
 import { clips, DATA } from './clips.js';
 import { drawBody, drawGunArm, drawSwing } from './figure.js';
+import { CLASS, classTable } from '../parts.js';
 
 export const id = 'bram';
 export const kit = K;
@@ -16,6 +17,8 @@ export const AIMS = 32;
 export { clips };
 /** part ids a renderer may want: the smear is light, not a lit surface */
 export const PARTS = P;
+/** part -> surface class for the renderer: a body, with the cleaver and the gun as metal and the smear shown as painted */
+export const classes = classTable({ [P.blade]: CLASS.METAL, [P.gun]: CLASS.METAL, [P.smear]: CLASS.UNLIT }, CLASS.ACTOR);
 
 const cache = new Map();
 const snap = (deg) => (((Math.round((deg / 360) * AIMS) % AIMS) + AIMS) % AIMS) * (360 / AIMS);

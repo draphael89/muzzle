@@ -1,0 +1,131 @@
+// MUZZLE combat sim: DOM-free, fixed 60 Hz, deterministic, no per-tick allocation. Contract: docs/design/combat.md.
+//
+// Order of work inside one step (fixed):
+//   1. clear events, tick++, decay trauma, take the input's presses into the one-slot buffer
+//   2. a world freeze holds everything (count down and return); slow motion runs num of every den steps
+//   3. Bram  4. enemies, the pitcher, body separation  5. shots  6. clouds  7. the floor: fire, then burning bodies
+//   8. delayed chain sparks that are due  9. resolve the queue: hits, sparks, blasts (which append), Bram's hit-stop, Bram's damage
+import { Rng } from '../core/rng.js';
+import { MAT } from '../world/room.js';
+import { makeContent } from '../content/index.js';
+import { emit, blank } from './events.js';
+import { makeGrid, stepGrid, cellOf, isBurning, MAT_NAME, pushOut, tileAtPx, blocksBody } from './grid.js';
+import { makeHit, makeChain, dueChain, resolve, queueHit, queueSpark, offerHurt } from './combat.js';
+import { makePlayer, bufferInput, stepPlayer } from './player.js';
+import { makeEnemy, spawnEnemy, stepEnemies, stepPitcher } from './enemies.js';
+import { makeShot, makeZone, stepShots, stepZones } from './shots.js';
+
+const pool = (n, f) => { const a = new Array(n); for (let i = 0; i < n; i++) a[i] = f(); return a; };
+export const NO_INPUT = Object.freeze({ mx: 0, my: 0, ax: null, ay: null, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false });
+
+/**
+ * @param {{ seed: number, room: object, loadout?: { hp?: number }, content?: object|function, props?: { dummy?: boolean, pitcher?: boolean } }} o
+ * content: an override deep-merged over src/content (or a function that edits a private copy): tests and sweeps use it.
+ * props: which yard props get a body. Default: the dummy if the room has one; the pitcher switched off.
+ */
+export function createSim({ seed, room, loadout, content, props }) {
+  const C = makeContent(content), P = C.sim.pools;
+  const sim = {
+    seed, room, C, tick: 0, over: null, clearTick: 0,
+    rng: { ai: new Rng(seed, 'ai'), grid: new Rng(seed, 'grid'), spawn: new Rng(seed, 'spawn'), fx: new Rng(seed, 'fx') },
+    player: null, enemies: pool(P.enemies, makeEnemy), shots: pool(P.shots, makeShot), zones: pool(C.powder.maxClouds, makeZone),
+    hits: pool(P.hits, makeHit), hitN: 0, chain: makeChain(C.powder.sparkQueue),
+    grid: makeGrid(room, C), props: [], dummy: null, pitcher: null,
+    fx: { trauma: 0, freeze: 0, slow: { t: 0, num: 1, den: 1, acc: 0 } },
+    fair: { unfair: 0, trapped: 0 },
+    pend: { on: false, n: 0, dir: 0, src: '', warn: 0 },
+    tokens: { aim: 0 }, alive: 0, fightN: 0, hostileN: 0, zoneN: 0, shotSerial: 0, enemySerial: 0, blastSerial: 0, blastsThisTick: 0, worldSteps: 0,
+    stats: newStats(), events: [], evPool: pool(P.events, blank), evCount: 0,
+    step(input) { return step(sim, input || NO_INPUT); },
+    spawn(kind, x, y) { return spawnEnemy(sim, kind, x, y); },
+    hash() { return hashSim(sim); },
+    setPitcher(on) { if (sim.pitcher) { sim.pitcher.on = !!on; sim.pitcher.t = sim.C.pitcher.every - sim.C.pitcher.first; } },
+    walkable(x, y) { return !blocksBody(tileAtPx(room, x, y)); },
+    matName(x, y) { const i = cellOf(sim.grid, x, y); return i < 0 ? 'void' : MAT_NAME[sim.grid.mat[i]]; },
+    // test hooks: queue damage or a spark as if something in the sim had (resolved at the end of the next step)
+    hit(ei, dmg, feel, src) { const e = sim.enemies[ei]; return queueHit(sim, ei, dmg, feel || 'pellet', 0, e.x, e.y - e.lift, src || 'test'); },
+    spark(x, y, ei) { return queueSpark(sim, x, y, ei === undefined ? -1 : ei, 'test', 1); },
+  };
+  sim.player = makePlayer(sim, room.spawn.x, room.spawn.y, loadout);
+  const want = props || {};
+  for (const pr of room.props) {
+    if (pr.type === 'dummy' && want.dummy !== false) { const i = spawnEnemy(sim, 'dummy', pr.x, pr.y); sim.dummy = { type: 'dummy', x: pr.x, y: pr.y, enemy: i, ring: new Float64Array(C.dummy.window), win: 0, total: 0 }; sim.props.push(sim.dummy); }
+    if (pr.type === 'pitcher' && want.pitcher !== false) { sim.pitcher = { type: 'pitcher', x: pr.x, y: pr.y, on: !!want.pitcher, t: C.pitcher.every - C.pitcher.first, every: C.pitcher.every }; sim.props.push(sim.pitcher); }
+  }
+  return sim;
+}
+function newStats() {
+  return { kills: 0, dmg: 0, dmgBy: {}, hitsTaken: 0, pipsLost: 0, parries: 0, swingHits: 0, pelletHits: 0, slugHits: 0, shoveHits: 0, shots: 0, volleys: 0,
+    shellsMade: 0, shellsWasted: 0, powderAdded: 0, blasts: 0, blastDrop: 0, chainDrop: 0, chainLen: [], chainMax: 0, maxBlastsTick: 0, overBlastTicks: 0,
+    fireCapTicks: 0, hitDrop: 0, shotCapDrop: 0, offscreenDrop: 0, shotPoolDrop: 0, cloudDrop: 0, mowed: 0 };
+}
+
+function step(sim, inp) {
+  sim.events.length = 0; sim.tick++; sim.blastsThisTick = 0;
+  const fx = sim.fx, F = sim.C.feel;
+  fx.trauma = fx.trauma > F.traumaDecay ? fx.trauma - F.traumaDecay : 0;
+  bufferInput(sim, inp);
+  if (fx.freeze > 0) { fx.freeze--; return sim.events; }
+  const s = fx.slow;
+  if (s.t > 0) { s.t--; s.acc += s.num; if (s.acc < s.den) return sim.events; s.acc -= s.den; }
+  sim.worldSteps++;
+  stepPlayer(sim, inp);
+  stepEnemies(sim); stepPitcher(sim);
+  pushOut(sim.room, sim.player, sim.C.bram.bodyR);
+  stepShots(sim);
+  stepZones(sim);
+  stepGrid(sim); burnBodies(sim);
+  dueChain(sim);
+  resolve(sim);
+  if (sim.dummy) { const d = sim.dummy, j = (sim.tick + 1) % d.ring.length; d.win -= d.ring[j]; d.ring[j] = 0; }
+  if (sim.blastsThisTick > sim.stats.maxBlastsTick) sim.stats.maxBlastsTick = sim.blastsThisTick;
+  if (sim.blastsThisTick > sim.C.powder.maxBlastsPerTick) sim.stats.overBlastTicks++;
+  return sim.events;
+}
+
+/** burning cells under bodies: enemies take damage and sparks on their own clocks; Bram after his grace */
+function burnBodies(sim) {
+  const g = sim.grid, Fi = sim.C.fire, p = sim.player;
+  if (g.burning === 0 && p.fireT === 0) { for (let i = 0; i < sim.enemies.length; i++) sim.enemies[i].burnT = 0; return; }
+  for (let i = 0; i < sim.enemies.length; i++) {
+    const e = sim.enemies[i]; if (!e.alive || e.state === 'die') continue;
+    if (!isBurning(g, cellOf(g, e.x, e.y))) { e.burnT = 0; continue; }
+    e.burnT++;
+    if (e.burnT % Fi.enemyDmgEvery === 0) queueHit(sim, i, Fi.enemyDmg, 'burn', 0, e.x, e.y - e.lift, 'burn');
+    if (e.burnT % Fi.enemySparkEvery === 0) queueSpark(sim, e.x, e.y - e.lift, i, 'burn', 1);
+  }
+  if (p.dead) return;
+  if (isBurning(g, cellOf(g, p.x, p.y)) && !p.rollImm) {
+    p.fireT++;
+    if (p.fireT === Fi.playerGrace - Fi.graceWarn) emit(sim, 'hurt_grace', p.x, p.y, 0, p.fireT, Fi.playerGrace);
+    if (p.fireT > Fi.playerGrace && p.immune === 0) offerHurt(sim, Fi.playerDmg, 0, 'fire', p.fireT);
+  } else if (p.fireT > 0) p.fireT--;
+}
+
+// --- state hash: FNV-1a over the raw bits of every gameplay number ---
+const F64 = new Float64Array(1), U32 = new Uint32Array(F64.buffer);
+let H = 0;
+const num = (v) => { F64[0] = v; H = Math.imul(H ^ U32[0], 0x01000193); H = Math.imul(H ^ U32[1], 0x01000193); H ^= H >>> 15; };
+const str = (v) => { for (let i = 0; i < v.length; i++) H = Math.imul(H ^ v.charCodeAt(i), 0x01000193); num(v.length); };
+const ST = { free: 1, roll: 2, swing: 3, shove: 4, dead: 5 };
+export function hashSim(sim) {
+  H = 0x811c9dc5; const p = sim.player, f = sim.fx, g = sim.grid;
+  num(sim.tick); num(sim.worldSteps); num(f.freeze); num(f.slow.t); num(f.slow.acc); num(f.trauma); num(sim.alive); num(sim.hostileN); num(sim.zoneN); num(sim.shotSerial); num(sim.blastSerial); num(sim.tokens.aim);
+  num(sim.rng.ai.s); num(sim.rng.grid.s); num(sim.rng.spawn.s); num(sim.rng.fx.s); num(sim.fair.unfair); num(sim.fair.trapped); str(sim.over || '');
+  num(p.x); num(p.y); num(p.vx); num(p.vy); num(p.aim); num(p.hp); num(p.ammo); num(ST[p.state] || 0); num(p.t); num(p.roll); num(p.immune); num(p.stop); num(p.stopAt); num(p.flash);
+  num(p.swingN); num(p.swingSerial); num(p.lapse); num(p.fireCd); num(p.recoilT); num(p.shoveCd); num(p.shoveSerial); num(p.bufT); str(p.buf); num(p.fireT); num(p.kbT);
+  if (p.swing) { num(p.swing.angle); num(p.swing.t); }
+  for (let i = 0; i < sim.enemies.length; i++) {
+    const e = sim.enemies[i]; if (!e.alive) continue;
+    num(i); num(e.id); num(e.x); num(e.y); num(e.hp); num(e.powder); str(e.state); num(e.t); num(e.stop); num(e.stopAt); num(e.aimX); num(e.aimY); num(e.kbT); num(e.kbPx); num(e.burnT); num(e.side); num(e.flash);
+  }
+  for (let i = 0; i < sim.shots.length; i++) { const s = sim.shots[i]; if (!s.alive) continue; num(i); num(s.id); num(s.x); num(s.y); num(s.vx); num(s.vy); num(s.life); num(s.stop); }
+  for (let i = 0; i < sim.zones.length; i++) { const z = sim.zones[i]; if (!z.alive) continue; num(i); num(z.x); num(z.y); num(z.r); num(z.life); }
+  const q = sim.chain; num(q.len); for (let k = 0; k < q.len; k++) { const j = (q.head + k) % q.n; num(q.due[j]); num(q.idx[j]); num(q.depth[j]); }
+  num(g.burning); num(g.ignitedTotal);
+  if (g.burning > 0 || g.ignitedTotal > 0) { let h2 = 0x811c9dc5; for (let i = 0; i < g.state.length; i++) h2 = Math.imul(h2 ^ (g.state[i] | (g.burnT[i] << 8)), 0x01000193); num(h2 >>> 0); }
+  let cut = 0; for (let i = 0; i < g.state.length; i++) if (g.state[i] === 1) cut++; num(cut);
+  if (sim.dummy) num(sim.dummy.total);
+  return H >>> 0;
+}
+export { MAT };
