@@ -1,6 +1,6 @@
 // paintRoom(room, seed) -> Painted. Composes the Briar Hollow from the kit. DOM-free, deterministic in (room, seed).
 // Order of paint: ground, grass body, water, hedges, oak, ground dressing, drifts, props, canopy, light data, alternates, sort.
-import { Buf, PART, field, seedOf, dressTracker, LEAF, smooth, clamp } from './kit.js';
+import { Buf, PART, field, seedOf, dressTracker, LEAF, smooth, clamp, distTo } from './kit.js';
 import { masks } from '../../world/rooms/hollow.js';
 import { paintGround, dressGround } from './ground.js';
 import { paintWater } from './water.js';
@@ -13,7 +13,7 @@ import { inPoly } from '../../world/rooms/shapes.js';
 /**
  * @typedef {{ id: string, kind: string, buf?: Buf, anim?: { cels: Buf[], hold: number[] }, gx: number, gy: number, z?: number, cell?: number, cells?: number[], cast?: boolean, blob?: boolean }} Sprite
  * @typedef {{ w: number, h: number, floor: Buf, floorAlt: { cut: Buf, ash: Buf, bloom: Buf }, sprites: Sprite[], canopy: Sprite[], lights: object[],
- *   occluders: object[], dapple: { w: number, h: number, data: Uint8Array, tile: true }, dappleCover: { w: number, h: number, data: Uint8Array }, emitters: object[], sway: object[] }} Painted
+ *   occluders: object[], occluderField: { w: number, h: number, height: Uint8Array, id: Uint8Array }, dapple: { w: number, h: number, data: Uint8Array, tile: true }, dappleCover: { w: number, h: number, data: Uint8Array }, emitters: object[], sway: object[] }} Painted
  */
 
 /** @returns {Painted} */
@@ -33,7 +33,7 @@ export function paintRoom(room, seed = 1) {
   lightData(ctx);
   const floorAlt = grassAlts(ctx);
   ctx.sprites.sort((a, b) => a.gy - b.gy || a.gx - b.gx || (a.id < b.id ? -1 : 1));
-  return { w, h, floor, floorAlt, sprites: ctx.sprites, canopy: ctx.canopy, lights: ctx.lights, occluders: ctx.occluders, dapple: dapple(seed), dappleCover: dappleCover(room),
+  return { w, h, floor, floorAlt, sprites: ctx.sprites, canopy: ctx.canopy, lights: ctx.lights, occluders: ctx.occluders, occluderField: ctx.occluderField, dapple: dapple(seed), dappleCover: dappleCover(room),
     emitters: ctx.emitters, sway: ctx.sway, dress: ctx.dress.m };
 }
 
@@ -59,17 +59,17 @@ function lightData(ctx) {
   const { room, m, w, h } = ctx, F = room.features;
   ctx.lights.push({ kind: 'fire', x: F.fire.x, y: F.fire.y, z: 8, r: 92, color: ['flame', 5], power: 1.25, flicker: 0.35, shadow: true });
   ctx.lights.push({ kind: 'lantern', x: F.oak.lantern.x, y: F.oak.lantern.y, z: F.oak.lantern.z, r: 48, color: ['petal', 6], power: 0.7, flicker: 0.08, shadow: false });
-  // occluders: trunk, roots, hedges (in 32 px columns), props. Never the fire ring or the lantern (a light is not shadowed by its own stand).
+  // occluders: props as boxes; trunk, roots and hedges as a height field. Never the fire ring or the lantern (a light is not shadowed by its own stand).
   const O = ctx.occluders;
-  // the trunk as 12 px columns that follow its round foot
-  for (let x0 = 144; x0 < 340; x0 += 6) { let y1 = -1; for (let x = x0; x < x0 + 6; x++) for (let y = 0; y < h; y++) if (m.core[y * w + x]) y1 = Math.max(y1, y); if (y1 > 0) O.push({ x: x0, y: 0, w: 6, h: y1 + 1, height: 96 }); }
-  for (const r of F.oak.roots) for (let k = 1; k < r.pts.length; k++) { const [ax, ay] = r.pts[k - 1], [bx, by] = r.pts[k], wd = r.widths[k]; O.push({ x: Math.round(Math.min(ax, bx) - wd / 3), y: Math.round(Math.min(ay, by) - wd / 3), w: Math.round(Math.abs(bx - ax) + wd * 0.66), h: Math.round(Math.abs(by - ay) + wd * 0.66), height: Math.round(4 + 30 * (1 - k / r.pts.length)) }); }
-  // hedges: 12 px columns and 12 px rows over each hedge's footprint, trimmed to what it covers
-  for (let x0 = 0; x0 < w; x0 += 16) for (let y0 = 0; y0 < h; y0 += 16) {
-    let n = 0, id = 0, a = w, b = 0, c = h, d = 0;
-    for (let y = y0; y < y0 + 16 && y < h; y++) for (let x = x0; x < x0 + 16 && x < w; x++) if (m.hedge[y * w + x]) { n++; id = m.hedgeId[y * w + x]; a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
-    const hz = (x, y) => x >= w || y >= h || m.hedge[y * w + x]; if (n > 110 && !(n === 256 && hz(x0 + 40, y0 + 40) && hz(x0 + 8, y0 + 36) && hz(x0 + 36, y0 + 8))) O.push({ x: a, y: c, w: b - a + 1, h: d - c + 1, height: F.hedges[id - 1].height });
+  // The oak and the hedges shade the ground through their own sculpted heights, one byte a pixel, so a shadow's edge is the thing's own
+  // edge: a trunk's two straight sides and a round end, a hedge's leafy top. (Boxes gave ruled edges and staircases in the first frame.)
+  const fh = new Uint8Array(w * h), fid = new Uint8Array(w * h), core = distTo(w, h, (i) => !m.core[i]), OH = ctx.oak.H, HH = ctx.hedgeH;
+  for (let i = 0; i < w * h; i++) {
+    if (m.core[i]) { fh[i] = Math.round(18 + 78 * smooth(0, 34, core[i])); fid[i] = 1; } // the trunk's flanks fall away, so its shadow ends round
+    else if (m.oak[i] && OH[i] > 3) { fh[i] = Math.min(60, Math.round(OH[i])); fid[i] = 1; }
+    else if (m.hedge[i]) { fh[i] = Math.max(6, Math.min(120, Math.round(HH[i]))); fid[i] = 1 + m.hedgeId[i]; }
   }
+  ctx.occluderField = { w, h, height: fh, id: fid };
   O.push({ x: F.stump.x - 13, y: F.stump.y - 8, w: 26, h: 14, height: 10 }, { x: F.log.x - 17, y: F.log.y - 5, w: 34, h: 7, height: 8 }, { x: F.barrel.x - 7, y: F.barrel.y - 4, w: 14, h: 6, height: 17 });
   O.push({ x: F.barricade.x, y: F.barricade.y - 6, w: F.barricade.w, h: 6, height: 30 });
   ctx.emitters.push({ kind: 'embers', x: F.fire.x - 6, y: F.fire.y - 4, w: 12, h: 8, rate: 6 });

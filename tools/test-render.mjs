@@ -44,7 +44,7 @@ await section('static', async () => {
 
 // ---------------------------------------------------------------- browser checks
 const h = await launch({ width: 1920, height: 1080, timeout: 120000 });
-const open = async (q = '') => { const p = await h.open(`/index.html?seed=7&paused=1&mute=1${q}`); await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)'); return p; };
+const open = async (q = '') => { const p = await h.open(`/index.html?seed=7&paused=1&mute=1&scene=lab${q}`); await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)'); return p; };
 const gate = async (p) => { const e = await p.eval('__game.R.gl.isContextLost()?0:__game.R.gl.getError()'), pe = [...p.errors, ...p.warnings, ...(await p.eval('__errors'))]; return { pass: e === 0 && pe.length === 0, note: (e ? 'GL ' + e + ' ' : '') + pe.slice(0, 3).join(' | ') }; };
 const clean = async (p, name) => { const g = await gate(p); ok(name + ': no GL errors, no console errors or warnings', g.pass, g.note); };
 // OKLab L percentiles of the final frame over a world rect
@@ -233,7 +233,7 @@ try {
 
   await section('odd window', async () => {
     // 1500x900 CSS at dpr 2 (3000x1800 device px): boots clean, picks an integer scale, captures
-    const p = await h.open('/index.html?seed=7&paused=1&mute=1', { width: 1500, height: 900, dpr: 2 }); await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
+    const p = await h.open('/index.html?seed=7&paused=1&mute=1&scene=lab', { width: 1500, height: 900, dpr: 2 }); await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
     await p.eval('__game.step(5)'); const v = await p.eval(`(()=>{const c=document.querySelector('canvas'); return {cw:c.width,ch:c.height,...__game.R.stats.view}})()`);
     ok('odd window: canvas is device size and the view an integer scale within 480-640 x 270-360', v.cw === 3000 && v.ch === 1800 && Number.isInteger(v.scale) && v.w >= 480 && v.w <= 640 && v.h >= 270 && v.h <= 360, J(v));
     const px = await p.eval(`(()=>{const z=__game.pixels(); return {w:z.w,h:z.h,n:z.b64.length}})()`); ok('odd window: pixels() returns the internal frame', px.w === v.w && px.h === v.h && px.n > 1000, J(px));

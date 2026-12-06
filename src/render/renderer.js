@@ -162,6 +162,7 @@ export function createRenderer(canvas) {
     if (lost || !room) return; const tm = api.timing, t0 = tm ? performance.now() : 0; last = f; frameNo++; layout(); atlas.begin(frameNo);
     F.t = f.t; F.wt = stepped(f.t); F.bleed = f.bleed | 0; F.camX = Math.floor(f.cam.x) | 0; F.camY = Math.floor(f.cam.y) | 0; F.ox = F.camX - OVER; F.oy = F.camY - OVER;
     F.sx = Math.floor((f.cam.x - F.camX) * dev.scale) | 0; F.sy = Math.floor((f.cam.y - F.camY) * dev.scale) | 0; F.par = ((F.ox % 8) + 8) % 8; F.parY = ((F.oy % 8) + 8) % 8; F.wind = P.wind; F.draws = 0;
+    F.fire = f.ownFire ? 0 : 1;
     const br = f.bloomRing; if (br) { F.ringX = br.x; F.ringY = br.y; F.ringR = br.r; F.ringOn = 1; } else F.ringOn = 0;
     stats.sprites = stats.culled = stats.skippedCells = 0; stats.overlayPx = 0; stats.gridPx = 0;
     setMood(f.mood); setPost(f.post);

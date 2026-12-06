@@ -102,7 +102,7 @@ export function paintHedges(ctx) {
     for (const j of list) copyPx(out, b, j, (((j / w) | 0) - y0) * b.w + (j % w) - x0);
     ctx.sprites.push({ id: `hedge-s-${k}`, kind: 'hedge', buf: b, gx: x0 + b.ox, gy: foot });
   }
-  ctx.hedgeTrunks = trunks; ctx.hedgeMap = V;
+  ctx.hedgeTrunks = trunks; ctx.hedgeMap = V; ctx.hedgeH = H;
   void clamp;
 }
 const floorWall = (m, i) => m.barricade[i];

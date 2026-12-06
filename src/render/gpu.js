@@ -40,7 +40,7 @@ export function buildGpu(gl, A) {
     floor(room, F, grid) {
       const a = room.alt; T.gbuf.bind();
       P.floor.use().tex('uF0', room.f0).tex('uF1', room.f1).tex('uC0', a.cut[0]).tex('uC1', a.cut[1]).tex('uX0', a.ash[0]).tex('uX1', a.ash[1]).tex('uB0', a.bloom[0]).tex('uB1', a.bloom[1]).tex('uState', grid || blank).tex('uNoise', noise)
-        .i1('uGridOn', grid ? 1 : 0).f4('uRing', F.ringX, F.ringY, F.ringR, F.ringOn).i2('uCam', F.ox, F.oy).i2('uSize', room.w, room.h).i2('uBleed', room.w >= F.iw ? F.bleed : 0, room.h >= F.ih ? F.bleed : 0).f1('uT', F.t).f1('uWT', F.wt).f1('uWind', F.wind); quad(); F.draws++;
+        .i1('uGridOn', grid ? 1 : 0).i1('uFire', F.fire).f4('uRing', F.ringX, F.ringY, F.ringR, F.ringOn).i2('uCam', F.ox, F.oy).i2('uSize', room.w, room.h).i2('uBleed', room.w >= F.iw ? F.bleed : 0, room.h >= F.ih ? F.bleed : 0).f1('uT', F.t).f1('uWT', F.wt).f1('uWind', F.wind); quad(); F.draws++;
     },
     ground(ov, room, F) { T.only0.bind(); P.ground.use().tex('uR', ov.r).tex('uS', ov.s).tex('uE', ov.e).tex('uF1', room.f1).i2('uOff', ov.ox, ov.oy).i2('uCam', F.ox, F.oy).i2('uSize', room.w, room.h); quad(); F.draws++; },
     sprites(room, F, at, nBlob, nSpr, nPart) {

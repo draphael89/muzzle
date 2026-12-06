@@ -4,8 +4,8 @@ import { standins as missingKinds } from './registry.js';
 
 const fnv = (d) => { let h = 0x811c9dc5; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
 const pct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(3); };
-/** what stands in for work that is not here yet, besides actor kinds nobody registered */
-const RENDER_STANDINS = ['fire: flat flame tongues from the floor shader (no authored flame cels)', 'lab room: flat fills from src/shell/labroom.js (not env art)', 'bram: the lab box (src/art/bram not wired)', 'campfire: lab painter cels'];
+/** what stands in for finished work in the lab scene, besides actor kinds nobody registered. Any other scene lists its own in scene.standins (the Hollow: none) */
+const LAB_STANDINS = ['fire: flat flame tongues from the floor shader (no authored flame cels)', 'lab room: flat fills from src/shell/labroom.js (not env art)', 'bram: the lab box (src/art/bram not wired)', 'campfire: lab painter cels'];
 
 export function installDebug({ app, R, loop, input, errors }) {
   const log = { dt: [], step: [], draw: [], gpu: [], cpu: [], ov: [] };
@@ -42,7 +42,7 @@ export function installDebug({ app, R, loop, input, errors }) {
         tick: S.t, scene: app.sceneName, seed: app.seed, paused: loop.paused, stress: S.stress, mood: S.mood ? (typeof S.mood === 'string' ? S.mood : `${S.mood.a}>${S.mood.b}:${S.mood.k.toFixed(2)}`) : 'noon',
         hero: { x: r1(h.x), y: r1(h.y), clip: h.clip, cel: h.cel, facing: h.facing }, cam: [r1(S.cam.x), r1(S.cam.y)], grid: { cut, ash, bloom, burn }, ring: S.bloomRing ? S.bloomRing.r : 0,
         actors: S.actors.length, shots: S.shots.length, lights: R.stats.lights, view: { ...R.stats.view }, viewName: R.view,
-        standins: [...[...missingKinds.keys()].map((k) => `${k}: no actor module registered (stand-in box)`), ...RENDER_STANDINS],
+        standins: [...[...missingKinds.keys()].map((k) => `${k}: no actor module registered (stand-in box)`), ...(app.sceneName === 'lab' ? LAB_STANDINS : S.standins || [])],
         stats: { drawCalls: R.stats.drawCalls, sprites: R.stats.sprites, skippedCells: R.stats.skippedCells, casters: R.stats.casters, shadows: R.stats.shadows, cpuMs: +R.stats.cpuMs.toFixed(3), overlayPx: R.stats.overlayPx, gridPx: R.stats.gridPx, restores: R.stats.restores },
         fps: loop.fps, drops: loop.drops, errors: errors.length,
       };

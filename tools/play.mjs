@@ -24,7 +24,7 @@ async function withPage(o, fn, launchOpts = {}) {
 const problems = async (p) => [...p.errors, ...p.warnings, ...((await p.eval('window.__errors || []').catch(() => [])) || [])];
 
 async function boot() {
-  await withPage({}, async (p, h) => {
+  await withPage({ scene: flag.scene }, async (p, h) => { // --scene hollow boots the game itself; the default is the renderer's lab
     const s = await p.eval('__game.step(120)'); await p.frames(3);
     // --plant warn|gl: the gate's own controls. Each must turn this into a FAIL (exit 1)
     if (flag.plant === 'warn') await p.eval(`console.warn('planted warning')`);

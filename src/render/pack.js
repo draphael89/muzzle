@@ -35,9 +35,10 @@ export function tight(b, out) {
 /** pack a rect of a Buf into two RGBA8 arrays (rows tightly packed). Returns true when any pixel is class FOLIAGE. holes: the room floor, whose VOID pixels count even when their ramp is 0 */
 export function packRect(b, x, y, w, h, rt0, rt1, holes = false) {
   let sway = false; rt0.fill(0, 0, w * h * 4); rt1.fill(0, 0, w * h * 4);
+  const cls = b.cls || null; // part tags are local to an art module: a Buf that carries its module's part -> class table (src/art/parts.js) is read through it
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const s = (y + j) * b.w + x + i, o = (j * w + i) * 4, part = b.part[s], keep = holes && part === PART.VOID; if (!b.ramp[s] && !keep) continue;
-    const c = classOf(part), n = b.n[s], z = b.z[s] + Z0; if (c === CLASS.FOLIAGE) sway = true;
+    const s = (y + j) * b.w + x + i, o = (j * w + i) * 4, part = b.part[s], keep = holes && !cls && part === PART.VOID; if (!b.ramp[s] && !keep) continue;
+    const c = cls ? cls[part] : classOf(part), n = b.n[s], z = b.z[s] + Z0; if (c === CLASS.FOLIAGE) sway = true;
     rt0[o] = b.ramp[s]; rt0[o + 1] = (b.step[s] << 4) | c; rt0[o + 2] = b.em[s]; rt0[o + 3] = 255;
     rt1[o] = NX[n]; rt1[o + 1] = NY[n]; rt1[o + 2] = z > 255 ? 255 : z; rt1[o + 3] = part;
   }

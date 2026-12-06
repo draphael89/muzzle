@@ -23,14 +23,15 @@ export function grassBlades(ctx) {
 }
 /** draw one blade into b with its root at (x, y) of b's space; clip(x, y) optional */
 function blade(b, bl, x, y) {
+  // lit as the ground is: dry grass in the sun is the brightest thing in the clearing, and a billboard normal turns its back on a sun in the north-west
   const o = { em: 0, part: PART.GRASS };
   for (let k = 0; k <= bl.h; k++) {
     const t = k / bl.h, px = x + Math.round(bl.lean * t * t * 1.5), py = y - k;
     const st = k < 2 ? 3 : t > 0.8 ? [5, 6, 5][bl.tone] : t > 0.4 ? [4, 5, 4][bl.tone] : [3, 4, 3][bl.tone];
-    b.set('grass', st, { ...o, n: N_BILL, z: k }).px(px, py);
+    b.set('grass', st, { ...o, n: N_UP, z: k }).px(px, py);
     if (k < bl.h * 0.45) b.set('grass', st - 1, { ...o, n: nid(0.5, 0.8, 0.2), z: k }).px(px + 1, py); // blades are 2 px at the root
   }
-  if (bl.head) { const hx = x + Math.round(bl.lean * 1.5), hy = y - bl.h; b.set('grass', 6, { ...o, n: N_BILL, z: bl.h }).px(hx, hy - 1).px(hx, hy); b.set('grass', 5, { ...o, n: N_BILL, z: bl.h }).px(hx + 1, hy); }
+  if (bl.head) { const hx = x + Math.round(bl.lean * 1.5), hy = y - bl.h; b.set('grass', 6, { ...o, n: N_UP, z: bl.h }).px(hx, hy - 1).px(hx, hy); b.set('grass', 5, { ...o, n: N_UP, z: bl.h }).px(hx + 1, hy); }
 }
 
 export function paintGrass(ctx) {

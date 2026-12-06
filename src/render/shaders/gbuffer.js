@@ -3,11 +3,12 @@ import { HEAD, CLASSES, COLOR, SWAY, FLASH, FLASH_LIT, FLASH_TWO, RAMPS } from '
 /**
  * The living floor. Per 4 px cell the grid state picks which painted floor shows: base, cut, ash (also under fire) or bloom.
  * A Reclamation Bloom ring (uRing = x, y, r, on) shows the bloom floor inside its radius, with an ordered (Bayer, per cell) edge.
- * Burning cells get stand-in flame tongues (flat flame tones, emissive, ragged, stepped at 7.5 Hz) until authored flame cels exist.
+ * Burning cells get stand-in flame tongues (flat flame tones, emissive, ragged, stepped at 7.5 Hz) only while uFire is 1: a scene whose
+ * effects paint the fire themselves (frame.ownFire) gets the ash floor under burning cells and nothing else from here.
  * Foliage pixels sway by whole pixels, more the taller they stand (z), on a stepped wind. Water gets a stepped sheen.
  */
 export const FLOOR_FS = HEAD + CLASSES + COLOR + SWAY + RAMPS + `
-uniform sampler2D uF0,uF1,uC0,uC1,uX0,uX1,uB0,uB1,uState; uniform ivec2 uCam,uSize,uBleed; uniform int uGridOn; uniform vec4 uRing; uniform float uT;
+uniform sampler2D uF0,uF1,uC0,uC1,uX0,uX1,uB0,uB1,uState; uniform ivec2 uCam,uSize,uBleed; uniform int uGridOn,uFire; uniform vec4 uRing; uniform float uT;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 int cellState(ivec2 c){ if(uGridOn==0||any(lessThan(c,ivec2(0)))||any(greaterThanEqual(c,textureSize(uState,0)))) return 0; return int(texelFetch(uState,c,0).r*255.+.5); }
 int lookOf(ivec2 w){
@@ -36,7 +37,7 @@ void main(){
   }
   // fire: inside a burning cell the flame body; above one (a burning cell just below), its tongues. Three flat tones, no rim
   int cel=int(uT)/8, sub=w.y&3, below=cellState((w>>2)+ivec2(0,1)); bool body=st>=16, lick=below>=16&&!body;
-  if(body||lick){
+  if(uFire==1&&(body||lick)){
     int hgt=tongue(w.x,cel,(w>>2).y+(lick?1:0)), up=lick?4-sub:0; // up: px above the burning cell's top edge
     if(body||up<=hgt){
       int lifeLeft=body?st-16:below-16; float fade=clamp(float(lifeLeft)/24.,0.,1.); int tone=up==0&&body?(hash(ivec2(w.x>>1,cel+w.y*3))>.55?7:5):up<hgt-1?4:2;
