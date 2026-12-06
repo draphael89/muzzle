@@ -75,8 +75,8 @@ const BLADE = 11;
 /** where the cleaver paw is thrown for a blade angle: the swing turns about the chest, flattened a little by the tilted ground */
 const swingHand = (sw, deg, reach) => { const r = (deg * Math.PI) / 180; return [Math.round(sw.pv[0] + reach * Math.cos(r)), Math.round(sw.pv[1] + reach * 0.8 * Math.sin(r))]; };
 /**
- * The cleaver arm of a swing cel, drawn for the aim: { arm, smear, deg, tip }. m = -1 when the view is the mirror, so the blow still
- * travels the same way round on screen. The smear is built from the blade's own path and decays where it struck.
+ * The cleaver arm of a swing cel, drawn for the aim: { arm, smear, deg, tip }. m = -1 turns the blow the other way round (unused: a
+ * west-side view is the whole east-side frame mirrored). The smear is built from the blade's own path and decays where it struck.
  */
 export function drawSwing(sw, aim, m = 1) {
   const deg = aim + m * sw.off, h = swingHand(sw, deg, sw.reach), e = [Math.round((sw.sh[0] + h[0]) / 2), Math.round((sw.sh[1] + h[1]) / 2) + 1];

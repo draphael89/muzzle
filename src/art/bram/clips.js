@@ -106,18 +106,20 @@ const roll = each((v, b) => {
   return [tuck(v, b, [2, 4], [4, 7], 3, [-2, -2]), ...order.map(wheel), tuck(v, b, [1, 2], [1, 3], 2, [3, 1])];
 });
 
+// The three chain: 1 chops down across his front and ends low; 2 is the backhand up from there; 3 is the heavy one, hauled from high on his
+// far side round and down to finish low on the near side, where the whole blade can be seen (it used to end up behind his head).
 // ---- the cleaver: three swings. The trunk winds back, jumps along the aim and holds; the blade is drawn for the aim itself (see figure.js),
 // so one set of cels serves every direction. off = the blade's angle from the aim, reach = how far the paw is thrown, smear = the arc's stage.
 const SWINGS = {
   swing1: { hold: [4, 2, 3, 3, 3, 3], lunge: [-1, 3, 3, 1, 0, 0], head: [-1, 3, 4, 2, 1, 0], dip: [0, 1, 1, 2, 1, 0], off: [-115, 60, 75, 95, 110, 118], reach: [4, 7, 7, 5, 4, 4], smear: [-1, 0, 1, 2, -1, -1], dir: 1, from: -65, hit: 1 },
   swing2: { hold: [4, 2, 3, 4, 5], lunge: [-1, 3, 3, 1, 0], head: [-1, 3, 4, 2, 0], dip: [0, 1, 1, 2, 0], off: [115, -60, -75, -95, -110], reach: [4, 7, 7, 5, 4], smear: [-1, 0, 1, 2, -1], dir: -1, from: 65, hit: 1 },
-  swing3: { hold: [6, 2, 4, 6, 8], lunge: [-2, 4, 4, 2, 0], head: [-2, 4, 5, 2, 0], dip: [-1, 2, 2, 3, 0], off: [150, -100, -115, -130, -140], reach: [4, 9, 9, 5, 4], smear: [-1, 0, 1, 2, -1], dir: -1, from: 105, hit: 1 },
+  swing3: { hold: [6, 2, 4, 6, 8], lunge: [-2, 4, 4, 2, 0], head: [-2, 4, 5, 2, 0], dip: [-1, 2, 2, 3, 0], off: [-150, 100, 115, 130, 140], reach: [4, 9, 9, 5, 4], smear: [-1, 0, 1, 2, -1], dir: 1, from: -105, hit: 1 },
 };
 // a typed swing cel names only its own joints and blade; the arc it belongs to (direction, where it starts, where it lands) is the beat's
 const typedSwing = (s, cels) => cels.map((p) => (p.swing ? { ...p, swing: { ...p.swing, dir: s.dir, from: s.from, at: { off: s.off[s.hit], reach: s.reach[s.hit] }, wide: s.from > 90 || s.from < -90 } } : p));
 const swing = (s, name) => each((v, b) => (TYPED[v] && TYPED[v][name] ? typedSwing(s, TYPED[v][name]) : s.hold.map((_, i) => {
   const [fx, fy] = FWD[v], c = [fx * s.lunge[i], fy * s.lunge[i] + s.dip[i]], p = moved(b, { chest: c, head: [fx * s.head[i], fy * s.head[i] + s.dip[i]] }), [ax, ay] = FLUTTER[v];
-  p.swing = { sh: p.armC.p[0], pv: add([0, -16], ...c), off: s.off[i], reach: s.reach[i], stage: s.smear[i], dir: s.dir, from: s.from, at: { off: s.off[s.hit], reach: s.reach[s.hit] }, wide: s.from > 90 };
+  p.swing = { sh: p.armC.p[0], pv: add([0, -16], ...c), off: s.off[i], reach: s.reach[i], stage: s.smear[i], dir: s.dir, from: s.from, at: { off: s.off[s.hit], reach: s.reach[s.hit] }, wide: s.from > 90 || s.from < -90 };
   p.armC = null;
   const whip = [0, -2, 2, 1, 0][i]; p.tails = p.tails.map((t) => [t[0], t[1], add(t[2], ax * whip, ay * whip)]); // the scarf arrives late and overshoots
   if (i === 1 || i === 2) p.legs = p.legs.map((l, n) => (n ? l : l.k ? { ...l, a: add(l.a, fx * 2, 0), k: add(l.k, fx, 0) } : { ...l, x: l.x + fx * 2, y: l.y + Math.max(0, fy) })); // one foot goes with the blow
