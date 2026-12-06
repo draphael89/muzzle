@@ -594,6 +594,7 @@ group('yard', yardCheck, [
   { name: 'the glue switches the pitcher too (E becomes a no-op)', fault: { after: (sim, ev) => { if (ev.some((e) => e.type === 'interact' && e.k === 'pitcher')) sim.setPitcher(!sim.pitcher.on); } } },
   { name: 'the room forgets it is safe', fault: { patch: (sim) => { if (sim.room.safe) sim.room = { ...sim.room, safe: false }; } } },
   { name: 'sim.alive counts the dummy', fault: { patch: (sim) => { if (sim.dummy) sim.alive++; } } },
+  { name: 'exit fires on every tick the feet are inside (no latch)', fault: { patch: (sim) => { const st = sim.step; sim.step = (i) => { sim.exitIn = -1; return st(i); }; } } },
   { name: 'the room stays locked after the clear', fault: { patch: (sim) => { let v = true; Object.defineProperty(sim, 'canLeave', { get: () => v, set: (x) => { if (!sim.over) v = x; } }); } } },
 ]);
 
@@ -605,17 +606,19 @@ function powderClearCheck(fault) {
     sim.hit(ei, 999, 'pellet'); const log = []; for (let k = 0; k < 20; k++) { if (f.tamper) f.tamper(sim); for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) log.push({ ...q }); }
     const pc = all(log, 'powder_clear'); eq(pc.length, 1, 'powder_clear on death'); eq(pc[0].id, ei, 'id'); eq(pc[0].n, 2, 'n = stacks lost'); eq(e.powder, 0, 'stacks gone');
     const s2 = mk(f.over, { props: { dummy: true }, room: dummyRoom([[300, 150]]) }), d = s2.enemies[s2.dummy.enemy]; d.powder = 3; s2.spark(d.x, d.y - d.lift, s2.dummy.enemy);
-    const l2 = steps(s2, 6, (s) => I(s, { ax: 0, ay: 0 })); need(first(l2, 'detonate'), 'the detonation'); eq(all(l2, 'powder_clear').length, 0, 'a detonation is not a powder_clear');
+    const l2 = steps(s2, 6, (s) => I(s, { ax: 0, ay: 0 })); if (f.inject) f.inject(l2); need(first(l2, 'detonate'), 'the detonation'); eq(all(l2, 'powder_clear').length, 0, 'a detonation is not a powder_clear');
   }
   { // the room is cleared: powder left on the dummy goes, with powder_clear
     const sim = mk(f.over, { props: { dummy: true }, room: dummyRoom([[420, 120]]) }), d = sim.enemies[sim.dummy.enemy], ei = sim.spawn('surveyor', 260, 190); d.powder = 1;
-    sim.hit(ei, 999, 'pellet'); const log = steps(sim, 4, (s) => I(s, { ax: 0, ay: 0 })); eq(sim.over, 'clear', 'cleared');
+    sim.hit(ei, 999, 'pellet'); if (f.clearTamper) f.clearTamper(sim); const log = steps(sim, 4, (s) => I(s, { ax: 0, ay: 0 })); eq(sim.over, 'clear', 'cleared');
     const pc = all(log, 'powder_clear').find((q) => q.id === sim.dummy.enemy); need(pc, 'no powder_clear for the dummy on the clear'); eq(pc.n, 1, 'n'); eq(d.powder, 0, 'the dummy is clean');
   }
   return 'death and clear';
 }
 group('powder clear', powderClearCheck, [
   { name: 'death wipes the stacks silently (round 2)', fault: { tamper: (sim) => { for (const e of sim.enemies) if (e.alive && e.state === 'die' && e.t === 0) e.powder = 0; } } },
+  { name: 'the clear takes the dummy\'s powder silently', fault: { clearTamper: (sim) => { const d = sim.enemies[sim.dummy.enemy]; d.powder = 0; } } },
+  { name: 'a detonation also says powder_clear', fault: { inject: (log) => { const d = log.find((e) => e.type === 'detonate'); if (d) log.push({ ...d, type: 'powder_clear' }); } } },
 ]);
 
 // 12. hit-stop: longest wins, never adds, at most one new stop per 4 ticks, knockback after the stop, only his own blows stop Bram

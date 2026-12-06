@@ -570,7 +570,8 @@ Both controls were caught 10 of 10 times.
     silent wheel clamp, a wheel too small (makeGrid refuses), and spread 7-15 / 8-14.
   - `content shape` gains a guard that fire can hurt: grace below the longest burn.
   - `fairness` now burns its cells longer than the grace, so the grace, not a cell's burn length, decides when fire hurts.
-  - Totals: 21 groups, 84 planted faults, all caught.
+  - Totals: 21 groups, 87 planted faults, all caught. The `yard` faults include the exit latch; the `powder clear` faults include a
+    silent clear and a detonation that also says powder_clear.
   - `bots/index.mjs` adds `openYard()` and `closeVolley()` (the close-range drill). They are not in `BOTS`, so the seed salts and the
     determinism group are unchanged.
   - `proof-combat.mjs` adds section CP.
@@ -602,6 +603,10 @@ orb back inside the band's inner edge. A perfect needs the orb's first scan befo
 late wind), or the step done before the orb is born (10). **L = 28 makes N 10-18 perfect at 20 and 30 px** (a 9-tick window, like the
 ranged parry). If the lead wants a perfect parry at point blank that a person can actually aim for, this is the number to change. I kept
 the smallest value, as the brief asked.
+
+**Walls.** A crowded Surveyor backs into hedges, and the slid-back spawn can sit behind its centre. I checked whether walls eat volleys
+on their birth tick: tune seeds, masher vs three, melee_only vs one and three, circuit vs three, 200 fights each. That is 8205 hostile
+shots, and 0 ended on a wall on the tick they were born.
 
 **Hard orbs at close range.** Both hard orbs strike a Bram who stands still at 20 or 30 px (100% of volleys). At 45 px they miss
 (0%). With a 24 px start, their side spread passes 24 x sin 18 deg = 7.4 px from his line, inside the 8 px contact distance. A melee
@@ -668,9 +673,13 @@ is why: hard orbs at point blank. I did not trade ruling 1 away.
 - **Grace above 90 is a trap.** Cells burn 90-150 ticks. With a grace of 120, a single burning cell under a still Bram usually burns out
   before he is hurt, and fire stops being a hazard (the masher's fire hits go to 0). I kept grace <= burnMin, and `content shape` now
   fails if the grace reaches the longest burn.
-- What I committed: tokenHold 60 (the largest that keeps Q3 <= 85% on tune) and grace 90. Tune: masher 8.6 [7.7, 9.5], reader 1.1,
+- These Q3 rows (about 320-430 attempts each) are within about +-4 points of the 85 edge, and the masher's 8.6 vs 8.0 is inside its
+  interval too. Tune data does not cleanly separate tokenHold 60 from 90 on either measure; what it shows is a drift, Q3 up and masher
+  down as the hold grows. Held-out Q3 at 60 came in at 80%.
+- What I committed: tokenHold 60 (the largest whose tune Q3 point stays <= 85%) and grace 90. Tune: masher 8.6 [7.7, 9.5], reader 1.1,
   Q3 83%. Held: masher 9.6.
-- If the lead prefers Q6's point estimate to Q3: tokenHold 90 gives masher 8.0 on tune, but Q3 87% (outside 60-85).
+- If the lead prefers Q6's point estimate to Q3: tokenHold 90 gives masher 8.02 on tune (still just over 8), but Q3 86.6%, outside
+  60-85 at the point.
 
 `crowd` (the SV marks against the masher, tune seeds):
 - tokenHold 40, grace 45, 100 fights. melee_only / reader >= 2 volleys, then masher:
@@ -680,6 +689,13 @@ is why: hard orbs at point blank. I did not trade ruling 1 away.
   - crowd 1: 76 / 50%, 11.75.
 - tokenHold 90, grace 120, 200 fights: crowd 45: 51 / 16%, 7.83; crowd 30, 20 and 10: 55 / 24%, then 8.42 / 8.70 / 9.02. A long token hold
   caps the second volley.
+
+- **At the committed settings** (tokenHold 60, grace 90), 200 fights, tune seeds. melee_only / reader >= 2 volleys, masher, reader:
+  - crowd 45: 51 / 16%, 8.61, 1.09;
+  - crowd 30: 55 / 28%, 9.06, 1.24;
+  - crowd 15: 73 / 49%, 9.36, 1.14;
+  - crowd 1: 73 / 49%, 9.61, 0.73.
+  melee_only's hits a minute against a lone Surveyor go 11.5 -> 15.9 as crowd falls.
 
 Even crowd 1 cannot reach 90%: the Surveyor dies first.
 - melee_only kills a lone one in a median 267 ticks.
@@ -727,8 +743,11 @@ Unchanged: `surveyor.rest` 50 (the art contract), orb speed, the bots, Bram's he
 - Q6 tune (8.6) and held (9.6) differ by a whole hit a minute: the masher figure is noisy at 200 fights. Round 2's held masher was 9.7.
   The paired change (-0.55 [-1.50, +0.39]) cannot be told from zero.
 - The heap group failed once before any change, at 2618 B/tick against its 2600 bound. The load average was 120; the clean child gives
-  2030-2300 on that tree. After this round it reads 1260-1290 B/tick. The slower fire spread probably means fewer ignitions in the
-  probe's window (unmeasured).
+  2030-2300 on that tree.
+  - After this round it reads 1250-1290 B/tick. Ignitions are equal (1168) and volleys nearly so (118 vs 123).
+  - The drop is the crowding rule: the same probe with crowd 0 and lensNear 0 reads 2417, and the spread or grace put back moves it
+    little. The probe's Bram stays close, so its Surveyors plant and stand rather than walk, and walking is where the boxed doubles were.
+  - The garbage control still reads 3356 against the 2600 bound (3 runs), so its margin holds. I did not change the bound.
 - Perf, back to back with the round 2 tree (load average 57): p50 2.2 / 2.2 us, p95 24.5 / 24.6, p99 69 / 77 and 61 / 57, max 7-11 ms on
   both. No change I can see; the max is the machine.
 
