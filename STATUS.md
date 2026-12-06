@@ -99,6 +99,15 @@ Counts in the concept are ceilings. Nothing ships standing in.
   84, MUZZLE 45 and 38. Cause: Bram is one standing pose per view slid by offset tables, on 4-7 px legs; FARSICK
   types a whole pose per cel per view. Proof of the fix in `src/art/bram2/` (run and first swing facing E as typed
   poses, legs 4 px longer). **The gate is held until Bram is re-posed**, because re-posing him voids its frames.
+- 2026-12-06 (night): **Bram re-posed.** The proof was read blind against the old Bram, order swapped, the win rule
+  written first: old 29 and 34, new 62 and 69; both reads would ship the new one. Folded into `src/art/bram/`: he
+  stands 33 px (hips at y -11), the fight plane rises from 10 to 14 px to cross his chest (`chestLift`), and a clip is
+  whole typed poses per cel per view (`views/<view>.js`) on one shared beat (`views/beat.js`). Typed so far: run and
+  first swing facing E and S (the swing is now a chop down across his front). Silhouette change per cel, body only:
+  run E 39% (was 24%), run S 34% (was 17%; FARSICK's measures 35%), swing E 49%. One mark missed: the swing's mass
+  travel is 30% of his height against a 35% mark taken from FARSICK, whose art carries the root travel the sim
+  carries here (6 px). The roll is a 19 x 17 wheel with the cleaver whirling; the death is six cels and his weapons
+  end on the ground. Look-and-measure tool: `node src/art/tools/bram.mjs sheet|motion`.
 
 ## Contracts added at the browser integration (lead)
 
@@ -116,10 +125,12 @@ Counts in the concept are ceilings. Nothing ships standing in.
 
 - **The gate has not run.** It waits on Bram's re-posing (see the timeline). Fight frames exist to look at
   (`node tools/gate.mjs <dir outside the repo> --n 2`), read by the lead only.
-- **Bram's animation is below the bar** (38-45 against FARSICK's 84-86, blind): every clip but the two in
-  `src/art/bram2/` slides one pose; cleaver and gun vanish mid-roll and mid-death; roll cels 1 and 6 are the same;
-  the death pops from a lean to flat. The Surveyor: a small tell, legs frozen through `aim`, legs gone on its last
-  death cel, tilted head maps that read as jagged.
+- **Bram's animation is part way.** Typed whole poses exist for run and first swing only; idle, the second and third
+  swings, shove and hurt still slide the standing pose by offset tables (on the new 33 px stand). The roll's dive
+  and rise are generic crouches, not typed per view. No blind read has scored the folded-in Bram against FARSICK:
+  the 62-69 was against the old Bram, which that same judge scored 4-10 points lower than beside FARSICK.
+- The Surveyor's animation is untouched: a small tell, legs frozen through `aim`, legs gone on its last death cel,
+  tilted head maps that read as jagged.
 - Proof (a) (three sizes) was not run. Proof (b) (outline three-way) is folded into the gate's captures.
 - Combat, round 3, held-out: the masher still takes 9.6 hits a minute (band 4-8), and a lone Surveyor fires twice in
   only 50% (melee) and 12% (reader) of fights against a 90% mark: it dies first. Hp, stun, slug damage and the bots

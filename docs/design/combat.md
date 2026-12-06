@@ -38,7 +38,7 @@ in one slot, newest wins, held 7 ticks.
 
 ## Bram
 
-- Body: wall collision is a circle of radius 5 at the feet. The **hurt circle is radius 4**, centred 10 px above the feet.
+- Body: wall collision is a circle of radius 5 at the feet. The **hurt circle is radius 4**, centred 14 px above the feet (his chest; `chestLift`: shots, aims and swings all act on this plane).
 - Health: 6 pips. An ordinary hit costs 1, a heavy one (saw, boss slam) 2. After a hit: 60 ticks immune, 7-tick world
   freeze. Death at 0.
 - Move: 1.6 px a tick. Full speed after 3 ticks of input, stopped 2 ticks after release. While winding or swinging: 35%.
