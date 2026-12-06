@@ -58,7 +58,7 @@ for (const k of ['bram.idle', 'bram.run', 'bram.roll', 'bram.swing1', 'bram.swin
 // what the prompt on screen asks. Every verb must be learnt, the first parry inside 15 s, and nothing may throw on the way.
 {
   const { createHollow } = await import('../src/play/hollow.js'); const { Overlay } = await import('../src/fx/overlay.js');
-  const H = createHollow({ seed: SEED }), L = H.lesson, p = H.sim.player, ui = new Overlay(480, 270), g = new Overlay(484, 274), f = new Overlay(484, 274);
+  const H = createHollow({ seed }), L = H.lesson, p = H.sim.player, ui = new Overlay(480, 270), g = new Overlay(484, 274), f = new Overlay(484, 274);
   const I = { mx: 0, my: 0, ax: 400, ay: 200, fire: false, swing: false, roll: false, shove: false, interact: false };
   if (!H.painted.animated.every((r) => r.buf)) fail('hollow: an animated room sprite has no drawing before the first step');
   for (let t = 0; t < 1800 && L.marks.free < 0; t++) {
