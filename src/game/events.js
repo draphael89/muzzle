@@ -35,8 +35,9 @@ export const EVENTS = {
   burnout: 'cells burnt out to ash this tick. n = count, x,y = first cell centre',
   // shots
   shot: 'a hostile shot was created. id = shot index, k = hard|gold, x,y, dir, r = radius',
-  shot_end: 'a shot ended. id = shot index, k = kind, x,y, n = reason (0 spent, 1 wall, 2 struck a body, 3 left the room, 4 parried)',
+  shot_end: 'a shot ended. id = shot index, k = kind, x,y, n = reason (0 spent, 1 wall, 2 struck a body, 3 left the room, 4 parried, 5 scuffed)',
   parry: 'a gold shot was struck back. id = shot index (now a slug), x,y, dir = new heading, d = target enemy or -1, k = swing|shove',
+  scuff: 'a gold shot was blocked too near the chest (inside the arc, short of the sweet band): it is gone and nothing more. x,y = orb, dir = swing angle, n = shot serial, id = shot index',
   slug_hit: 'a reflected slug struck an enemy. id, n = damage',
   mote: 'a spark mote was thrown. x,y, dir',
   // enemies

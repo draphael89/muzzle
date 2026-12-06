@@ -3,7 +3,10 @@
 // reaction delay has passed, aims with an error, and cannot press any button faster than 8 times a second.
 //
 //   human model: delay 12 +- 4 ticks per new threat (uniform), aim error ~3 deg (sd), presses at least 8 ticks apart,
-//                jitter (named, default 0): extra timing error on a parry press, sd in ticks.
+//                jitter (named, default 3 ticks = 50 ms since round 2): timing error on a parry press, sd in ticks, drawn once per orb.
+//   Why 3: lab coincidence-anticipation tasks (press as a moving target arrives) put a person's variable timing error at roughly
+//   20-50 ms; a browser game adds frame quantisation (+-8 ms) and display jitter. 50 ms is the untrained end. Fixed before the first
+//   round 2 Q3 run and not tuned on its results.
 import { createSim, NO_INPUT } from '../../src/game/index.js';
 import { greybox, SOLID, TILE } from '../../src/world/room.js';
 import { Rng } from '../../src/core/rng.js';
@@ -14,7 +17,7 @@ const gauss = (r) => (r.next() + r.next() + r.next() + r.next() - 2) * 1.7320508
 export function makeHuman(seed, o = {}) {
   const r = new Rng(seed, 'human', o.name || '');
   return {
-    r, delay: o.delay ?? 12, spread: o.spread ?? 4, aimErr: o.aimErr ?? 3, gap: o.gap ?? 8, jitter: o.jitter ?? 0,
+    r, delay: o.delay ?? 12, spread: o.spread ?? 4, aimErr: o.aimErr ?? 3, gap: o.gap ?? 8, jitter: o.jitter ?? 3,
     known: new Map(), lastPress: -99, aimOff: 0, aimT: 0,
     /** tick at which a threat first seen now will be noticed */
     notice(id, tick) { let k = this.known.get(id); if (k === undefined) { k = tick + this.delay + this.r.int(-this.spread, this.spread); this.known.set(id, k); } return k; },
@@ -68,15 +71,23 @@ function keep(sim, x, y, lo, hi, side) {
   return [Math.sign(Math.round(mx * 2)), Math.sign(Math.round(my * 2))];
 }
 
-/** the parry press: when the gold orb will sit near the middle of the window. returns true if it pressed */
+/**
+ * The parry press, on a time-to-arrival estimate (round 2). From the orb's distance and closing speed the bot estimates when it will
+ * cross the outer edge of the arc (reach + pad) and when it will pass the inner edge of the sweet band (reach + pad - sweet). A press at
+ * tick p strikes on swing ticks (wind - windTicks + 1)..(wind + active): perfect if the orb is not yet past the band when the window
+ * opens and has reached the edge before it shuts. The bot aims at the middle of that span, plus its timing error (jitter, rolled once
+ * per orb). It only plans once it has noticed the orb (its reaction delay), and it presses only when its hands are free.
+ */
 function parryPlan(sim, H, inp, t, st) {
   const S = sim.C.hedge_cleaver.swings[0], P = sim.C.hedge_cleaver.parry, p = sim.player;
   if (p.state !== 'free' && !(p.state === 'roll' && p.roll >= sim.C.bram.roll.cancelFrom - 1)) return false;
-  // window: swing ticks (wind - windTicks + 1) .. (wind + active). Aim the middle of it at the orb being ~ reach/2 + 8 away.
-  const mid = (S.wind - P.windTicks + 1 + S.wind + S.active) / 2, speed = Math.sqrt(t.s.vx ** 2 + t.s.vy ** 2), want = 22;
-  const ticksTo = (t.now - want) / speed;
-  if (st.plan[t.s.id] === undefined) st.plan[t.s.id] = Math.round(gauss(H.r) * H.jitter);
-  if (ticksTo > mid + st.plan[t.s.id]) return false;
+  const c = chest(sim), rx = t.s.x - c.x, ry = t.s.y - c.y, d = Math.sqrt(rx * rx + ry * ry) || 1, close = -(rx * t.s.vx + ry * t.s.vy) / d; // px a tick toward the chest
+  if (close <= 0.05) return false;
+  const R = S.reach + P.reachPad, tEdge = (d - R) / close, tInner = (d - (R - P.sweet)) / close; // ticks from now
+  const open = S.wind - P.windTicks, shut = S.wind + S.active - 1; // window opens `open` ticks after the press tick, shuts `shut` after
+  const best = ((tEdge - shut) + (tInner - open)) / 2; // ticks from now to the ideal press: the middle of [tEdge - shut, tInner - open)
+  if (st.plan[t.s.id] === undefined) st.plan[t.s.id] = gauss(H.r) * H.jitter;
+  if (best + st.plan[t.s.id] > 1) return false; // the press lands next tick
   const a = aimAt(sim, H, t.s.x, t.s.y); inp.ax = a.ax; inp.ay = a.ay;
   if (press(sim, H, inp, 'swing')) { if (!st.tried[t.s.id]) { st.tried[t.s.id] = sim.tick; st.attempts++; } return true; }
   return false;
@@ -104,6 +115,8 @@ export const BOTS = {
   melee_only(sim, H, st) { return fighter(sim, H, st, { fire: false, melee: true, parry: true, careful: false }); },
   ranged_only(sim, H, st) { return fighter(sim, H, st, { fire: true, melee: false, parry: false, careful: false }); },
 };
+/** diagnostic bots, not in the proof's bot list: melee_only with the parry taken away (isolates what the parry buys) */
+export const DIAG = { melee_noparry(sim, H, st) { return fighter(sim, H, st, { fire: false, melee: true, parry: false, careful: false }); } };
 function fighter(sim, H, st, o) {
   const inp = base(sim), p = sim.player, ei = nearestFoe(sim); if (p.dead) return inp;
   const e = ei >= 0 ? sim.enemies[ei] : null;
@@ -162,9 +175,9 @@ export function playFight(o) {
   if (!dummy) { const r = new Rng(o.seed, 'fight'); for (const [x, y] of spotsFor(room, r, o.foes, room.spawn.x, room.spawn.y, 150)) sim.spawn('surveyor', x, y); }
   const H = makeHuman(o.seed, { name: o.bot, delay: o.delay, spread: o.spread, jitter: o.jitter, aimErr: o.aimErr });
   const st = { side: new Rng(o.seed, 'side').chance(0.5) ? 1 : -1, plan: {}, tried: {}, attempts: 0 };
-  const bot = BOTS[o.bot]; if (!bot) throw new Error('no bot ' + o.bot);
+  const bot = BOTS[o.bot] || DIAG[o.bot]; if (!bot) throw new Error('no bot ' + o.bot);
   const max = o.ticks || 5400, trace = [], cap = sim.C.blunderbuss.shells * 3;
-  const R = { hurtBy: {}, hurtState: {}, ticks: 0, shellAt0: 0, shellAtMax: 0, shellHist: new Array(cap + 1).fill(0), longest0: 0, run0: 0, over4s: 0, parryOk: 0, killTick: [], parriedIds: new Set() };
+  const R = { hurtBy: {}, hurtState: {}, ticks: 0, shellAt0: 0, shellAtMax: 0, shellHist: new Array(cap + 1).fill(0), longest0: 0, run0: 0, over4s: 0, parryOk: 0, killTick: [], parriedIds: new Set(), scuffedIds: new Set(), hitIds: new Set() };
   while (sim.tick < max) {
     if (o.tamper) o.tamper(sim);
     const inp = bot(sim, H, st); let ev;
@@ -172,7 +185,7 @@ export function playFight(o) {
     if (o.consume) o.consume(ev, sim);
     if (o.strip) o.strip(sim, ev);
     let endKind = '';
-    for (const e of ev) { if (e.type === 'parry') R.parriedIds.add(sim.shots[e.id].id); if (e.type === 'enemy_die') R.killTick.push(sim.tick); if (e.type === 'shot_end' && e.n === 2 && (e.k === 'hard' || e.k === 'gold')) endKind = e.k; if (e.type === 'player_hurt') { const k = e.k === 'fire' ? 'fire' : endKind || 'shot'; R.hurtBy[k] = (R.hurtBy[k] || 0) + 1; R.hurtState[st.lastState] = (R.hurtState[st.lastState] || 0) + 1; } }
+    for (const e of ev) { if (e.type === 'parry') R.parriedIds.add(sim.shots[e.id].id); if (e.type === 'scuff') R.scuffedIds.add(e.n); if (e.type === 'shot_end' && e.n === 2 && e.k === 'gold') R.hitIds.add(sim.shots[e.id].id); if (e.type === 'enemy_die') R.killTick.push(sim.tick); if (e.type === 'shot_end' && e.n === 2 && (e.k === 'hard' || e.k === 'gold')) endKind = e.k; if (e.type === 'player_hurt') { const k = e.k === 'fire' ? 'fire' : endKind || 'shot'; R.hurtBy[k] = (R.hurtBy[k] || 0) + 1; R.hurtState[st.lastState] = (R.hurtState[st.lastState] || 0) + 1; } }
     st.lastState = sim.player.state;
     const a = sim.player.ammo; R.shellHist[a]++;
     if (a < 3) { R.run0++; if (R.run0 > R.longest0) R.longest0 = R.run0; if (R.run0 === 240) R.over4s++; } else R.run0 = 0;
@@ -181,14 +194,14 @@ export function playFight(o) {
     if (sim.over && (sim.over === 'dead' || sim.tick - sim.clearTick > 40)) break;
   }
   // parry attempts: success = the orb it meant to strike was struck back
-  let ok = 0; const attempts = Object.keys(st.tried).length; for (const id of Object.keys(st.tried)) if (R.parriedIds.has(+id)) ok++;
+  let ok = 0, scuff = 0, hit = 0; const attempts = Object.keys(st.tried).length; for (const id of Object.keys(st.tried)) { if (R.parriedIds.has(+id)) ok++; else if (R.scuffedIds.has(+id)) scuff++; else if (R.hitIds.has(+id)) hit++; }
   const S = sim.stats, secs = sim.tick / 60;
   return {
     seed: o.seed, bot: o.bot, foes: o.foes, trace, hash: sim.hash(), ticks: sim.tick, secs,
     cleared: sim.over === 'clear', dead: sim.over === 'dead', timeout: !sim.over,
     hurtBy: R.hurtBy, hurtState: R.hurtState, hitsTaken: S.hitsTaken, hitsPerMin: S.hitsTaken / (secs / 60), killTicks: R.killTick, firstKill: R.killTick[0] || 0,
     dummyDps: sim.dummy ? sim.dummy.total / secs : 0, dmgBy: S.dmgBy,
-    parryAttempts: attempts, parryOk: ok, parries: S.parries,
+    parryAttempts: attempts, parryOk: ok, parryScuff: scuff, parryHit: hit, parries: S.parries, scuffs: S.scuffs,
     shellAt0: R.shellAt0 / sim.tick, shellAtMax: R.shellAtMax / sim.tick, shellHist: R.shellHist, longest0: R.longest0, over4s: R.over4s,
     chainLen: S.chainLen, chainMax: S.chainMax, blasts: S.blasts, maxBlastsTick: S.maxBlastsTick, overBlastTicks: S.overBlastTicks, blastDrop: S.blastDrop,
     fireCapTicks: S.fireCapTicks, unfair: sim.fair.unfair, trapped: sim.fair.trapped, swingHits: S.swingHits, pelletHits: S.pelletHits, shots: S.shots, volleys: S.volleys,

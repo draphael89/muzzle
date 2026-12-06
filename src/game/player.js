@@ -4,17 +4,17 @@ import { SOLID } from '../world/room.js';
 import { emit } from './events.js';
 import { moveCircle, tileAtPx, mowSector } from './grid.js';
 import { queueHit, applyStop, trauma, freeze, addShells } from './combat.js';
-import { spawnShot, spawnCloud, parryShot } from './shots.js';
-import { setAnim } from './anim.js';
+import { spawnShot, spawnCloud, parryShot, scuffShot } from './shots.js';
+import { setAnim, loopAnim } from './anim.js';
 
 export function makePlayer(sim, x, y, loadout) {
   const B = sim.C.bram, W = sim.C.blunderbuss;
   return {
     x, y, vx: 0, vy: 0, aim: 0, facing: 0, hp: (loadout && loadout.hp) || B.hp, ammo: W.shells * 3, shells: W.shells,
-    state: 'free', t: 0, anim: { clip: 'idle', cel: 0, t: 1 }, animT: 0, lastCel: -1, foot: 0,
+    state: 'free', t: 0, anim: { clip: 'idle', cel: 0, t: 0 }, animSet: false, foot: 0,
     swing: null, swingObj: { n: 0, phase: '', t: 0, angle: 0, reach: 0, half: 0 }, swingN: 0, swingSerial: 0, lapse: 0,
     roll: 0, rollX: 0, rollY: 0, immune: 0, shotImmune: false, rollImm: false, shoveImm: false, flash: 0, stop: 0, stopAt: -99,
-    fireCd: 0, fireAnim: 0, recoilT: 0, recoilN: 0, recoilX: 0, recoilY: 0,
+    fireCd: 0, recoilT: 0, recoilN: 0, recoilX: 0, recoilY: 0,
     shoveCd: 0, shoveX: 0, shoveY: 0, shoveSerial: 0,
     buf: '', bufT: 0, fireT: 0, dead: false,
     kbX: 0, kbY: 0, kbPx: 0, kbN: 0, kbT: 0,
@@ -30,13 +30,12 @@ const chestY = (sim, p) => p.y - sim.C.bram.chestLift;
 export function stepPlayer(sim, inp) {
   const p = sim.player, B = sim.C.bram;
   if (p.flash > 0) p.flash--;
-  if (p.dead) { p.t++; setAnim(p.anim, 'die', B.clips.die, p.t); return; }
+  if (p.dead) { p.t++; setAnim(p.anim, 'die', p.t); return; }
   if (p.immune > 0) p.immune--;
   if (p.stop > 0) { p.stop--; return; } // held by his own blow: nothing of his moves
-  p.rollImm = false; p.shoveImm = false;
+  p.rollImm = false; p.shoveImm = false; p.animSet = false;
   if (p.fireCd > 0) p.fireCd--;
   if (p.shoveCd > 0) p.shoveCd--;
-  if (p.fireAnim > 0) p.fireAnim--;
   if (p.lapse > 0 && p.state !== 'swing') p.lapse--;
   if (inp.ax !== undefined && inp.ax !== null) { const a = datan2(inp.ay - chestY(sim, p), inp.ax - p.x); if (a === a) p.aim = a; }
   p.facing = facing8(p.aim);
@@ -93,7 +92,7 @@ function stepRoll(sim, p, mx, my) {
   const s = p.t <= R.immune ? R.speed : R.speed + (walk - R.speed) * ((p.t - R.immune) / (R.ticks - R.immune));
   p.vx = p.rollX * s; p.vy = p.rollY * s;
   moveCircle(sim.room, p, p.vx, p.vy, sim.C.bram.bodyR);
-  if (p.t >= R.ticks) { endRoll(sim, p); p.state = 'free'; p.t = 0; }
+  if (p.t >= R.ticks) { endRoll(sim, p); lastTick(p, 'roll'); p.state = 'free'; p.t = 0; }
 }
 
 // --- swing ---
@@ -117,7 +116,7 @@ function stepSwing(sim, p) {
   if (active) swingHits(sim, p, w, S);
   const P = H.parry; if (active || (w.phase === 'wind' && p.t > S.wind - P.windTicks)) parryScan(sim, p, w);
   if (rec >= S.nextFrom && p.buf === 'swing') { startSwing(sim, p, p.swingN < 3 ? p.swingN + 1 : 1); consume(p); stepSwing(sim, p); return; }
-  if (p.t >= S.wind + S.active + S.recover) { p.state = 'free'; p.t = 0; p.swing = null; p.lapse = p.swingN >= 3 ? 0 : H.lapse + 1; } // +1: the press on the lapse-th tick after still counts
+  if (p.t >= S.wind + S.active + S.recover) { lastTick(p, S.clip); p.state = 'free'; p.t = 0; p.swing = null; p.lapse = p.swingN >= 3 ? 0 : H.lapse + 1; } // +1: the press on the lapse-th tick after still counts
 }
 function mow(sim, p, w) {
   const L = sim.C.bram.chestLift, n = mowSector(sim, p.x, p.y, w.angle, w.half, w.reach, dcos(w.half));
@@ -142,8 +141,16 @@ function parryScan(sim, p, w) {
     const s = sim.shots[i]; if (!s.alive || s.kind !== 'gold' || s.friendly) continue;
     const dx = s.x - p.x, dy = s.y - cy; if (dx * dx + dy * dy > R * R) continue;
     let o = angDiff(w.angle, datan2(dy, dx)); if (o < 0) o = -o; if (o > half) continue;
-    parry(sim, p, i, 'swing');
+    if (Math.sqrt(dx * dx + dy * dy) >= R - P.sweet) parry(sim, p, i, 'swing'); // the outer band: perfect
+    else scuff(sim, p, i, w); // nearer: blocked, and nothing more
   }
+}
+/** a scuffed block: the orb is gone and Bram is unhurt; no slug, no shells, no stun, no world freeze, at most a short stop on Bram */
+function scuff(sim, p, si, w) {
+  const s = sim.shots[si];
+  emit(sim, 'scuff', s.x, s.y, w.angle, s.id, 0, 0, si);
+  scuffShot(sim, si); applyStop(sim, p, sim.C.hedge_cleaver.parry.scuffStop);
+  sim.stats.scuffs++;
 }
 export function parry(sim, p, si, how) {
   const P = sim.C.hedge_cleaver.parry, F = sim.C.feel.hits.parry;
@@ -164,7 +171,7 @@ function motes(sim, p, w, n) {
 // --- the blunderbuss ---
 function fire(sim, p) {
   const W = sim.C.blunderbuss, cy = chestY(sim, p), c = dcos(p.aim), s = dsin(p.aim), mx = p.x + c * W.muzzle, my = cy + s * W.muzzle;
-  p.ammo -= 3; p.shells = p.ammo / 3; p.fireCd = W.cooldown; p.fireAnim = W.clipTicks; sim.blastSerial++; sim.stats.shots++;
+  p.ammo -= 3; p.shells = p.ammo / 3; p.fireCd = W.cooldown; sim.blastSerial++; sim.stats.shots++;
   for (let i = 0; i < W.pellets; i++) {
     const a = p.aim + (W.pellets > 1 ? (i / (W.pellets - 1) - 0.5) : 0) * W.spread * DEG, q = spawnShot(sim, 'pellet', mx, my, a, W.speed, W.r, true, -1);
     if (q) { q.life = W.life; q.blast = sim.blastSerial; }
@@ -194,18 +201,22 @@ function stepShove(sim, p) {
     const s = sim.shots[i]; if (!s.alive || s.kind !== 'gold' || s.friendly) continue;
     const rr = B.bodyR + S.hitPad + s.r; if (dist2(s.x, s.y, p.x, cy) <= rr * rr) parry(sim, p, i, 'shove');
   }
-  if (p.t >= S.ticks) { p.state = 'free'; p.t = 0; }
+  if (p.t >= S.ticks) { lastTick(p, 'shove'); p.state = 'free'; p.t = 0; }
 }
 
+/** a fixed clip's last tick is the tick its state ends: show it (t = the clip's length), and go to idle or run on the next tick */
+function lastTick(p, clip) { setAnim(p.anim, clip, p.t); p.animSet = true; }
 function animate(sim, p) {
-  const B = sim.C.bram, H = sim.C.hedge_cleaver;
-  if (p.state === 'roll') return setAnim(p.anim, 'roll', B.clips.roll, p.t);
-  if (p.state === 'swing') { const S = H.swings[p.swingN - 1]; return setAnim(p.anim, S.clip, S, p.t); }
-  if (p.state === 'shove') return setAnim(p.anim, 'shove', B.clips.shove, p.t);
-  if (p.fireAnim > 0) return setAnim(p.anim, 'fire', B.clips.fire, sim.C.blunderbuss.clipTicks - p.fireAnim);
-  const moving = p.vx * p.vx + p.vy * p.vy > 0.04, name = moving ? 'run' : 'idle';
-  if (p.anim.clip !== name) p.animT = 0;
-  p.animT++; setAnim(p.anim, name, B.clips[name], p.animT);
-  if (moving && p.anim.cel !== p.lastCel && (p.anim.cel === 0 || p.anim.cel === 3)) { p.foot ^= 1; emit(sim, 'step', p.x, p.y, 0, p.foot, 0, 0, -1, sim.matName(p.x, p.y)); }
-  p.lastCel = moving ? p.anim.cel : -1;
+  const H = sim.C.hedge_cleaver;
+  if (p.animSet) return;
+  if (p.state === 'roll') return setAnim(p.anim, 'roll', p.t);
+  if (p.state === 'swing') return setAnim(p.anim, H.swings[p.swingN - 1].clip, p.t);
+  if (p.state === 'shove') return setAnim(p.anim, 'shove', p.t);
+  // free (firing included: the gun recoils on the idle or run body, recoilT / recoilN say how far)
+  const moving = p.vx * p.vx + p.vy * p.vy > 0.04;
+  loopAnim(p.anim, moving ? 'run' : 'idle');
+  if (moving) {
+    const Rn = sim.C.bram.run, k = ((p.anim.t - 1) % Rn.cycle) + 1;
+    if (Rn.stepAt.indexOf(k) >= 0) { p.foot ^= 1; emit(sim, 'step', p.x, p.y, 0, p.foot, 0, 0, -1, sim.matName(p.x, p.y)); }
+  }
 }

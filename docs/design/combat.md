@@ -57,8 +57,12 @@ in one slot, newest wins, held 7 ticks.
 - **Parry:** on any active tick, and on the last 2 wind ticks, a **gold** hostile shot whose centre is inside the arc
   (reach + 6, half + 10°) is struck back. It becomes a friendly slug: speed ×2.2 (at least 4 px a tick), aimed at the
   enemy that fired it if alive, else the nearest enemy within 60° of the aim, else along the aim; it turns toward its
-  target by up to 3° a tick, deals 30, pierces one enemy, and is a spark where it lands. The parry makes **one shell**,
+  target by up to 3° a tick, deals 48, pierces one enemy, and is a spark where it lands. The parry makes **one shell**,
   cuts 60 ticks off the shove cooldown, holds attacker and shot for 4 ticks and the world for 1.
+  **The sweet band (round 2):** only a shot met in the outer 14 px of that reach (centre in [reach + 6 − 14, reach + 6]
+  from the chest) is a perfect parry. One met nearer, inside the arc, is a **scuffed block**: the shot is gone, Bram
+  takes nothing and stops for 1 tick, and nothing else happens (no slug, no shell, no stun). A shove through a gold
+  shot is always a perfect parry. Without the band the proof's bot parried 94% of attempts; the swing was a wall.
 - **Fire (Flintlock Blunderbuss):** costs 1 shell of 4. 7 pellets across 32°, 6 px a tick, alive 18 ticks, 5 damage
   each. Each pellet that hits an enemy adds one **powder** stack to it (at most 2 per blast, 3 on a body). The blast
   leaves a **smoke cloud** 14 px ahead of the muzzle: radius 16 growing to 22 over 30 ticks, alive 150. Recoil pushes
@@ -73,7 +77,7 @@ in one slot, newest wins, held 7 ticks.
 - **Smoke clouds** are pooled circles with a radius and a life. At most 24 exist.
 - A **spark** is an event at a place or on a body. Sources: a melee hit, a spark mote, a reflected slug landing, a
   shove, a burning cell under an enemy (once per 20 ticks per enemy), and a blast reaching powder.
-- **Detonation** (spark on a body with powder): 22 damage per stack to that body, stacks cleared. A blast of radius
+- **Detonation** (spark on a body with powder): 20 damage per stack to that body, stacks cleared. A blast of radius
   26 + 6 per stack deals 10 per stack to other enemies, pushes them 14 px, lights burnable cells, and after **4 ticks**
   sparks every powdered enemy and every cloud it reached. That delay is the visible domino.
 - **Cloud blast** (spark touching a cloud): 18 damage within the cloud's radius + 8, a 14 px push, cells lit, and
@@ -81,9 +85,9 @@ in one slot, newest wins, held 7 ticks.
 - Chain safety: a blast carries a depth; nothing chains past depth 6, and at most 64 blasts resolve in a tick.
 - **The floor** is a grid of 4 px cells with a material (turf, tall dry grass, dirt, stone, water) and a state (none,
   burning with ticks left, ash, cut, oiled). Only tall dry grass burns. A burning cell lights each burnable neighbour
-  after 2-4 ticks (the `grid` RNG stream decides), burns 90-150 ticks, then turns to ash. Work per tick is capped and
+  after 4-8 ticks (the `grid` RNG stream decides; round 2: a front you can read, not a flash), burns 90-150 ticks, then turns to ash. Work per tick is capped and
   processed from a queue in a fixed order.
-- A burning cell under an enemy: 4 damage every 10 ticks and a spark. Under Bram: nothing for his first 27 ticks in
+- A burning cell under an enemy: 4 damage every 10 ticks, and a spark every 20. Under Bram: nothing for his first 45 ticks in
   fire (counted while standing in it, drained at the same rate out of it), then 1 pip with the usual immunity.
 
 ## Hostile shots
@@ -98,11 +102,11 @@ A shot that would be created off screen, or by an enemy off screen, is not creat
 
 ## The Theodolite Surveyor (the parry lesson)
 
-55 health, radius 7, walks 0.8 px a tick. It keeps 90-130 px from Bram with a clear line, then:
+96 health (round 2: it lives to fire twice; its own orb returned takes half), radius 7, walks 0.8 px a tick. It keeps 90-130 px from Bram with a clear line, then:
 `plant` 12 ticks (legs set) → `aim` 39 ticks (a thin line in the danger colour from lens to target; the aim locks at
 tick 23 and the line flashes pale for 2 ticks) → `fire`: three orbs 18° apart at 1.7 px a tick, radius 4, **the
 centre one gold**, and a small smoke cloud at its lens (radius 12, alive 120) → `rest` 50 ticks → move again.
-Struck by its own orb: 60 ticks stunned. Only one Surveyor may be in `aim` at a time (attack tokens).
+Struck by its own orb: 60 ticks stunned. Only one Surveyor may be in `aim` at a time (attack tokens), and the token stays taken 40 ticks after the volley.
 
 ## The practice yard (hub)
 
@@ -138,7 +142,9 @@ Bram's own hands stop Bram.
 1. Does prime-then-spark kill clearly faster than swinging alone or shooting alone? Target: 1.6× to 3× the damage per
    second of the better single tool, for a bot that plays the circuit.
 2. Is pure melee viable (a bot that never fires clears the test fight)? Is pure ranged *not* viable for long?
-3. Is the parry window learnable? A bot with a human reaction delay (12 ticks ± 4) should land 60-85% of attempts.
+3. Is the parry window learnable and worth learning? A bot with a human reaction delay (12 ticks ± 4) and a timing
+   error of 3 ticks should land a perfect parry on 60-85% of attempts, and the rate should fall by at least 15 points
+   as the timing error grows from 0 to 9 ticks.
 4. Does the shell economy hold? A circuit bot should rarely sit at 0 shells for more than 4 seconds, and rarely at 4.
 5. How long do chains run, and do they ever stall the tick or kill everything at once?
 6. Hits taken per minute against three Surveyors: a button-masher 4-8, a careful reader under 1.5.

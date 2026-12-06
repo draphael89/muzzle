@@ -151,7 +151,7 @@ export function resolve(sim) {
     }
     if (dmg > 0) {
       e.hp -= dmg; sim.stats.dmg += dmg; sim.stats.dmgBy[h.src] = (sim.stats.dmgBy[h.src] || 0) + dmg;
-      if (e.kind === 'dummy') { dummyHit(sim, e, dmg); emit(sim, 'prop_hit', e.x, e.y, h.dir, dmg, 0, sim.dummy.win, h.e, 'dummy'); }
+      if (e.kind === 'dummy' && sim.dummy && sim.dummy.enemy === h.e) { dummyHit(sim, e, dmg); emit(sim, 'prop_hit', e.x, e.y, h.dir, dmg, 0, sim.dummy.win, h.e, 'dummy'); } // a spawned dummy that is not the yard prop has no window
       emit(sim, 'enemy_hurt', h.x, h.y, h.dir, dmg, e.hp, 0, h.e, h.feel);
       if (h.src === 'swing') emit(sim, 'swing_hit', h.x, h.y, h.dir, dmg, 0, 0, h.e, h.feel);
       else if (h.src === 'pellet') emit(sim, 'pellet_hit', h.x, h.y, h.dir, dmg, e.powder, 0, h.e);

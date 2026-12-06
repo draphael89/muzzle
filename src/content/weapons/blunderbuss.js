@@ -8,5 +8,4 @@ export default {
   cloud: { ahead: 14, r0: 16, r1: 22, grow: 30, life: 150 },
   recoil: { dist: 8, ticks: 4 },
   cooldown: 22,
-  clipTicks: 8,
 };

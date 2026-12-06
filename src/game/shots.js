@@ -32,6 +32,8 @@ function endShot(sim, i, why) {
   const s = sim.shots[i]; if (!s.alive) return; s.alive = false; if (!s.friendly) sim.hostileN--;
   emit(sim, 'shot_end', s.x, s.y, 0, why, 0, 0, i, s.kind);
 }
+/** a scuffed block: the hostile shot simply ends (shot_end reason 5) */
+export function scuffShot(sim, si) { endShot(sim, si, 5); }
 /** turn a hostile gold shot into Bram's slug; returns the enemy index it seeks, or -1 */
 export function parryShot(sim, si, aim) {
   const s = sim.shots[si], P = sim.C.hedge_cleaver.parry; let t = -1;

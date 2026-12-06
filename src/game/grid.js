@@ -58,9 +58,10 @@ export function lineClear(room, ax, ay, bx, by) {
 
 // --- the live floor ---
 /** wheel of pending ignitions: slot = tick & (W-1); each slot a list of cell indices */
-const W = 8;
+const W = 16; // a power of two above fire.spreadMax: a longer delay would be clamped
 export function makeGrid(room, C) {
   const cw = room.cw, ch = room.ch, n = cw * ch, F = C.fire;
+  if (F.spreadMax >= W || F.spreadMin < 1) throw new Error('fire.spreadMin/Max must lie in 1..' + (W - 1));
   const g = {
     cw, ch, cell: CELL, mat: room.mat.slice(), state: new Uint8Array(n), burnT: new Uint16Array(n), sched: new Uint8Array(n),
     burning: 0, wheel: [], wheelN: new Int32Array(W), cap: F.workCap,

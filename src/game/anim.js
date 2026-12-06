@@ -1,8 +1,7 @@
-// Clip lookup shared by Bram and enemies: a clip is { loop?, cels: [[clip, cel, hold], ...], phases? }, t is 1-based ticks into it.
-export const clipLength = (clip) => { let n = 0; for (let i = 0; i < clip.cels.length; i++) n += clip.cels[i][2]; return n; };
-/** set anim = { clip, cel, t } for tick t of a clip */
-export function setAnim(anim, name, clip, t) {
-  const L = clipLength(clip); let k = clip.loop ? ((t - 1) % L) + 1 : t > L ? L : t < 1 ? 1 : t, i = 0;
-  while (i < clip.cels.length - 1 && k > clip.cels[i][2]) { k -= clip.cels[i][2]; i++; }
-  anim.clip = name; anim.cel = clip.cels[i][1]; anim.t = t;
-}
+// The drawing a body shows is the art's business: the sim reports only anim = { clip, cel, t }. clip is the state's clip name, t the
+// 1-based tick inside that clip (for loops: ticks since the clip began, never wrapped). The glue picks the cel from t with the art's own
+// holds. cel stays on the object for old readers and is always 0.
+/** set anim to tick t (1-based) of clip `name` */
+export function setAnim(anim, name, t) { anim.clip = name; anim.cel = 0; anim.t = t < 1 ? 1 : t; }
+/** advance a looping clip: restart at 1 when the clip changes, else count up */
+export function loopAnim(anim, name) { if (anim.clip !== name) { anim.clip = name; anim.t = 1; } else anim.t++; anim.cel = 0; }

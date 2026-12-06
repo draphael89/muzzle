@@ -12,7 +12,6 @@ import { applyStop } from '../src/game/combat.js';
 import { lightDisc, CS } from '../src/game/grid.js';
 import { DEG, dcos, dsin } from '../src/core/math.js';
 import { Rng } from '../src/core/rng.js';
-import { clipLength } from '../src/game/anim.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k) => { const i = process.argv.indexOf('--' + k); return i < 0 ? null : process.argv[i + 1]; };
@@ -57,29 +56,57 @@ group('lint', (fault) => { const bad = lintTree(fault && fault.text); need(bad.l
   { name: 'float trig', fault: { text: 'y = Math.' + 'cos(a)' } },
 ]);
 
-// 2. content shape: every move's cels add up to its phases, and the phases to the move's numbers
+// 2. content shape: the clip names the glue asks for, and every fixed clip's length against the move's numbers
+const CLIP_NAMES = { bram: ['idle', 'run', 'roll', 'swing1', 'swing2', 'swing3', 'shove', 'die'], surveyor: ['idle', 'walk', 'plant', 'aim', 'fire', 'rest', 'stun', 'die'], dummy: ['idle'] };
 function shapeCheck(C) {
-  let n = 0;
-  for (const [id, clips] of [['bram', C.bram.clips], ['surveyor', C.surveyor.clips]]) for (const [name, c] of Object.entries(clips)) {
-    if (c.loop) continue; n++;
-    eq(clipLength(c), c.phases.length, `${id}.${name}: cel holds vs phases`);
-  }
-  for (const s of C.hedge_cleaver.swings) {
-    n++;
-    eq(clipLength(s), s.wind + s.active + s.recover, `swing ${s.n}: cel holds vs wind+active+recover`);
-    eq(s.phases, 'w'.repeat(s.wind) + 'a'.repeat(s.active) + 'r'.repeat(s.recover), `swing ${s.n}: phases`);
-  }
-  eq(C.bram.clips.roll.phases.length, C.bram.roll.ticks, 'roll clip length vs roll ticks');
-  eq(C.bram.clips.roll.phases.indexOf('r'), C.bram.roll.immune, 'roll clip immune phase vs roll.immune');
-  eq(C.bram.clips.shove.phases.length, C.bram.shove.ticks, 'shove clip vs shove ticks');
-  eq(C.bram.clips.fire.phases.length, C.blunderbuss.clipTicks, 'fire clip vs clipTicks');
-  const K = C.surveyor; eq(clipLength(K.clips.plant), K.plant, 'plant'); eq(clipLength(K.clips.aim), K.aim, 'aim'); eq(K.clips.aim.phases.indexOf('L'), K.lockAt, 'aim lock phase vs lockAt'); eq(clipLength(K.clips.rest), K.rest, 'rest'); eq(clipLength(K.clips.fire), K.fireTicks, 'fire'); eq(clipLength(K.clips.die), K.dieTicks, 'die'); eq(clipLength(K.clips.stun), K.stun, 'stun');
-  return `${n} moves`;
+  const bramClips = Object.keys(C.bram.clips).concat(C.hedge_cleaver.swings.map((s) => s.clip)).sort();
+  eq(bramClips.join(), CLIP_NAMES.bram.slice().sort().join(), 'Bram clip names');
+  eq(Object.keys(C.surveyor.clips).sort().join(), CLIP_NAMES.surveyor.slice().sort().join(), 'Surveyor clip names');
+  for (const [id, clips] of [['bram', C.bram.clips], ['surveyor', C.surveyor.clips]]) for (const [name, c] of Object.entries(clips)) need(c.loop ? c.ticks === undefined : c.ticks > 0, `${id}.${name}: a clip is a loop or has ticks`);
+  eq(C.bram.clips.roll.ticks, C.bram.roll.ticks, 'roll clip vs roll ticks'); eq(C.bram.clips.shove.ticks, C.bram.shove.ticks, 'shove clip vs shove ticks');
+  const K = C.surveyor; eq(K.clips.plant.ticks, K.plant, 'plant'); eq(K.clips.aim.ticks, K.aim, 'aim'); eq(K.clips.fire.ticks, K.fireTicks, 'fire'); eq(K.clips.rest.ticks, K.rest, 'rest'); eq(K.clips.stun.ticks, K.stun, 'stun'); eq(K.clips.die.ticks, K.dieTicks, 'die');
+  // the fixed lengths the art is drawn to (the lead's list): roll 16, swings 18/18/26, shove 10, plant 12, aim 39, fire 8, rest 50, stun 60, die 30
+  eq(C.hedge_cleaver.swings.map((s) => s.wind + s.active + s.recover).join(), '18,18,26', 'swing lengths');
+  eq([C.bram.roll.ticks, C.bram.shove.ticks, K.plant, K.aim, K.fireTicks, K.rest, K.stun, K.dieTicks].join(), '16,10,12,39,8,50,60,30', 'fixed clip lengths');
+  eq(C.bram.run.stepAt.every((k) => k >= 1 && k <= C.bram.run.cycle), true, 'stepAt inside the run cycle');
+  return `${bramClips.length} Bram clips, ${Object.keys(K.clips).length} Surveyor clips`;
 }
 group('content shape', (fault) => shapeCheck(makeContent(fault)), [
-  { name: 'swing 1 cel hold +1', fault: (c) => { c.hedge_cleaver.swings[0].cels[2][2] = 3; } },
-  { name: 'roll immune 12 but clip says 11', fault: (c) => { c.bram.roll.immune = 12; } },
+  { name: 'a fire clip comes back on Bram', fault: (c) => { c.bram.clips.fire = { ticks: 8 }; } },
+  { name: 'roll 17 but its clip says 16', fault: (c) => { c.bram.roll.ticks = 17; } },
   { name: 'aim retimed without its clip', fault: (c) => { c.surveyor.aim = 40; } },
+  { name: 'swing 3 clip renamed', fault: (c) => { c.hedge_cleaver.swings[2].clip = 'swingC'; } },
+]);
+
+// 2b. anim: the clip each state reports, t counts ticks inside it (loops unwrapped), and footsteps fall on bram.run.stepAt
+function animCheck(fault) {
+  const f = typeof fault === 'object' && fault ? fault : {}, over = fault, Rn = ref.bram.run;
+  { // run for 100 ticks: run clip, t unwrapped, a step on each stepAt tick of each cycle, feet alternating
+    const sim = mk(typeof over === 'function' ? over : undefined, { room: openRoom() }); let started = -1; const steps_ = [], ts = [];
+    for (let k = 0; k < 100; k++) { const ev = sim.step(I(sim, { mx: 1 })); if (f.patchStep) f.patchStep(sim, ev); if (sim.player.anim.clip === 'run' && started < 0) started = sim.tick; if (started > 0) ts.push(sim.player.anim.t); for (const e of ev) if (e.type === 'step') steps_.push({ tick: e.tick, n: e.n }); }
+    need(started > 0, 'never ran'); eq(ts.every((t, j) => t === j + 1), true, 'run t counts ticks since the clip began, unwrapped');
+    const want = []; for (let t = 1; t <= ts.length; t++) if (Rn.stepAt.includes(((t - 1) % Rn.cycle) + 1)) want.push(started + t - 1);
+    eq(steps_.map((e) => e.tick).join(), want.join(), 'step ticks'); eq(steps_.every((e, j) => j === 0 || e.n !== steps_[j - 1].n), true, 'feet alternate');
+  }
+  { // firing keeps idle; swing, roll and shove report their own clips with t = the state tick
+    const sim = mk(typeof over === 'function' ? over : undefined, { room: openRoom() }); sim.step(I(sim)); sim.step(I(sim, { fire: true })); eq(sim.player.anim.clip, 'idle', 'firing keeps the idle clip');
+    for (const [verb, clip, n] of [['swing', 'swing1', 18], ['roll', 'roll', 16], ['shove', 'shove', 10]]) {
+      const s2 = mk(typeof over === 'function' ? over : undefined, { room: openRoom() }); s2.step(I(s2));
+      for (let k = 1; k <= n; k++) { s2.step(I(s2, { [verb]: k === 1, mx: verb === 'roll' ? 1 : 0 })); eq(s2.player.anim.clip, clip, `${verb} clip on its tick ${k}`); eq(s2.player.anim.t, k, `${verb} t on its tick ${k}`); }
+      s2.step(I(s2)); need(['idle', 'run'].includes(s2.player.anim.clip), `after the ${verb}: idle or run, got ${s2.player.anim.clip}`); eq(s2.player.anim.t, 1, `after the ${verb}: the loop starts at t 1`);
+    }
+  }
+  { // the Surveyor: plant/aim/fire/rest report t = the state tick
+    const sim = mk(typeof over === 'function' ? over : undefined, { room: openRoom() }); const ei = sim.spawn('surveyor', 260, 190), e = sim.enemies[ei]; let seen = {};
+    for (let k = 0; k < 300; k++) { sim.step(I(sim, { ax: 0, ay: 0 })); if (e.state !== 'move' && e.t >= 1) { eq(e.anim.clip, e.state, 'surveyor clip = state'); eq(e.anim.t, e.t, `surveyor ${e.state} t`); seen[e.state] = 1; } else if (e.state === 'move' && e.t >= 1) need(e.anim.clip === 'walk' || e.anim.clip === 'idle', 'move shows walk or idle'); }
+    need(seen.plant && seen.aim && seen.fire && seen.rest, 'surveyor states seen: ' + Object.keys(seen));
+  }
+  return `step at ${Rn.stepAt} of ${Rn.cycle}`;
+}
+group('anim', animCheck, [
+  { name: 'step on ticks 1 and 12 of the cycle', fault: (c) => { c.bram.run.stepAt = [1, 12]; } },
+  { name: 'cycle 20', fault: (c) => { c.bram.run.cycle = 20; } },
+  { name: 'both feet the same', fault: { patchStep: (sim, ev) => { for (const e of ev) if (e.type === 'step') e.n = 0; } } },
 ]);
 
 // 3. timing of every move against the content data
@@ -190,47 +217,69 @@ group('immunity', immunityCheck, [
   { name: 'shove immune one tick short', fault: (c) => { c.bram.shove.ticks = 9; } },
 ]);
 
-// 5. parry geometry and timing
+// 5. parry geometry and timing: the outer band is a perfect parry, nearer inside the arc is a scuffed block
 function parryCheck(fault) {
-  const S = ref.hedge_cleaver.swings[0], P = ref.hedge_cleaver.parry, R = S.reach + P.reachPad, half = (S.half + P.halfPad) * DEG;
-  /** a stationary gold orb present only during the swing's tick t, at polar (d, a) from the chest; was it parried? */
+  const S = ref.hedge_cleaver.swings[0], P = ref.hedge_cleaver.parry, R = S.reach + P.reachPad, half = (S.half + P.halfPad) * DEG, band = R - P.sweet / 2;
+  /** a stationary orb present only during the swing's tick t, at polar (d, a) from the chest: 'parry', 'scuff' or '' */
   function tryAt(t, d, a, kind = 'gold') {
-    const sim = mk(fault, { room: openRoom() }); let s = null, got = false;
+    const sim = mk(fault, { room: openRoom() }); let s = null, got = '';
     for (let k = 1; k <= 30; k++) {
       if (k === t) { const p = sim.player; s = shotAt(sim, kind, p.x + dcos(a) * d, p.y - 10 + dsin(a) * d); }
       const ev = sim.step(I(sim, { swing: k === 1 }));
-      if (ev.some((e) => e.type === 'parry')) got = true;
-      if (k === t && s && !s.friendly) kill(sim, s);
+      for (const e of ev) if (e.type === 'parry' || e.type === 'scuff') got = got || e.type;
+      if (k === t && s && s.alive && !s.friendly) kill(sim, s);
     }
     return got;
   }
   const W = S.wind, A = S.active, late = W + 4; // active tick 4: the step is done
-  eq(tryAt(late, R - 1, 0), true, 'inside reach');
-  eq(tryAt(late, R + 1, 0), false, 'just past reach + pad');
-  eq(tryAt(late, 20, half - 1 * DEG), true, 'inside half + pad');
-  eq(tryAt(late, 20, -half + 1 * DEG), true, 'inside half + pad, the other side');
-  eq(tryAt(late, 20, half + 1 * DEG), false, 'just outside half + pad');
-  eq(tryAt(W - P.windTicks, 20, 0), false, 'too early: wind tick before the window');
-  eq(tryAt(W - P.windTicks + 1, 20, 0), true, 'first window tick (late wind)');
-  eq(tryAt(W + A, 20, 0), true, 'last active tick');
-  eq(tryAt(W + A + 1, 20, 0), false, 'too late: first recover tick');
-  eq(tryAt(late, 20, 0, 'hard'), false, 'a hard shot cannot be struck');
+  eq(tryAt(late, R - 1, 0), 'parry', 'inside reach');
+  eq(tryAt(late, R + 1, 0), '', 'just past reach + pad');
+  eq(tryAt(late, R - P.sweet + 0.5, 0), 'parry', 'just inside the sweet band');
+  eq(tryAt(late, R - P.sweet - 0.5, 0), 'scuff', 'just nearer than the band: scuffed');
+  eq(tryAt(late, 8, 0), 'scuff', 'at the hurt circle: still blocked');
+  eq(tryAt(late, band, half - 1 * DEG), 'parry', 'inside half + pad');
+  eq(tryAt(late, band, -half + 1 * DEG), 'parry', 'inside half + pad, the other side');
+  eq(tryAt(late, band, half + 1 * DEG), '', 'just outside half + pad');
+  eq(tryAt(W - P.windTicks, band, 0), '', 'too early: wind tick before the window');
+  eq(tryAt(W - P.windTicks + 1, band, 0), 'parry', 'first window tick (late wind)');
+  eq(tryAt(W + A, band, 0), 'parry', 'last active tick');
+  eq(tryAt(W + A + 1, band, 0), '', 'too late: first recover tick');
+  eq(tryAt(late, band, 0, 'hard'), '', 'a hard shot cannot be struck');
+  eq(tryAt(late, 12, 0, 'hard'), '', 'a hard shot cannot be scuffed');
   { // the slug: speed x2.2 (at least 4), aimed at the enemy that fired it, makes one shell, cuts the shove cooldown
     const sim = mk(fault, { room: openRoom() }); const ei = sim.spawn('surveyor', 300, 200); sim.player.ammo = 0; sim.player.shoveCd = 200;
-    const s = spawnShot(sim, 'gold', sim.player.x + 20, sim.player.y - 10, Math.PI, 1.7, 4, false, ei);
+    const s = spawnShot(sim, 'gold', sim.player.x + 34, sim.player.y - 10, Math.PI, 1.7, 4, false, ei);
     let log = []; for (let k = 0; k < 8; k++) for (const e of sim.step(I(sim, { swing: k === 0 }))) log.push({ ...e });
     const pr = first(log, 'parry'); need(pr, 'orb from a surveyor not parried'); eq(pr.d, ei, 'slug seeks the enemy that fired it');
     near(Math.sqrt(s.vx * s.vx + s.vy * s.vy), Math.max(P.minSpeed, 1.7 * P.speedMul), 1e-9, 'slug speed');
     eq(sim.player.ammo, P.shellThirds, 'shells from a parry'); need(sim.player.shoveCd <= 200 - ref.bram.shove.parryCut, 'parry cuts the shove cooldown');
     eq(s.stop > 0 || log.some((e) => e.type === 'freeze' && e.k === 'parry'), true, 'parry holds the shot and the world');
+    eq(sim.stats.parries, 1, 'counted as a parry');
   }
-  return `reach ${R}, half ${(S.half + P.halfPad)} deg, window wind ${W - P.windTicks + 1}..active ${W + A}`;
+  { // the scuff: orb gone, Bram unhurt, and nothing more: no slug, no shells, no stun, no freeze, a stop of at most scuffStop
+    const sim = mk(fault, { room: openRoom() }); const ei = sim.spawn('surveyor', 300, 200); sim.player.ammo = 0; sim.player.shoveCd = 200;
+    const o = spawnShot(sim, 'gold', sim.player.x + 12, sim.player.y - 10, Math.PI, 1.7, 4, false, ei); const serial = o.id;
+    let log = [], maxStop = 0; for (let k = 0; k < 20; k++) { for (const e of sim.step(I(sim, { swing: k === 0, ax: sim.player.x + 100 }))) log.push({ ...e }); if (sim.player.stop > maxStop) maxStop = sim.player.stop; }
+    const sc = first(log, 'scuff'); need(sc, 'no scuff'); eq(sc.n, serial, 'scuff carries the shot serial'); need(first(log, 'shot_end', (e) => e.n === 5), 'shot_end reason 5');
+    eq(first(log, 'parry'), undefined, 'no parry'); eq(sim.shots.some((s) => s.alive && s.kind === 'slug'), false, 'no slug'); eq(sim.player.ammo, 0, 'no shells');
+    eq(first(log, 'enemy_stun'), undefined, 'no stun'); eq(first(log, 'freeze'), undefined, 'no world freeze'); eq(sim.player.hp, ref.bram.hp, 'Bram unhurt');
+    need(maxStop <= P.scuffStop, `stop ${maxStop} > ${P.scuffStop}`); eq(sim.stats.scuffs, 1, 'counted as a scuff'); eq(sim.stats.parries, 0, 'not counted as a parry');
+    eq(sim.player.shoveCd >= 200 - 20, true, 'no shove cooldown cut');
+  }
+  { // the shove through a gold orb is still a perfect parry
+    const sim = mk(fault, { room: openRoom() }); spawnShot(sim, 'gold', sim.player.x + 10, sim.player.y - 10, Math.PI, 1.7, 4, false, -1);
+    const log = steps(sim, 6, (s, k) => I(s, { shove: k === 0 })); need(first(log, 'parry', (e) => e.k === 'shove'), 'shove parry'); eq(first(log, 'scuff'), undefined, 'a shove never scuffs');
+  }
+  return `reach ${R}, sweet band ${R - P.sweet}..${R}, half ${(S.half + P.halfPad)} deg, window wind ${W - P.windTicks + 1}..active ${W + A}`;
 }
 group('parry', parryCheck, [
   { name: 'reach pad 8', fault: { hedge_cleaver: { parry: { reachPad: 8 } } } },
   { name: 'half pad 12', fault: { hedge_cleaver: { parry: { halfPad: 12 } } } },
   { name: 'window opens 3 wind ticks early', fault: { hedge_cleaver: { parry: { windTicks: 3 } } } },
   { name: 'parry makes 2 thirds', fault: { hedge_cleaver: { parry: { shellThirds: 2 } } } },
+  { name: 'sweet band 2 px deeper', fault: (c) => { c.hedge_cleaver.parry.sweet += 2; } },
+  { name: 'no sweet spot (every block perfect)', fault: { hedge_cleaver: { parry: { sweet: 99 } } } },
+  { name: 'scuff stops Bram 4 ticks', fault: { hedge_cleaver: { parry: { scuffStop: 4 } } } },
 ]);
 
 // 6. shell economy arithmetic
@@ -345,6 +394,16 @@ function fireCheck(fault) {
     need(sim.grid.state[i] >= CS.BURN, 'lit cell is burning'); eq(sim.grid.state[i], CS.BURN + Math.ceil(sim.grid.burnT[i] / 2), 'state byte = 16 + ticks left / 2');
     let n = 0; while (sim.grid.state[i] >= CS.BURN && n < 400) { sim.step(I(sim)); n++; } need(n + 2 >= F.burnMin && n + 2 <= F.burnMax, `burn length ${n + 2} outside ${F.burnMin}-${F.burnMax}`);
   }
+  { // spread: a lone lit cell's 4 neighbours catch between spreadMin and spreadMax ticks after it, and both ends occur (wheel not clamping)
+    const seen = new Set();
+    for (let seed = 1; seed <= 25; seed++) {
+      const sim = mk(fault, { seed, room: fireRoom(null) }), g = sim.grid, i = 20 * g.cw + 30; lightDisc(sim, 30 * 4 + 2, 20 * 4 + 2, 1);
+      let lit = -1; const nb = [i - 1, i + 1, i - g.cw, i + g.cw], at = [-1, -1, -1, -1];
+      for (let k = 0; k < 30; k++) { sim.step(I(sim)); if (lit < 0 && g.state[i] >= CS.BURN) lit = sim.tick; nb.forEach((j, q) => { if (at[q] < 0 && g.state[j] >= CS.BURN) at[q] = sim.tick; }); }
+      for (const t of at) { need(t > 0, 'a neighbour never caught'); const dly = t - lit; seen.add(dly); need(dly >= F.spreadMin && dly <= F.spreadMax, `spread delay ${dly} outside ${F.spreadMin}-${F.spreadMax}`); }
+    }
+    need(seen.has(F.spreadMin) && seen.has(F.spreadMax), `spread delays seen ${[...seen].sort()} miss an end of ${F.spreadMin}-${F.spreadMax}`);
+  }
   for (const bar of ['water', 'cut']) {
     const r = burnStrip(fault, 7, bar), g2 = r.sim.grid; let right = 0;
     for (let cy = 16; cy < 24; cy++) for (let cx = 38; cx < 56; cx++) if (g2.state[cy * g2.cw + cx] === CS.ASH || g2.state[cy * g2.cw + cx] >= CS.BURN) right++;
@@ -355,7 +414,52 @@ function fireCheck(fault) {
 group('fire', fireCheck, [
   { name: 'spread draws from another source now and then (patched rng)', fault: { patch: (sim) => { const r = new Rng(99, 'x'); let n = 0; const o = sim.rng.grid.int.bind(sim.rng.grid); sim.rng.grid.int = (a, b) => (++n % 50 === 0 ? r.int(a, b) : o(a, b)); } } },
   { name: 'burns too long (151-200)', fault: { fire: { burnMin: 151, burnMax: 200 } } },
+  { name: 'spread 3-8', fault: { fire: { spreadMin: 3 } } },
+  { name: 'spread 4-7', fault: { fire: { spreadMax: 7 } } },
   { name: 'barrier made of grass (a check that cannot see a breach fails here)', fault: { barrierGrass: true }, custom: (fault) => { const r = burnStrip(null, 7, null), g2 = r.sim.grid; let right = 0; for (let cy = 16; cy < 24; cy++) for (let cx = 38; cx < 56; cx++) if (g2.state[cy * g2.cw + cx] === CS.ASH) right++; eq(right, 0, 'grass column stops the fire'); } },
+]);
+
+// 10b. the grid as the renderer reads it: src/render/grid.js's state bytes and rect contract, against the sim's grid
+import * as RENDER_GRID from '../src/render/grid.js';
+/** the renderer's emptying, as src/render/renderer.js does it after an upload */
+const rendererEmpty = (d, g) => { d.x0 = g.cw; d.y0 = g.ch; d.x1 = -1; d.y1 = -1; };
+function gridContractCheck(fault) {
+  const f = fault || {}, RG = { ...RENDER_GRID, ...(f.render || {}) };
+  // state bytes
+  for (const k of Object.keys(RG.STATE)) eq(CS[k], RG.STATE[k], `state ${k}`);
+  for (const k of Object.keys(CS)) eq(RG.STATE[k], CS[k], `state ${k} (render side)`);
+  // burning bytes from a real burn: every tick, every burning cell's byte is burnState(ticks left) and burnLeft reads it back (within the halving)
+  { const sim = mk(null, { room: fireRoom(null) }); lightDisc(sim, 70, 80, 6); let checked = 0;
+    for (let k = 0; k < 200; k++) { sim.step(I(sim, { ax: 0, ay: 0 })); const g = sim.grid; for (let i = 0; i < g.state.length; i++) { const v = g.state[i]; if (v < CS.BURN) continue; checked++; eq(v, RG.burnState(g.burnT[i]), 'burning byte = burnState(ticks left)'); const back = RG.burnLeft(v); need(back >= g.burnT[i] && back - g.burnT[i] <= 1, `burnLeft ${back} vs ticks left ${g.burnT[i]}`); } }
+    need(checked > 1000, 'too few burning cells checked: ' + checked); }
+  // the rect: inclusive, a new grid all dirty, emptied in place to (cw, ch, -1, -1), and a change after an emptying inside the next rect
+  const sim = mk(null, { room: fireRoom(null) }), g = sim.grid, d = g.dirty, rg = RG.makeGrid(g.cw, g.ch, g.mat);
+  eq([d.x0, d.y0, d.x1, d.y1].join(), [0, 0, g.cw - 1, g.ch - 1].join(), 'a new sim grid is all dirty (inclusive)');
+  eq([rg.dirty.x0, rg.dirty.y0, rg.dirty.x1, rg.dirty.y1].join(), [d.x0, d.y0, d.x1, d.y1].join(), 'render makeGrid and the sim agree on a new rect');
+  (f.clean || ((gg) => gg.clean()))(g); const c1 = [d.x0, d.y0, d.x1, d.y1].join(); rendererEmpty(d, g);
+  eq(c1, [d.x0, d.y0, d.x1, d.y1].join(), "the sim's clean() empties as the renderer does");
+  need(d.x1 < d.x0, 'empty means x1 < x0');
+  lightDisc(sim, 70, 80, 6); let prev = g.state.slice(), changes = 0;
+  for (let k = 0; k < 160; k++) {
+    sim.step(I(sim, { ax: 0, ay: 0 })); if (f.tamper) f.tamper(g);
+    rendererEmpty(rg.dirty, rg); // mirror on the render side with its own markDirty
+    for (let i = 0; i < g.state.length; i++) if (g.state[i] !== prev[i]) {
+      const cx = i % g.cw, cy = (i / g.cw) | 0; changes++; RG.markDirty(rg, cx, cy);
+      need(cx >= d.x0 && cx <= d.x1 && cy >= d.y0 && cy <= d.y1, `cell ${cx},${cy} changed on tick ${sim.tick} outside the rect ${d.x0},${d.y0}..${d.x1},${d.y1}`);
+    }
+    if (rg.dirty.x1 >= rg.dirty.x0) eq([rg.dirty.x0, rg.dirty.y0, rg.dirty.x1, rg.dirty.y1].join(), [d.x0, d.y0, d.x1, d.y1].join(), `tick ${sim.tick}: render markDirty and the sim grow the same rect`);
+    prev = g.state.slice(); rendererEmpty(d, g);
+  }
+  need(changes > 100, 'too few changes seen');
+  return `${Object.keys(CS).length} state values, burnState/burnLeft, inclusive rect emptied to (cw, ch, -1, -1), ${changes} changes`;
+}
+group('grid contract', gridContractCheck, [
+  { name: 'render ASH is 3', fault: { render: { STATE: { ...RENDER_GRID.STATE, ASH: 3 } } } },
+  { name: 'render burnState floors the half', fault: { render: { burnState: (t) => 16 + Math.floor(t / 2) } } },
+  { name: 'render burnLeft reads ticks / 3', fault: { render: { burnLeft: (v) => (v >= 16 ? (v - 16) * 3 : 0) } } },
+  { name: 'render makeGrid half open', fault: { render: { makeGrid: (cw, ch, mat) => ({ ...RENDER_GRID.makeGrid(cw, ch, mat), dirty: { x0: 0, y0: 0, x1: cw, y1: ch } }) } } },
+  { name: 'clean() empties to 0, 0, 0, 0', fault: { clean: (g) => { g.dirty.x0 = g.dirty.y0 = g.dirty.x1 = g.dirty.y1 = 0; } } },
+  { name: 'the sim grows a half-open rect (one short at the far edge)', fault: { tamper: (g) => { if (g.dirty.x1 >= g.dirty.x0) { g.dirty.x1--; g.dirty.y1--; } } } },
 ]);
 
 // 11. the Surveyor: its loop and the attack token
@@ -373,10 +477,16 @@ function surveyorCheck(fault) {
   const cl = all(log, 'cloud').find((e) => e.k === 'surveyor'); eq(cl.r, K.cloud.r, 'lens cloud radius'); eq(cl.n, K.cloud.life, 'lens cloud life');
   // tokens: three Surveyors in the band; never two in plant or aim
   const s2 = mk(fault, { room: openRoom(), loadout: { hp: 999 } }); for (const [x, y] of [[260, 190], [150, 80], [230, 290]]) s2.spawn('surveyor', x, y);
-  let most = 0, aims = 0; for (let k = 0; k < 1500; k++) { s2.step(I(s2, { ax: 0, ay: 0 })); const n = s2.enemies.filter((e) => e.alive && (e.state === 'aim' || e.state === 'plant')).length; if (n > most) most = n; if (s2.events.some((e) => e.type === 'enemy_tell')) aims++; }
+  let most = 0, aims = 0, lastFire = -1, minGap = 1e9;
+  for (let k = 0; k < 1500; k++) {
+    s2.step(I(s2, { ax: 0, ay: 0 })); const n = s2.enemies.filter((e) => e.alive && (e.state === 'aim' || e.state === 'plant')).length; if (n > most) most = n; if (s2.events.some((e) => e.type === 'enemy_tell')) aims++;
+    for (const e of s2.events) { if (e.type === 'enemy_fire') lastFire = s2.worldSteps; if (e.type === 'enemy_state' && e.k === 'plant' && lastFire > 0) { minGap = Math.min(minGap, s2.worldSteps - lastFire); lastFire = -1; } }
+  }
   eq(most, ref.sim.tokens.aim, 'most Surveyors planting or aiming at once'); need(aims >= 6, `only ${aims} aims in 1500 ticks`);
+  // tokenHold counts the volley tick: the token frees on its tokenHold-th tick, so the next plant comes tokenHold - 1 world steps after the volley
+  if (ref.surveyor.tokenHold > 0) eq(minGap, ref.surveyor.tokenHold - 1, `next plant after a volley (world steps), tokenHold ${ref.surveyor.tokenHold}`);
   // its own orb, struck back, stuns it
-  const s3 = mk(fault, { room: openRoom() }); const e3 = s3.spawn('surveyor', 300, 190); const o = spawnShot(s3, 'gold', s3.player.x + 20, s3.player.y - 10, Math.PI, 1.7, 4, false, e3);
+  const s3 = mk(fault, { room: openRoom() }); const e3 = s3.spawn('surveyor', 300, 190); const o = spawnShot(s3, 'gold', s3.player.x + 34, s3.player.y - 10, Math.PI, 1.7, 4, false, e3);
   const l3 = steps(s3, 120, (s, k) => I(s, { swing: k === 0 })); const st = first(l3, 'enemy_stun'); need(st, 'no stun'); eq(st.n, K.stun, 'stun ticks');
   return `plant ${K.plant} aim ${K.aim} (lock ${K.lockAt}) rest ${K.rest}, token ${ref.sim.tokens.aim}`;
 }
@@ -385,6 +495,8 @@ group('surveyor', surveyorCheck, [
   { name: 'aim 40 in the sim', fault: (c) => { c.surveyor.aim = 40; } },
   { name: 'all orbs gold', fault: { surveyor: { orbs: { gold: [0, 1, 2] } } } },
   { name: 'stun 50', fault: { surveyor: { stun: 50 } } },
+  { name: 'token released on firing (tokenHold 0)', fault: { surveyor: { tokenHold: 0 } } },
+  { name: 'token held 30', fault: { surveyor: { tokenHold: 30 } } },
 ]);
 
 // 12. hit-stop: longest wins, never adds, at most one new stop per 4 ticks, knockback after the stop, only his own blows stop Bram
@@ -489,6 +601,50 @@ group('events', eventsCheck, [
   { name: 'the doc lists a word the code lacks', fault: { doc: (t) => t.replace('<!-- /events -->', '| `teleport` | made up |\n<!-- /events -->') } },
   { name: 'the doc loses its table', fault: { doc: (t) => t.replace('<!-- events -->', '') } },
   { name: 'a listed word nothing emits', fault: { src: Object.keys(EVENTS).filter((k) => k !== 'pitch').map((k) => `emit(sim, '${k}'`).join('\n') } },
+]);
+
+// 17. heap: a busy fight stepped 5,000 ticks after warm-up must not allocate per tick. Runs in a child `node --expose-gc` so other groups'
+// garbage stays out. The child measures 10 chunks of 500 ticks: gc(), heap used, step, heap used. A chunk's growth is what it allocated
+// (500 ticks allocate far less than a young-generation scavenge needs). It also reports the retained growth after a final gc().
+import { execFileSync } from 'node:child_process';
+// Bounds, from the clean figures (Node 24, this fight, 10 runs): allocation 2.1-2.2 KB a tick, retained 23-77 KB.
+// The allocation is not objects: a sampling heap profile puts it all on doubles boxed where a function returns one (datan2, dsin,
+// Math.sqrt, the Surveyor's and Bram's per-tick maths). They die young and the sim keeps none. So the probe holds two lines:
+//  - retained after a full gc over 5,000 ticks <= 150 KB. One 4-slot array kept per tick is about 2x that bound (measured below).
+//  - allocation <= 2,600 B a tick (median chunk): a ceiling ~20% over today's figure, so a new per-tick array of 256 slots (~2 KB)
+//    fails it. One small garbage object a tick (~32 B) is below this probe's resolution: the boxed doubles hide it.
+const HEAP_BOUND = 2600, HEAP_RETAIN = 150 * 1024;
+function heapChild(mode) {
+  const sim = createSim({ seed: 4242, room: greybox(), content: { bram: { hp: 100000 }, surveyor: { hp: 1e9, tokenHold: 0 } }, props: { dummy: true, pitcher: true } });
+  sim.setPitcher(true); for (const [x, y] of [[300, 80], [420, 230], [140, 250]]) sim.spawn('surveyor', x, y);
+  lightDisc(sim, 232, 80, 40); lightDisc(sim, 392, 216, 50);
+  const inp = { ...NO_INPUT, ax: 0, ay: 0 }, leak = [], gc = globalThis.gc; let junk = null, junkSum = 0;
+  const drive = (k) => { // a scripted player: circles, swings, fires, rolls and shoves on fixed beats, aims round the clock
+    const ph = k % 240; inp.mx = ph < 60 ? 1 : ph < 120 ? 0 : ph < 180 ? -1 : 0; inp.my = ph < 60 ? 0 : ph < 120 ? 1 : ph < 180 ? 0 : -1;
+    inp.ax = sim.player.x + ((k * 7) % 160) - 80; inp.ay = sim.player.y - 10 + ((k * 13) % 160) - 80;
+    inp.swing = k % 9 === 0; inp.fire = k % 41 === 0; inp.roll = k % 97 === 0; inp.shove = k % 301 === 0;
+    sim.step(inp);
+    if (mode === 'garbage') { junk = new Array(256).fill(k); junkSum += junk[k & 255]; } else if (mode === 'leak') leak.push([k, k + 1, k + 2, k + 3]);
+    if (sim.tick % 600 === 0) { lightDisc(sim, 232, 80, 40); lightDisc(sim, 392, 216, 50); } // keep the floor burning
+  };
+  let k = 0; for (; k < 3000; k++) drive(k); // warm-up: the JIT settles, the event pool reaches its size
+  gc(); const base = process.memoryUsage().heapUsed, per = [];
+  for (let c = 0; c < 10; c++) { gc(); const h0 = process.memoryUsage().heapUsed; for (let j = 0; j < 500; j++) drive(k++); per.push((process.memoryUsage().heapUsed - h0) / 500); }
+  gc(); const retained = process.memoryUsage().heapUsed - base; per.sort((x, y) => x - y);
+  console.log(JSON.stringify({ median: per[5], max: per[9], retained, shots: sim.stats.shots, volleys: sim.stats.volleys, parries: sim.stats.parries, ignited: sim.grid.ignitedTotal, junk: junk ? junkSum % 7 : 0, leak: leak.length }));
+}
+if (process.argv.includes('--heap-child')) { heapChild(arg('heap-child')); process.exit(0); }
+function heapCheck(fault) {
+  const out = execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--heap-child', (fault && fault.mode) || 'clean'], { encoding: 'utf8' });
+  const r = JSON.parse(out.trim().split('\n').pop());
+  need(r.volleys >= 20 && r.shots >= 10 && r.parries >= 10 && r.ignited > 500, 'the probe fight is not busy: ' + out);
+  need(r.median <= HEAP_BOUND, `heap grew ${r.median.toFixed(1)} bytes a tick (median chunk), bound ${HEAP_BOUND}`);
+  need(r.retained <= HEAP_RETAIN, `retained ${r.retained} bytes over 5000 ticks, bound ${HEAP_RETAIN}`);
+  return `${r.median.toFixed(1)} B/tick median (max ${r.max.toFixed(1)}), retained ${r.retained} B over 5000 ticks; ${r.volleys} volleys, ${r.shots} shots, ${r.ignited} cells lit`;
+}
+group('heap', heapCheck, [
+  { name: 'a 256-slot array allocated per tick (garbage)', fault: { mode: 'garbage' } },
+  { name: 'one 4-slot array kept per tick (a leak)', fault: { mode: 'leak' } },
 ]);
 
 // =====================================================================================================================

@@ -55,7 +55,7 @@ export function createSim({ seed, room, loadout, content, props }) {
   return sim;
 }
 function newStats() {
-  return { kills: 0, dmg: 0, dmgBy: {}, hitsTaken: 0, pipsLost: 0, parries: 0, swingHits: 0, pelletHits: 0, slugHits: 0, shoveHits: 0, shots: 0, volleys: 0,
+  return { kills: 0, dmg: 0, dmgBy: {}, hitsTaken: 0, pipsLost: 0, parries: 0, scuffs: 0, swingHits: 0, pelletHits: 0, slugHits: 0, shoveHits: 0, shots: 0, volleys: 0,
     shellsMade: 0, shellsWasted: 0, powderAdded: 0, blasts: 0, blastDrop: 0, chainDrop: 0, chainLen: [], chainMax: 0, maxBlastsTick: 0, overBlastTicks: 0,
     fireCapTicks: 0, hitDrop: 0, shotCapDrop: 0, offscreenDrop: 0, shotPoolDrop: 0, cloudDrop: 0, mowed: 0 };
 }

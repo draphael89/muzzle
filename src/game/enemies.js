@@ -5,13 +5,13 @@ import { emit } from './events.js';
 import { moveCircle, lineClear, tileAtPx, HIT as WALLHIT } from './grid.js';
 import { queueHit, knockStep, releaseToken } from './combat.js';
 import { spawnShot, spawnCloud, onScreen } from './shots.js';
-import { setAnim } from './anim.js';
+import { setAnim, loopAnim } from './anim.js';
 
 export function makeEnemy() {
   return {
     alive: false, kind: '', x: 0, y: 0, vx: 0, vy: 0, r: 7, lift: 10, hp: 0, maxHp: 0, powder: 0, state: '', t: 0, facing: 0, anim: { clip: 'idle', cel: 0, t: 1 },
     flash: 0, stop: 0, stopAt: -99, aimX: 0, aimY: 0, aimA: 0, lockTick: 0, locked: false, id: 0, gen: 0, fixed: false, token: '', side: 1, stunT: 0,
-    hitBy: 0, shoveBy: 0, shoveWall: 0, powderShot: 0, powderShotN: 0, burnT: 0, teleSeen: 0, kbX: 0, kbY: 0, kbPx: 0, kbN: 0, kbT: 0, walkT: 0,
+    hitBy: 0, shoveBy: 0, shoveWall: 0, powderShot: 0, powderShotN: 0, burnT: 0, teleSeen: 0, kbX: 0, kbY: 0, kbPx: 0, kbN: 0, kbT: 0,
   };
 }
 export function spawnEnemy(sim, kind, x, y) {
@@ -38,9 +38,9 @@ export function stepEnemies(sim) {
       const hit = moveCircle(sim.room, e, e.kbX * k, e.kbY * k, e.r);
       if (hit && e.shoveWall && e.state !== 'die') { e.shoveWall = 0; const h = queueHit(sim, i, sim.C.bram.shove.wallBonus, 'shove', datan2(-WALLHIT.ny, -WALLHIT.nx), e.x, e.y - e.lift, 'shove'); if (h) { h.wall = 1; h.hand = true; } }
     } else if (e.kbT >= e.kbN) e.shoveWall = 0;
-    if (e.state === 'die') { e.t++; if (e.t === 1) e.powder = 0; const K = sim.C[e.kind]; setAnim(e.anim, 'die', K.clips.die, e.t); if (e.t >= K.dieTicks) e.alive = false; continue; }
+    if (e.state === 'die') { e.t++; if (e.t === 1) e.powder = 0; const K = sim.C[e.kind]; setAnim(e.anim, 'die', e.t); if (e.t >= K.dieTicks) e.alive = false; continue; }
     if (e.kind === 'surveyor') surveyor(sim, i, e);
-    else { e.t++; }
+    else { e.t++; setAnim(e.anim, 'idle', e.t); }
   }
   separate(sim);
 }
@@ -54,17 +54,17 @@ function surveyor(sim, i, e) {
     if (!p.dead && inBand && clear && onScreen(sim, ex, ey) && sim.tokens.aim < sim.C.sim.tokens.aim && e.t > 1) { e.token = 'aim'; sim.tokens.aim++; e.vx = e.vy = 0; setState(sim, i, e, 'plant'); }
     else walk(sim, e, d, px, py, clear, inBand);
     e.facing = facing8(datan2(py - ey, px - ex));
-    const moving = e.vx * e.vx + e.vy * e.vy > 0.01; e.walkT++; setAnim(e.anim, moving ? 'walk' : 'idle', moving ? K.clips.walk : K.clips.idle, e.walkT);
+    const moving = e.vx * e.vx + e.vy * e.vy > 0.01; loopAnim(e.anim, moving ? 'walk' : 'idle'); // restarts at 1 on every switch and on re-entering move
     return;
   }
   e.vx = e.vy = 0;
-  if (e.state === 'plant') { setAnim(e.anim, 'plant', K.clips.plant, e.t); if (e.t >= K.plant) { setState(sim, i, e, 'aim'); e.locked = false; e.teleSeen = 0; emit(sim, 'enemy_tell', ex, ey, datan2(py - ey, px - ex), K.aim, sim.tick + K.lockAt, 0, i); } return; }
+  if (e.state === 'plant') { setAnim(e.anim, 'plant', e.t); if (e.t >= K.plant) { setState(sim, i, e, 'aim'); e.locked = false; e.teleSeen = 0; emit(sim, 'enemy_tell', ex, ey, datan2(py - ey, px - ex), K.aim, sim.tick + K.lockAt, 0, i); } return; }
   if (e.state === 'aim') {
     // the telegraph line runs from the lens to (aimX, aimY); it tracks Bram until lockAt, then holds
     if (e.t <= K.lockAt) { e.aimX = px; e.aimY = py; e.aimA = datan2(py - ey, px - ex); e.facing = facing8(e.aimA); }
     if (e.t === K.lockAt) { e.locked = true; e.lockTick = sim.tick; emit(sim, 'enemy_lock', e.aimX, e.aimY, e.aimA, 0, 0, 0, i); }
     if (onScreen(sim, ex, ey)) e.teleSeen++;
-    setAnim(e.anim, 'aim', K.clips.aim, e.t);
+    setAnim(e.anim, 'aim', e.t);
     if (e.t >= K.aim) setState(sim, i, e, 'fire');
     return;
   }
@@ -79,12 +79,12 @@ function surveyor(sim, i, e) {
       if (!K.tokenHold) releaseToken(sim, e); e.locked = false;
       emit(sim, 'enemy_fire', lx, ly, a, O.n, 0, 0, i); sim.stats.volleys++;
     }
-    setAnim(e.anim, 'fire', K.clips.fire, e.t);
+    setAnim(e.anim, 'fire', e.t);
     if (e.t >= K.fireTicks) setState(sim, i, e, 'rest');
     return;
   }
-  if (e.state === 'rest') { if (K.tokenHold && e.token && e.t >= K.tokenHold - K.fireTicks) releaseToken(sim, e); setAnim(e.anim, 'rest', K.clips.rest, e.t); if (e.t >= K.rest) { releaseToken(sim, e); setState(sim, i, e, 'move'); } return; }
-  if (e.state === 'stun') { setAnim(e.anim, 'stun', K.clips.stun, e.t); if (e.t >= e.stunT) setState(sim, i, e, 'move'); return; }
+  if (e.state === 'rest') { if (K.tokenHold && e.token && e.t >= K.tokenHold - K.fireTicks) releaseToken(sim, e); setAnim(e.anim, 'rest', e.t); if (e.t >= K.rest) { releaseToken(sim, e); setState(sim, i, e, 'move'); } return; }
+  if (e.state === 'stun') { setAnim(e.anim, 'stun', e.t); if (e.t >= e.stunT) setState(sim, i, e, 'move'); return; }
 }
 /** keep keepMin..keepMax from Bram with a clear line; circle while waiting for a line or the token */
 function walk(sim, e, d, px, py, clear, inBand) {

@@ -48,7 +48,8 @@ are. Bodies are drawn from the feet.
 - **`sim.tick`, `sim.worldSteps`** (steps not frozen or slowed), `sim.over`: `null`, `'clear'` or `'dead'`.
 - **`sim.player`**: `x, y, vx, vy, aim` (radians, from the chest), `facing` (0..7: S, SE, E, NE, N, NW, W, SW), `hp`.
   - Shells: `ammo` (thirds of a shell, 0..12) and `shells` (= ammo / 3, with the fraction).
-  - State: `state` (`free` | `roll` | `swing` | `shove` | `dead`), `t` (1-based tick in the state), `anim: { clip, cel, t }`.
+  - State: `state` (`free` | `roll` | `swing` | `shove` | `dead`), `t` (1-based tick in the state), `anim: { clip, cel, t }` (round 2:
+    `clip` and `t` only, see "Clips" in Round 2; `cel` is always 0).
   - Swing: `swing` is `null` or `{ n, phase: 'wind'|'active'|'recover', t, angle, reach, half }`. One preallocated object; `half` is
     in radians.
   - Roll: `roll` is the roll tick, 0 when not rolling.
@@ -71,7 +72,7 @@ are. Bodies are drawn from the feet.
 - **`sim.fair`**: `{ unfair, trapped }`.
 - **`sim.props`**: `[{ type: 'dummy', x, y, enemy, win, total }, { type: 'pitcher', x, y, on, t, every }]`. The dummy's `win` is its
   damage in the last 180 ticks. `sim.dummy` and `sim.pitcher` point at the same objects.
-- **`sim.stats`**: counters the tools read.
+- **`sim.stats`**: counters the tools read (round 2 adds `scuffs` beside `parries`).
 
 ### Event table
 
@@ -82,7 +83,7 @@ emitted.
 <!-- events -->
 | type | fields |
 |---|---|
-| `step` | a footfall while running. x,y feet, n = foot 0/1, k = floor material name |
+| `step` | a footfall while running, on the `bram.run.stepAt` ticks of each `bram.run.cycle`-tick run cycle. x,y feet, n = foot 0/1, k = floor material name |
 | `roll` | a roll starts. dir = roll direction |
 | `swing` | a swing starts its wind. n = hit 1..3, dir = arc centre (fixed for the swing), r = reach, d = half angle (radians), k = clip |
 | `swing_active` | first active tick of a swing (the whoosh). n = hit, dir, r = reach |
@@ -108,8 +109,9 @@ emitted.
 | `ignite` | cells caught fire this tick. n = count, x,y = first cell centre |
 | `burnout` | cells burnt out to ash this tick. n = count, x,y = first cell centre |
 | `shot` | a hostile shot was created. id = shot index, k = hard/gold, x,y, dir, r = radius |
-| `shot_end` | a shot ended. id = shot index, k = kind, x,y, n = reason (0 spent, 1 wall, 2 struck a body, 3 left the room, 4 parried) |
+| `shot_end` | a shot ended. id = shot index, k = kind, x,y, n = reason (0 spent, 1 wall, 2 struck a body, 3 left the room, 4 parried, 5 scuffed) |
 | `parry` | a gold shot was struck back. id = shot index (now a slug), x,y, dir = new heading, d = target enemy or -1, k = swing/shove |
+| `scuff` | a gold shot was blocked too near the chest (inside the arc, short of the sweet band): gone, and nothing more. x,y = orb, dir = swing angle, n = shot serial, id = shot index |
 | `slug_hit` | a reflected slug struck an enemy. id, n = damage |
 | `mote` | a spark mote was thrown. x,y, dir |
 | `enemy_state` | an enemy changed state. id, k = new state, x,y |
@@ -134,8 +136,8 @@ emitted.
   lines of the spec disagree.
 - Every swing mows its arc on its first active tick (`hedge_cleaver.mowOn: 'swing'`). The value `'hit'` mows only on a hit.
 - The 35% move speed covers wind, active and recover.
-- Fire does not cancel a swing's recover. Fire and swing may begin from roll tick 12. Fire is an instant action in `free`, with a
-  cosmetic 8-tick clip.
+- Fire does not cancel a swing's recover. Fire and swing may begin from roll tick 12. Fire is an instant action in `free` (round 2: no clip of its own;
+  Bram keeps idle or run and recoils).
 - Push does not interrupt a Surveyor's aim. Only its own reflected orb stuns it (`surveyor.stun`, 60).
 - A slug sparks on every body it strikes, and where it ends on a wall. It pierces one body (two hits).
 - A melee kill still sets off the victim's powder: the powder stays through the step it died in.
@@ -155,7 +157,7 @@ freeze, slow, trauma and a digest of the grid. No float trig: `core/math.js` onl
 **Allocation.** All pools are made at creation. The event pool grows only when one tick emits more than any tick before it. Spawn
 uses `Object.assign` (spawn time only).
 
-**Fire.** An ignition wheel of 8 slots. The work cap is 256 ignitions a tick, and the rest carry to the next slot in order (counted).
+**Fire.** An ignition wheel of 8 slots (round 2: 16). The work cap is 256 ignitions a tick, and the rest carry to the next slot in order (counted).
 Each burning cell burns down every tick by a full scan, but only while something burns.
 
 **Unfair.** The warning is the shot's ticks on screen plus the owner's aim telegraph ticks on screen. Fire's warning is the ticks in
@@ -167,7 +169,7 @@ fire.
 
 `tools/bots/index.mjs`. Each bot reads plain sim state but reacts to a shot only once its delay has passed: 12 +- 4 ticks per new
 shot, uniform. It aims with an error of 3 degrees sd, re-rolled every 20 ticks. It cannot press any button within 8 ticks of its last
-press. `jitter` is a separate, named motor-timing error on the parry press, sd in ticks; the default is 0.
+press. `jitter` is a separate, named motor-timing error on the parry press, sd in ticks; the default was 0 (round 2: 3, and a new press rule; see Round 2).
 
 - **A parry attempt** is a swing pressed with the intent to strike a specific gold orb. It succeeds if that orb was struck back.
 - **masher**: chases the nearest enemy, swings, fires (30% when within 90 px with a shell), rolls at random (1 in 90 a tick). It never
@@ -231,7 +233,7 @@ ticks are full, because fights last about 5 s and start full.
 | `powder.det.dmgPerStack` | 22 | 20 | Q1 was 3.09x (above 3). Now 2.99x. |
 | `fire.playerGrace` | 27 | 45 | Q6: about a fifth of the masher's hits were its own grass fire (35 of 184 on held-out at spec). Paired change -0.62 [-0.99, -0.31] hits/min; fire hits 35 -> 19. It did not move the verdict: **keep or revert is the lead's call**. |
 
-**Added behind flags, off by default** (rule changes, so I did not switch them on):
+**Added behind flags, off by default** (rule changes, so I did not switch them on; round 2 set `tokenHold` to 40):
 
 `surveyor.tokenHold` (0 = spec). When above 0, the attack token stays taken that many ticks
 after a volley, which spaces the volleys out. At 40: masher 8.2 [7.2, 9.2], reader 0.7, circuit 8.0. Paired against tuned it
@@ -316,3 +318,212 @@ cannot be told apart (above).
 - Two lines of `combat.md` disagree (burn spark every 10 or every 20) and should be reconciled.
 - `combat.md` would need these edits if the tuned numbers stand: 22 -> 20 per stack; grace 27 -> 45.
 - `fire.graceWarn` (9) is new content: the `hurt_grace` lead time, which was a literal in `sim.js`.
+
+# Round 2 (2026-12-06): sweet-spot parry, a longer Surveyor, a slower fire front, the grid contract test, clips from data
+
+## What changed
+
+- **Parry sweet spot** (`player.js` `parryScan`, `scuff`). A gold orb in the arc on a window tick is a **perfect parry** only if its
+  centre is in the outer band, distance from the chest in [reach + reachPad - sweet, reach + reachPad]. Everything a parry did before
+  happens there. Nearer is a **scuffed block**: the orb ends (`shot_end` reason 5), Bram takes nothing, he gets a 1-tick stop
+  (`parry.scuffStop`). There is no slug, no shells, no stun, no world freeze and no shove-cooldown cut. Event `scuff`: x, y = orb,
+  dir = swing angle, n = shot serial (the pool slot can be reused in the same step), id = shot index. The shove through a gold orb
+  stays a perfect parry. `stats.parries` and `stats.scuffs` count both.
+- **Surveyor and slug:** `surveyor.hp` 96, `parry.dmg` 48.
+- **Fire:** spread 4-8 ticks. The ignition wheel grew from 8 to 16 slots. At 8, a delay of 8 was silently clamped to 7.
+  `makeGrid` now throws if `spreadMax` does not fit the wheel.
+- **Grid:** the rect stays as round 1 built it (inclusive, emptied to cw, ch, -1, -1), per the lead's correction. New test group
+  `grid contract` imports `src/render/grid.js`. It fails if:
+  - a `STATE` value differs;
+  - the byte of a really burning cell is not `burnState(ticks left)`, or `burnLeft` does not read it back within the halving;
+  - a new grid is not all dirty in both files' terms;
+  - `clean()` does not empty the rect the way `renderer.js` does;
+  - any cell changed after an emptying lies outside the next rect, or the render file's `markDirty` grows a different rect. Six
+    planted faults cover these.
+  The render file was re-read at the end of the round (unchanged since 16:54) and agrees.
+- **Clips from data, footsteps from data.** The cel tables are gone from content. `bram.clips`, `surveyor.clips` hold `{ loop }` or
+  `{ ticks }`. `anim = { clip, cel: 0, t }`. Bram's `step` fires on `bram.run.stepAt` ([1, 13]) of `bram.run.cycle` (24) run ticks,
+  feet alternating. While firing Bram keeps `idle` / `run`; `fireAnim` and `blunderbuss.clipTicks` are removed (nothing in the sim
+  needed them). A fixed clip's last tick is shown on the tick its state ends (`t` = its length); the loop starts at t 1 on the next tick.
+- **Bug fixed:** a dummy spawned with `sim.spawn('dummy', …)` that is not the yard prop crashed on its first hit (`sim.dummy` null).
+- **Tools:**
+  - `test-sim.mjs` adds the groups `anim`, `grid contract` and `heap`, rewrites `content shape` and `parry`, adds spread checks to
+    `fire`, and adds a tokenHold check to `surveyor`: 18 groups, 68 planted faults, all caught.
+  - `bots/index.mjs`: a new parry press rule (below), a default jitter of 3, outcomes per orb (perfect, scuff, hit), and the
+    diagnostic bot `DIAG.melee_noparry`.
+  - `proof-combat.mjs`: Q3 rewritten, plus the `SV` (lone Surveyor) and `FI` (fire front) sections and `--baseline` for pairing
+    against a round 1 dump.
+
+### Clips: state -> clip -> what `anim.t` counts
+
+| body | state | clip | `anim.t` |
+|---|---|---|---|
+| Bram | free, still | `idle` | ticks since the loop began (restarts at 1 on every switch), not wrapped |
+| Bram | free, moving (firing included) | `run` | the same; `step` on t mod 24 = 1 and 13 |
+| Bram | roll | `roll` | roll tick 1..16 |
+| Bram | swing n | `swing1` / `swing2` / `swing3` | swing tick 1..18 / 18 / 26 (restarts at 1 when the string chains) |
+| Bram | shove | `shove` | shove tick 1..10 |
+| Bram | dead | `die` | ticks since death (art length 44; holds after) |
+| Surveyor | move | `walk` / `idle` | ticks since the loop began, restarting on every walk/idle switch and on re-entering move |
+| Surveyor | plant, aim, fire, rest, stun | the same name | the state tick: 1..12, 1..39, 1..8, 1..50, 1..60 |
+| Surveyor | die | `die` | 1..30 |
+| dummy | always | `idle` | ticks since spawn |
+
+The tick a state changes on still shows the old clip at its last tick, because the new state's tick 1 runs next step.
+The recoil is `recoilT / recoilN` on the player.
+
+## The parry press (bot), and why jitter 3
+
+The bot plans only once it has noticed the orb (its delay, 12 +- 4). Each tick it takes the orb's distance and closing speed and
+estimates two times-to-arrival: tEdge, when the orb crosses reach + pad, and tInner, when it passes reach + pad - sweet. A press at
+tick p strikes on swing ticks 3..9, so it is perfect if p falls in [tEdge - 8, tInner - 2). The bot aims at the middle of that span and
+adds its timing error: one Gaussian draw per orb, sd `jitter` ticks. It presses only when its hands are free.
+
+It does not know about Bram's 6 px step on active ticks 1-3, or about its own sidestep, which changes the closing speed. That is why it
+scuffs 16% even with jitter 0 in a three-Surveyor fight, against 0% in the pitcher drill.
+
+**Default jitter 3 ticks (50 ms).** Lab coincidence-anticipation tasks (press as a moving target arrives) put a person's variable
+timing error at roughly 20-50 ms, and a browser game adds frame quantisation and display jitter. I took the untrained end. It was
+fixed and written into the bot before the first round 2 Q3 run and was not changed after. This is a model of a human, not a
+measurement; a playtest should replace it.
+
+## Verdicts (held-out seeds, base 500000, 200 fights per bot per set; run once after tuning)
+
+Round 1 figures are the committed code re-run on the same seeds (`r1-held.txt`, identical to the round 1 log).
+
+| Q | measure | round 1 | round 2 | band | verdict |
+|---|---|---|---|---|---|
+| 1 | circuit / melee_only dummy DPS | 2.99 | **2.99** [2.99, 2.99] | 1.6-3 | pass (dmgPerStack left at 20) |
+| 2 | melee_only clears three; ranged_only clears 1/2/3 | 100%; 89/0/0% | **100%** [98, 100]; **0/0/0%** | melee viable, ranged not | pass. ranged_only can no longer kill even one (96 hp) |
+| 3 | reader **perfect** rate, vs three, delay 12 +- 4, jitter 3 | (94% any parry, no sweet spot) | **75%** [71, 79] (scuffed 19%, hit 5%) | 60-85% | **pass** |
+| 3 | perfect rate across jitter 0 / 3 / 6 / 9 | flat | 78 / 75 / 66 / 60%: **18 points** | fall >= 15 | **pass** (only via the sd 9 row; 0 to 6 is 12) |
+| 3 | the same rows in the pitcher drill (no fight) | 100% | 100 / 99 / 86 / 73% perfect | | diagnostic |
+| 4 | circuit below one shell / full: dummy, vs three | 48% / 5%; 0% / 45% | 48% / 5%; 13% / 19% | rarely 0 > 4 s, rarely 4 | pass: 0 runs over 4 s on the dummy (67 min), 1 vs three (24 min) |
+| 5 | chains: deepest, most blasts a tick, dropped | 4, 5, 0 | 4, 4, 0 | no stall | pass. 0 ticks over 64; fire queue cap hit on 12 ticks (carried over) |
+| 6 | hits/min vs three, masher | 9.0 [8.0, 10.0] | **9.7** [8.8, 10.7] | 4-8 | **fail** |
+| 6 | hits/min vs three, reader | 1.1 [0.7, 1.5] | **1.1** [0.8, 1.5] | < 1.5 | pass (point; the upper end touches 1.5) |
+| SV | lone Surveyor fires >= 2 volleys: melee_only / reader | 2% / 4% (55 hp, other seeds) | **24%** [19, 30] / **5%** [2, 8] | >= 90% each | **fail, far off** |
+| SV | reader - melee_only, median ticks to kill a lone one (paired) | 195 vs 194 | **-91** [-112, -73] (222 vs 313) | reader faster | **pass** |
+| FI | larger patch, first ignition to last cell (50 seeds) | 0.63 s | **1.30 s** (p10 1.22, p90 1.33) | 2.0-4.5 s | **fail** |
+| FI | masher fire hits/min, round 2 - round 1, paired, vs three | | **+1.28** [+0.60, +2.01] (pooled 1.00 -> 2.09) | must fall | **fail: it rose** |
+| FI | cut-strip and water barriers stop the fire | pass | pass | | pass |
+| | unfair, trapped (all fights) | 0, 0 | 0, 0 | 0 | pass |
+
+**What Q3's pass means.** The marks as written are met, but the default rate is not low because of timing error:
+- In the drill, at jitter 0 and 3, the bot is 100% / 99% perfect. The perfect span is about sweet / 1.7 + 6 = 14 ticks, against an sd
+  of 3.
+- In the fight, the 75% comes from the fight itself: Bram's step on active ticks 1-3, the bot's sidestep changing the closing speed,
+  and busy hands. At the default, timing costs only 3 points (78 to 75).
+- The 15-point fall needs the sd 9 row, which I chose.
+- A narrower band (sweet 8) would make timing matter more. I did not tune that way, because 14 already met the marks on tune seeds.
+The lead should read this pass as weak.
+
+Why the misses happen, measured:
+
+- **Volleys.** The Surveyor plants only 90-130 px from Bram. A melee bot stands inside 90 px, so it walks away at half Bram's speed and
+  never plants again. Hit points cannot fix that: at hp 160 (tune seeds) melee_only reaches 2 volleys in only 30%. With `keepMin 0`
+  (it plants at any range; tune seeds) melee_only reaches 63% and reader 40%. The reader's problem is the reverse: a perfect parry on
+  volley 1 plus the stun kills the Surveyor before volley 2. The two SV marks pull against each other for the reader. I changed
+  nothing here (hp and parry.dmg were the lead's numbers).
+- **Fire front.** The front advances on the fastest neighbour, so the effective delay per cell sits near `spreadMin`, not at the mean.
+  At 4-8 the patch takes 1.3 s. Diagnostics on tune seeds: 6-12 gives 1.9 s and 8-15 gives 2.5 s (inside the band). Not adopted;
+  the brief fixed 4/8.
+- **Masher fire hits.** The spread change is not the cause. Held seeds with only `spread 2/4` put back, paired against round 2:
+  - fire hits/min: +0.07 [-0.49, +0.40] (4/8 minus 2/4);
+  - all hits/min: +0.16 [-0.36, +0.59].
+  The rise against round 1 comes with the 96 hp Surveyor. Fights against three last 8.3 s, up from about 5.5 s. The masher sets off
+  more of its own powder near grass, and over a longer time.
+- **Q6 masher.** tokenHold, tune seeds, paired against 0 on the same seeds (masher vs three):
+  - 20: +1.01 [-0.09, +2.30];
+  - 40: -0.10 [-1.25, +1.18].
+  Neither moves it. At 40 the reader improves, -0.63 [-1.21, -0.08], 1.7 -> 1.1, and the circuit gets worse, +1.15 [+0.21, +2.25].
+  I set 40 because the reader's mark needs it and the brief allows that knob. The masher stays out of band. No band was widened and
+  no bot was weakened.
+- **tokenHold on held seeds** (report only; the choice was made on tune seeds and stands). 40 minus 0, paired, vs three:
+  - masher +0.29 [-0.85, +1.30];
+  - reader -0.71 [-1.24, -0.23] (1.8 -> 1.1, so at 0 the reader misses its band on held seeds);
+  - circuit +1.69 [+0.71, +2.67].
+  It costs the circuit about 1.7 hits a minute. The lead can revert it: one number.
+- tokenHold counts the volley tick: the token frees on the 40th tick, and the next plant can come 39 world steps after the volley.
+  The `surveyor` test pins that.
+
+## Every number changed in round 2
+
+| number | before | after | why |
+|---|---|---|---|
+| `hedge_cleaver.parry.sweet` | (none) | 14 | the lead's start value. On tune seeds it gave 73-78% perfect at jitter 3, inside 60-85, so I kept it. Not tuned further |
+| `hedge_cleaver.parry.scuffStop` | (none) | 1 | "a 1-tick hit-stop at most" |
+| `hedge_cleaver.parry.dmg` | 30 | 48 | lead's decision |
+| `surveyor.hp` | 55 | 96 | lead's decision |
+| `fire.spreadMin` / `spreadMax` | 2 / 4 | 4 / 8 | lead's decision |
+| ignition wheel (`grid.js` `W`) | 8 | 16 | at 8 a spread of 8 was clamped to 7 |
+| `surveyor.tokenHold` | 0 | 40 | Q6. The masher is unmoved; the reader goes 1.7 -> 1.1 (tune, paired -0.63 [-1.21, -0.08]; held -0.71 [-1.24, -0.23]); the circuit is worse (held +1.69) |
+| `bram.run` | (none) | `{ cycle: 24, stepAt: [1, 13] }` | footsteps from data (the art's run is 8 cels over 24 ticks) |
+| bot default `jitter` | 0 | 3 | see above. A bot parameter, fixed before measuring |
+| `powder.det.dmgPerStack` | 20 | 20 | Q1 stayed at 2.99, inside 1.6-3 |
+| removed: `blunderbuss.clipTicks`, `bram.clips.fire`, `bram.clips.hurt`, all `cels` / `phases` tables | | | the glue reads the art's holds |
+
+## combat.md edits these numbers need (the lead owns combat.md)
+
+- Parry: add the sweet band. A gold orb's centre in [reach + 6 - 14, reach + 6] is perfect (everything listed today). Nearer inside
+  the arc is a scuffed block: the orb is gone, no damage, a 1-tick stop on Bram, nothing else. A shove still always parries. Slug
+  damage 30 -> 48.
+- Surveyor: 55 health -> 96. "Only one Surveyor may be in aim at a time": add "and the token stays taken 40 ticks after the volley".
+- Floor: "after 2-4 ticks" -> "after 4-8 ticks".
+- Carried over from round 1: 22 -> 20 per stack; grace 27 -> 45.
+- **Burn spark, reconciled to what the sim does:** a burning cell under an enemy deals 4 damage every 10 ticks and sparks every 20
+  ticks (`fire.enemyDmgEvery 10`, `enemySparkEvery 20`). The sparks list already says "once per 20 ticks per enemy". The floor line
+  "4 damage every 10 ticks and a spark" should read "4 damage every 10 ticks, and a spark every 20".
+- Question 3 in "What the grey-box proof must answer": the rewritten mark, perfect rate 60-85% and a fall of at least 15 points across
+  timing error.
+
+## Heap probe
+
+Group `heap` runs in a child `node --expose-gc`. The fight: three Surveyors that cannot die, the pitcher on, both patches burning,
+and a scripted Bram who circles, swings, fires, rolls and shoves. Warm-up is 3,000 ticks. Measurement is 10 chunks of 500 ticks:
+gc, heap used, step, heap used.
+
+**Finding:** the sim is not allocation-free at the V8 level. It allocates about 2.1 KB a tick and retains none of it. A sampling heap
+profile names function sites, not types. The sites are maths functions that return a double (`datan2`, `dsin`, `dcos`, `Math.sqrt`)
+and the Surveyor's and Bram's per-tick maths, and none of them creates an object, so I infer the allocations are boxed doubles. That
+is an inference, not a measurement.
+
+The bounds:
+- retained growth over 5,000 ticks after a full gc <= 150 KB. Clean runs give 14-80 KB; one 4-slot array kept per tick gives about
+  480 KB.
+- allocation <= 2,600 B a tick (median chunk). Clean runs give 2.1-2.2 KB, sometimes 1.5; a 256-slot array per tick gives about
+  3.4 KB.
+Both controls were caught 10 of 10 times.
+
+**Limit:** one small garbage object per tick (~32 B) is below this probe's resolution, because the boxed doubles hide it.
+
+## Weak spots
+
+- Q3 rests on a modelled human: the jitter of 3 and the time-to-arrival press rule. The jitter rows are the honest part. Delay does
+  not matter (72-76% from delay 6 to 20).
+- The SV volley mark is far off, and fixing it needs a rule change: where the Surveyor may plant, or a retreat hop. That is the
+  lead's call.
+- Q6 masher: three rounds of tuning knobs have not moved it. Most of its hits come while swinging (214 of 270) from hard orbs (154).
+  It walks into volleys, which is what a masher does. The band may be wrong for this bot, but I did not change the band.
+- Masher fire hits doubled against round 1 because fights got longer. The fire grace (45) has not been revisited.
+- The heap probe misses small garbage (see above). The "no per-tick allocation" rule holds for objects, not for boxed doubles.
+- Perf (`--perf`, round 1's harness) run back to back with the round 1 tree:
+  - round 1: p50 2.1, p95 17.1, p99 23.2 us, max 1.08 ms;
+  - round 2: p50 2.1, p95 18.6, p99 23.5 us, max 0.49 ms.
+  No real change. Both sit above round 1's logged figures because the machine is loaded.
+
+## NOT WIRED
+
+- `anim.cel` is always 0. `src/shell/registry.js` still calls `frame(clip, a.cel | 0, facing)`, so until the lead's glue reads
+  `anim.t` with the art's holds, every body shows its first cel.
+- `scuff` has no effect or sound yet; fx and audio read events.
+- Everything in round 1's NOT WIRED list still stands.
+
+## Files (scratch: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim2/`)
+
+- `r1/`: the committed tree (a8e5970) exported, for baselines. `r1-held.txt` / `.json`: round 1 on held seeds.
+- `r2-tune*.txt` / `.json`: tune seeds; th20 and th40 are tokenHold.
+- `r2-held.txt` / `.json`: the final held run,
+  `node tools/proof-combat.mjs --n 200 --seeds held --baseline <scratch>/r1-held.json`.
+- `r2-held-spread24.*`: the fire diagnostic.
+- `firefront.mjs`, `paired2.mjs`, `q3tune.mjs`, `survtune.mjs`: the scratch measures.

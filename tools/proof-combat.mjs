@@ -1,6 +1,7 @@
 // The grey-box combat proof: seeded fights per bot against the dummy and 1, 2, 3 Surveyors, answering the six questions at the end of
 // docs/design/combat.md with numbers and 95% intervals.
-//   node tools/proof-combat.mjs [--n 200] [--seeds tune|held] [--content file.json] [--json out.json] [--only q1,q3]
+//   node tools/proof-combat.mjs [--n 200] [--seeds tune|held] [--content file.json] [--json out.json] [--only q3] [--baseline r1.json]
+//   --baseline: a round 1 --json dump on the same seeds; the masher's hits and fire hits per minute are then paired against it
 //   node tools/proof-combat.mjs --perf                      step-time p50/p95/p99 for a three-Surveyor fight with fire on the floor
 //   node tools/proof-combat.mjs --strip out.png --seed N --bot circuit [--foes 3]   a film strip of one fight
 import fs from 'node:fs';
@@ -12,6 +13,7 @@ import { CS } from '../src/game/grid.js';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const has = (k) => process.argv.includes('--' + k);
 const N = +arg('n', 200), SEEDS = arg('seeds', 'tune'), BASE = SEEDS === 'held' ? 500000 : 1000, ONLY = arg('only', null);
+const BASELINE = arg('baseline', null) ? JSON.parse(fs.readFileSync(arg('baseline'), 'utf8')) : null;
 const CONTENT = arg('content', null) ? JSON.parse(fs.readFileSync(arg('content'), 'utf8')) : undefined;
 const seedsFor = (salt) => Array.from({ length: N }, (_, i) => BASE + i * 13 + salt);
 
@@ -129,25 +131,63 @@ console.log(`    Q6 vs three: masher ${fci(hm, 1)} (band 4-8), reader ${fci(hr, 
 const m3 = wilson(R.melee_only3.filter((r) => r.cleared).length, N), r3 = wilson(R.ranged_only3.filter((r) => r.cleared).length, N);
 console.log(`    Q2 melee only clears three: ${pct(m3)}; ranged only clears three: ${pct(r3)}; ranged only, ticks below one shell vs three: ${pct([mean(R.ranged_only3.map((r) => r.shellAt0)), 0, 0]).split(' ')[0]}`);
 
-// Q3: parry
+// Q3: parry (round 2): perfect, scuffed and hit, per row of timing error, at the default reaction delay
 if (want('q3') || !ONLY) {
-  console.log('\nQ3  parry: attempts and success vs reaction delay (reader vs the pitcher drill and vs three Surveyors)');
-  { // the press tolerance the numbers allow: the orb sits inside the parry reach from reach+pad down to the hurt circle
-    const S = (CONTENT && CONTENT.hedge_cleaver && CONTENT.hedge_cleaver.parry) || {}, D = { reachPad: 6, windTicks: 2, ...S }, v = (CONTENT && CONTENT.surveyor && CONTENT.surveyor.orbs && CONTENT.surveyor.orbs.speed) || 1.7, dwell = (30 + D.reachPad - 8) / v, win = D.windTicks + 5;
-    console.log(`    press tolerance: orb dwell in reach ${dwell.toFixed(1)} ticks + window ${win} ticks -> about ${(dwell + win - 1).toFixed(0)} ticks (+-${((dwell + win - 1) / 2 * 16.7).toFixed(0)} ms)`);
+  console.log('\nQ3  parry: share of the gold orbs the reader swings at that are perfect / scuffed / hit Bram (vs three Surveyors; pitcher drill)');
+  console.log('    the bot presses on a time-to-arrival estimate, aimed at the middle of the perfect span, plus jitter (sd ticks, once per orb); delay 12 +- 4');
+  const rows = [];
+  for (const jitter of [0, 3, 6, 9]) {
+    const fight = seedsFor(91).map((seed) => strip(playFight({ seed, bot: 'reader', foes: 3, ticks: 5400, jitter, content: CONTENT })));
+    const drill = seedsFor(77).slice(0, Math.max(20, N / 4)).map((seed) => strip(playFight({ seed, bot: 'reader', foes: 0, pitch: true, ticks: 2400, jitter, content: CONTENT })));
+    const sum = (a, k) => a.reduce((x, r) => x + r[k], 0), fa = sum(fight, 'parryAttempts'), da = sum(drill, 'parryAttempts');
+    const row = { jitter, fa, perfect: wilson(sum(fight, 'parryOk'), fa), scuff: wilson(sum(fight, 'parryScuff'), fa), hit: wilson(sum(fight, 'parryHit'), fa), drill: wilson(sum(drill, 'parryOk'), da), dscuff: wilson(sum(drill, 'parryScuff'), da), da };
+    rows.push(row);
+    console.log(`    jitter ${pad(jitter, 3)} vs three: ${pad(fa, 5)} attempts  perfect ${pad(pct(row.perfect), 14)} scuffed ${pad(pct(row.scuff), 14)} hit ${pad(pct(row.hit), 12)}  | drill: perfect ${pct(row.drill)}, scuffed ${pct(row.dscuff)} of ${da}`);
   }
-  for (const jitter of [0, 3, 8]) {
-    console.log(`    motor jitter sd ${jitter} ticks`);
-    console.log('    ' + pad('delay', 8) + pad('drill: attempts', 18) + pad('drill: success', 22) + pad('3 Surveyors: attempts', 24) + 'success');
-    for (let d = 6; d <= 20; d += 2) {
-      const drill = seedsFor(77 + d).slice(0, Math.max(20, N / 4)).map((seed) => strip(playFight({ seed, bot: 'reader', foes: 0, pitch: true, ticks: 2400, delay: d, spread: 0, jitter, content: CONTENT })));
-      const fight = seedsFor(91 + d).slice(0, Math.max(20, N / 4)).map((seed) => strip(playFight({ seed, bot: 'reader', foes: 3, ticks: 5400, delay: d, spread: 0, jitter, content: CONTENT })));
-      const da = drill.reduce((s, r) => s + r.parryAttempts, 0), dk = drill.reduce((s, r) => s + r.parryOk, 0), fa = fight.reduce((s, r) => s + r.parryAttempts, 0), fk = fight.reduce((s, r) => s + r.parryOk, 0);
-      console.log('    ' + pad(d, 8) + pad(da, 18) + pad(pct(wilson(dk, da)), 22) + pad(fa, 24) + pct(wilson(fk, fa)));
-    }
+  const def = rows.find((r) => r.jitter === 3), best = Math.max(...rows.map((r) => r.perfect[0])), worst = Math.min(...rows.map((r) => r.perfect[0]));
+  console.log(`    default (jitter 3): perfect ${pct(def.perfect)}  band 60-85%: ${def.perfect[0] >= 0.6 && def.perfect[0] <= 0.85 ? 'INSIDE' : 'OUTSIDE'}${def.perfect[1] >= 0.6 && def.perfect[2] <= 0.85 ? ' (interval inside)' : ' (interval crosses)'}`);
+  console.log(`    best row - worst row: ${((best - worst) * 100).toFixed(0)} points  (needs >= 15): ${best - worst >= 0.15 ? 'PASS' : 'FAIL'}`);
+  for (const d of [6, 12, 20]) { const fight = seedsFor(95 + d).slice(0, Math.max(20, N / 4)).map((seed) => strip(playFight({ seed, bot: 'reader', foes: 3, ticks: 5400, delay: d, spread: 0, content: CONTENT }))); const fa = fight.reduce((x, r) => x + r.parryAttempts, 0); console.log(`    delay ${pad(d, 3)} (jitter 3): perfect ${pct(wilson(fight.reduce((x, r) => x + r.parryOk, 0), fa))} of ${fa}`); }
+  R.q3 = { rows };
+}
+
+// the lone Surveyor (round 2): it fires at least twice, and the parry is the fast way through. Same seeds for every bot here.
+{
+  console.log('\nSV  a lone Surveyor: volleys before it dies, and time to kill (same seeds for every row; a fight it does not die in counts as 5400 ticks)');
+  const seeds = seedsFor(4242), med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+  const sets = {}; for (const b of ['melee_only', 'reader', 'circuit', 'masher', 'melee_noparry']) sets[b] = seeds.map((seed) => strip(playFight({ seed, bot: b, foes: 1, ticks: 5400, content: CONTENT })));
+  const ticks = (b) => sets[b].map((r) => r.firstKill || 5400);
+  const medCI = (a) => { const r = new Rng(11, 'boot'), out = []; for (let k = 0; k < 2000; k++) { const s2 = []; for (let i = 0; i < a.length; i++) s2.push(a[r.int(0, a.length - 1)]); out.push(med(s2)); } out.sort((x, y) => x - y); return [med(a), out[50], out[1950]]; };
+  for (const b of Object.keys(sets)) { const v = sets[b].filter((r) => r.volleys >= 2).length; console.log(`    ${pad(b + (b === 'melee_noparry' ? ' (diag)' : ''), 22)} >= 2 volleys ${pad(pct(wilson(v, N)), 16)} median kill ${pad(fci(medCI(ticks(b)), 0), 22)} ticks; killed ${sets[b].filter((r) => r.firstKill).length}/${N}; parries ${sets[b].reduce((x, r) => x + r.parries, 0)}`); }
+  const r = new Rng(13, 'boot'), A = ticks('reader'), B = ticks('melee_only'), out = []; for (let k = 0; k < 2000; k++) { const ia = [], ib = []; for (let i = 0; i < N; i++) { const j = r.int(0, N - 1); ia.push(A[j]); ib.push(B[j]); } out.push(med(ia) - med(ib)); } out.sort((x, y) => x - y);
+  const dm = [med(A) - med(B), out[50], out[1950]];
+  console.log(`    reader - melee_only, median kill ticks (paired bootstrap): ${fci(dm, 0)}  -> reader faster: ${dm[2] < 0 ? 'YES' : dm[0] < 0 ? 'point only' : 'NO'}`);
+  R.sv = { dm, volleys: Object.fromEntries(Object.keys(sets).map((b) => [b, sets[b].filter((x) => x.volleys >= 2).length / N])) };
+}
+
+// fire (round 2): the patch front, and the masher's fire hits against round 1 on the same seeds
+{
+  const { greybox, MAT } = await import('../src/world/room.js'), { createSim, NO_INPUT } = await import('../src/game/index.js');
+  const times = [];
+  for (let i = 0; i < 50; i++) {
+    const room = greybox(); for (const pr of room.props) if (pr.type === 'dummy') { pr.x = 392; pr.y = 216; }
+    const sim = createSim({ seed: BASE + i * 13, room, content: CONTENT, props: { dummy: true, pitcher: false } }), g = sim.grid, cells = [];
+    for (let cy = 176 / 4; cy < 256 / 4; cy++) for (let cx = 320 / 4; cx < 464 / 4; cx++) { const k = cy * g.cw + cx; if (g.mat[k] === MAT.GRASS) cells.push(k); }
+    sim.player.x = 120; sim.player.y = 80; const ei = sim.dummy.enemy; sim.enemies[ei].powder = 2; sim.spark(392, 206, ei);
+    let first = -1, last = -1; const inp = { ...NO_INPUT, ax: 0, ay: 0 };
+    for (let k = 0; k < 1200; k++) { sim.step(inp); let lit = 0; for (const c of cells) if (g.state[c] !== 0) lit++; if (lit && first < 0) first = sim.tick; if (lit === cells.length) { last = sim.tick; break; } }
+    times.push(last < 0 ? Infinity : (last - first) / 60);
   }
-  const all = R.circuit3.concat(R.reader3), a = all.reduce((s, r) => s + r.parryAttempts, 0), k = all.reduce((s, r) => s + r.parryOk, 0);
-  console.log(`    at the default delay 12 +- 4 (circuit and reader vs three): ${k}/${a} = ${pct(wilson(k, a))}   band 60-85%`);
+  times.sort((a, b) => a - b);
+  console.log(`\nFI  one 2-stack detonation at the middle of the larger patch: first ignition to last cell, median ${f(times[25])} s (p10 ${f(times[5])}, p90 ${f(times[45])}) over 50 seeds  band 2.0-4.5: ${times[25] >= 2 && times[25] <= 4.5 ? 'INSIDE' : 'OUTSIDE'}`);
+  R.fire = { median: times[25], p10: times[5], p90: times[45] };
+}
+if (BASELINE) { // paired by seed against round 1
+  const paired = (key, val) => { const base = new Map(BASELINE[key].map((r) => [r.seed, r])), d = []; for (const r of R[key]) { const b = base.get(r.seed); if (b) d.push(val(r) - val(b)); } const rr = new Rng(17, 'boot'), out = []; for (let k = 0; k < 4000; k++) { let s2 = 0; for (let i = 0; i < d.length; i++) s2 += d[rr.int(0, d.length - 1)]; out.push(s2 / d.length); } out.sort((x, y) => x - y); return [mean(d), out[100], out[3900], d.length]; };
+  const fireMin = (r) => (r.hurtBy.fire || 0) / (r.secs / 60), hitMin = (r) => r.hitsTaken / (r.secs / 60);
+  for (const key of ['masher1', 'masher2', 'masher3']) { const fd = paired(key, fireMin), hd = paired(key, hitMin); console.log(`    vs round 1, ${key}: fire hits/min ${fci(fd)} (n ${fd[3]}), all hits/min ${fci(hd)}  (round 2 - round 1, per fight, paired)`); }
+  const all = (set) => set.reduce((x, r) => x + (r.hurtBy.fire || 0), 0) / (set.reduce((x, r) => x + r.secs, 0) / 60);
+  console.log(`    pooled masher fire hits/min, vs one/two/three: round 1 ${['masher1', 'masher2', 'masher3'].map((k) => f(all(BASELINE[k]))).join(' / ')}, round 2 ${['masher1', 'masher2', 'masher3'].map((k) => f(all(R[k]))).join(' / ')}`);
 }
 
 // Q4: shells
