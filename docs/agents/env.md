@@ -1,0 +1,184 @@
+# env agent: the Briar Hollow
+
+Owner of `src/art/env/`, `src/world/rooms/` and `tools/env-preview.mjs`. Nothing else was touched. `palette.js` was not edited, and no new ramp is needed.
+
+## What changed
+
+- `src/world/rooms/shapes.js` (new, sim-safe). Provides `curve` (Catmull-Rom), `wander` (deterministic jitter), `band`, `fillPoly`, `fillDisc`, `inPoly` and `coverage`.
+- `src/world/rooms/hollow.js` (new). Holds `FEATURES` (plain data), `outlines(f)`, `masks(room)` and `hollow()`. The room is 36 x 23 tiles = 576 x 368 px.
+  - Collision is pixel-mask driven: a tile is WALL at 50% or more wall coverage, and WATER at 40% or more brook. LOW tiles go under the fire, stump, barrel and log.
+  - Material is set per 4 px cell by the cell centre.
+  - The same masks drive the painter, so collision, material and art agree.
+- `src/art/env/`. The modules are `kit.js` (with `field()`), `ground.js`, `hedge.js`, `trees.js`, `flora.js`, `water.js`, `props.js`, `parts.js`, `paint.js` (`paintRoom`) and `checks.js` (composition asserts).
+- `tools/env-preview.mjs`. Usage: `node tools/env-preview.mjs hollow --out <dir> [--seed n] [--only albedo,z,normals,part,sil,alt,solid,first,soft] [--crop x,y,w,h --scale k] [--check --seeds 1,2,..] [--plant <fault>]`.
+
+## The Painted shape (`paintRoom(room, seed)`)
+
+```
+{ w: 576, h: 368,
+  floor: Buf,                                   // one big layer: ground, water, grass body, hedges 'nw','w','ne','ne2','e', oak trunk + roots, dressing
+  floorAlt: { cut: Buf, ash: Buf, bloom: Buf }, // whole-floor clones; differ from floor ONLY inside GRASS cells (asserted)
+  sprites: Sprite[],                            // sorted by gy, gx, id
+  canopy: Sprite[],                             // 7 pieces, z = 64, gy = y0 + 64, cast: true; draw after all sprites
+  lights: [{ kind, x, y, z, r, color: [ramp, step], power, flicker, shadow }],   // 'fire' (208,176) r92, 'lantern' (286,112,z14) r48
+  occluders: [{ x, y, w, h, height }],          // 168 (trunk height 96 was tuned while fixing the preview's shadow, but it ships as game data: retune for the real sun): trunk in 6 px columns (height 96), root segments, hedge 16 px cells (interior skipped), stump, log, barrel, barricade
+  dapple: { w: 128, h: 128, data: Uint8Array, tile: true },   // 0 = leaf shade, 255 = gap; tile it in world space
+  dappleCover: { w: 72, h: 46, data: Uint8Array },            // per 8 px cell, 0..255 = how much the dapple applies (0 in the yard)
+  emitters: [{ kind: 'embers'|'pollen'|'leaves', x, y, w, h, rate }],
+  sway: [{ kind: 'grass', part: PART.GRASS }, { kind: 'reeds', ids: [...] }],
+  dress: Uint8Array }                           // debug: 1 where dressing was placed (the asserts read it); renderer can ignore
+```
+
+`Sprite = { id, kind, buf?: Buf, anim?: { cels: Buf[], hold: number[] /* ticks at 60 Hz */ }, gx, gy, z?, cell?, cells?, cast?, blob? }`. The buf anchor (ox, oy) is the ground point, so draw it at (gx, gy - z).
+
+| kind | count | notes |
+|---|---|---|
+| `fringe` | 93 | `fringe-<row4>-<band16>`. Holds the lowest 6 px of each blade rooted in one 4 px row and one 16 px band, plus any blade pixels standing outside the patch (the ragged top). `gy` = foot of the 4 px row. `cell` and `cells` = the GRASS cells it belongs to, so hide the sprite when all its cells are cut or burnt. A body standing in the patch loses 4-6 px (asserted). |
+| `hedge` | 12 | `hedge-s-k`, `hedge-sw-k`: 48 px chunks of the south hedges, sorted at their foot so actors pass behind them |
+| `reeds` | 7 | `reeds-N`, anim of 3 cels, holds [38, 26, 34] |
+| `flame` | 1 | `fire`, 6 cels, holds [6, 5, 7, 5, 6, 5], part FLAME (unlit, em 170-255) |
+| `fire-ring` | 2 | `fire-ring-back` at gy = fy-8 and `fire-ring-front` at gy = fy+9; the flame sits between them at fy+2 |
+| `stump` `log` `barrel` `barricade` `lantern` `stake` | 1 each | lantern z 14, cast false; stake anim of 3 cels with holds [20, 16, 22] |
+
+### Part tags (`Buf.part`) and render class (`PART_CLASS`)
+
+| id | part | class | id | part | class |
+|---|---|---|---|---|---|
+| 0 | NONE | DEFAULT | 12 | GRASS | FOLIAGE (sways) |
+| 1 | FLOOR | FLOOR | 13 | FLORA | FOLIAGE |
+| 2 | DIRT | FLOOR | 14 | LITTER | FLOOR |
+| 3 | WATER | WATER | 15 | PROP | DEFAULT |
+| 4 | SHORE | FLOOR | 16 | METAL | METAL |
+| 5 | STONE | DEFAULT | 17 | FLAME | UNLIT |
+| 6 | WALL (hedge face) | FOLIAGE | 18 | GLOW | UNLIT |
+| 7 | CAP (lit hedge top) | CAP | 19 | PAPER | DEFAULT |
+| 8 | BARK | DEFAULT | 20 | STUBBLE | FLOOR |
+| 9 | ROOT | DEFAULT | 21 | ASH | FLOOR |
+| 10 | MOSS | DEFAULT | 22 | BLOOM | FLOOR |
+| 11 | FOLIAGE | FOLIAGE | | | |
+
+Classes: DEFAULT 0, ACTOR 1, METAL 2, WATER 3, FOLIAGE 4, CAP 5, UNLIT 6, FLOOR 7.
+
+## Decisions
+
+- **One mask set for everything.** Each feature is a polygon, smoothed with Catmull-Rom and then given a deterministic wander. It is filled once into pixel masks. Collision (tile coverage), material (cell centre) and the painter all read the same masks. Tiles still quantise the masks at 16 px, so art and collision can disagree by up to half a tile at a wall's edge. A strict on-tile test failed: 5.5% of wall pixels by screen y, 14.3% by foot y + z, almost all inside the wall mask but on tiles under 50% covered. The check therefore allows 6 px. With that allowance 99.25% pass on seed 1, and that 6 px is the honest measure of the gap.
+- **Raised forms use a heightfield.** `raise()` paints each ground pixel as a column, north to south, with nearer columns overwriting farther ones. The oak and the hedges are toned from the height-gradient normal, never from the top/face flag, which gave stripy dither.
+- **The oak is one body.** The trunk is a cylinder of bark 5/4/3. The tone bands meander along the grain. There is one groove per 7-8 px with dsin drift, lit plate edges east of each crack, three knots and shade at the foot. The roots share the trunk's heightfield, with a buttress flare, and their grooves run along each spine.
+- **Hedges are masses.** Each has a lumpy height, a lit top, a darker face and leaf clusters (dense on top, sparse on the face). Leaning trunks with flared feet are drawn after the leaves.
+- **The turf is three big values.** Step 3 is lush (near edges and in oak shade), 4 is plain and 5 is worn. Step 5 now covers only the desire line from the fire to the path and pads in the yard. A mode filter and island drop keep the shapes big. Turf 3 never touches turf 5, and the contact shade cannot break that (a lift pass). There is no noise and no dither.
+- **Dressing goes on separate seed streams by kind** (tufts, ferns, clover, litter, flower drifts), so retuning one kind does not reshuffle the others.
+- **The fringe holds only the blade bases.** The rest of each blade stays in the floor, behind actors, so a badger in the grass reads as standing in it. It does not vanish.
+- **No Math.sin, cos, hypot or fractional powers in art code either.** Art uses dsin/dcos and sqrt; the two fractional `**` powers were replaced with sqrt forms. The aim is identical results across engines. `src/world` has no banned calls and no clock, and there is no Math.random anywhere. `x ** 2` remains in places: it is exact in V8 but not formally guaranteed by the spec. Only V8 was tested, where two separate `node` processes give the same digests (seed 1 and seed 7).
+
+## Room changes the lead should know about (they move gameplay numbers)
+
+| item | brief | built | why |
+|---|---|---|---|
+| oak trunk base | about 180 px wide, centred near x 240 | about 186 px (x 150-336), centred about 243 | as asked |
+| roots | sprawl down to about y 70 | down to about y 136 (west tip to y 92) | at y 70 they sit above the first screen. The camera clamps to (0, 77) at the spawn (232, 212), so roots ending at y 70 were invisible |
+| lantern | "in a root alcove" | (286, 112, z 14), between the stub root and the south-east root | in view on the first screen |
+| path | runs north at x 464-528 | the lane at the north edge is still x 464-528; from (496, -14) it curves south-west to (398, 148) | a straight north path is off the first screen. The curve puts about 60 px in view, top right, leading the eye to the barricade |
+| barricade | about y 40 | x 464-528, foot at y 44 | as asked |
+
+- The barricade sign shows "SITE 04" in 1 px letters and a pixel smudge line. The brief said not to try for legibility. At 1x it reads as a smudge, but at 3x and above it is readable. Blur it if you want it strictly illegible.
+- The yard polygon got extra control points in this pass to stop its top and east edges driving straight turf contours: `[[376,126],[412,119],[450,129],[490,120],[524,126],[530,192],[536,262],[494,256],[452,263],[440,246],[376,214],[369,170]]`. Its area is about the same.
+- The hearth's west edge and hedge `w` and `e` got extra control points in this pass. They broke straight runs of 27-31 px that showed on some seeds.
+- The grass patch is in full sun, at about 346-436 x 250-316, as placed. The addendum suggests dry grass in shade, so move it if that matters.
+- The dummy (416, 168) and pitcher (488, 232) are in `room.props` for the foes agent. I paint nothing under them beyond the yard's worn pads.
+
+## Pass log (look, then fix)
+
+1. Hedge and root tops showed stripy dither from the raise top flag. They are now toned from the height-gradient normal plus the column fraction, then a 3x3 majority pass.
+2. The roots read as tusks cut off from the trunk. Fixed with a steep buttress flare near the trunk and wider bases.
+3. There were dark rectangles at the trunk foot. Core pixels are now always trunk face.
+4. Groove dots read as confetti. They are now polylines projected along the spines.
+5. Moss read as flat stickers. It is now clover leaf clusters along the lit crest.
+6. Tufts were an even sprinkle. They are now tussocks: 3-8 tufts around a clump centre placed by wildness.
+7. The turf showed camouflage blobs and a pale spotlight at the spawn. Fixed with island drop, no spawn wear, and lushness weighted toward the edges.
+8. The grass patch was a hard rectangle. It now has a ragged outline and shorter edge blades.
+9. Hedge trunks read as posts. They are now drawn after the leaves, flared, leaning, and kept away from the oak.
+10. Occluders went from 383 to 152 (16 px hedge cells, interior skipped). The first screen was recomposed (roots, lantern, path curve), and verge undergrowth was added along the hedges and roots.
+11. First run of the asserts, which found five failures:
+    - a 27 px straight dirt edge at the hearth (a cell boundary), now fixed in the outline
+    - turf 4 touching turf 2 from the contact shade (turf now stays in steps 3-5)
+    - stubble and cluster shade leaking outside GRASS cells (the clip is now honoured)
+    - the wall test was rewritten to use the pixel foot y + z
+    - the fringe hid 9-13 px, so it was rebuilt as 4 px rows of blade bases (now 4-6)
+12. Seeds 1-8 found straight runs of 27 and 31 px on hedges `w` and `e`, fixed with lumps in their outlines. All checks pass on all 8 seeds.
+13. In the soft view the trunk threw a 136 px staircase shadow across the yard. The trunk occluders are now 6 px columns, height 96.
+14. The grass patch read as a flat mat:
+    - blade density and height now follow tussocks
+    - the tops are ragged, with blade tips outside the patch carried by the fringe
+    - the 2 px hash thatch, which was noise, was replaced by a flat thatch with soft patches
+15. The yard's step-5 slab became worn pads, and the worn lane was narrowed.
+16. The trunk read as three flat panels. The bands now meander along the grain, with lit plate edges, knots and foot shade.
+17. The alt floors were cell-blocky and the cut floor was busy. They are now clipped to the patch mask with sparse stubble. The preview hides the fringe on alt floors, as the renderer should.
+18. Prop lint found lone pixels on the stake (5.9%), the reeds (up to 7.9%) and the barricade (2.7%). Fixes: a foot flare and a 2 px tag number on the stake, and `despeckle()` on the reeds and the barricade (nails and the sign are kept). The worst cel is now 1.98%.
+19. Review follow-up: prop lint ran only on seed 1. On all 8 seeds, a seed-7 reed cel was at 3.6%. Two lone pixels that neighbour each other were swapping colours on every batch pass, so despeckle now recolours in place, in scan order, and clears pixels with no neighbour at all. The limit is now strict (under 2.5%), and the worst cel on any seed is 1.79%.
+20. The brief says no straight edge of 26 px "anywhere", so turf value boundaries were measured too. They ran up to 50 px, from the fire-to-yard lane band, the yard's straight top and east edges, and the oak-shade term. Fixes: a 10 px wobble on those distances, more control points on the yard, and `jogRuns`, which moves a boundary 2 px after 16 px of straight run while keeping the same value pair, so 3 never meets 5. This is now a check, and the longest run on any seed is 15 px.
+21. Check 1 now also reads part tags (flora, litter, moss, grass), not only the painters' dress mask. With nothing planted, the only non-floor pixels on the path are 44 hedge-edge pixels. Two fractional `**` powers in art code were replaced with sqrt forms.
+
+## Asserts (`--check`) and the fault that proves each one (`--plant`)
+
+| check | result, seed 1 (seeds 1-8 all pass) | planted fault that trips it |
+|---|---|---|
+| no dressing on path, yard or within 20 px of spawn (dress mask and part tags) | 0 px | `tuft-on-path` (mask), `flora-on-path` (part tag only) |
+| no straight bank edge of 26 px or more | longest 7 | `straight-bank` |
+| no straight dirt edge of 26 px or more | longest 25 | `straight-dirt` |
+| no straight hedge-line edge of 26 px or more | longest 22 | `wall-off-tile` (an 80 px slab) |
+| no straight turf value edge (3/4/5) of 26 px or more | longest 15 | `straight-turf` |
+| no bare 97x65 box outside the yard | largest bare 252x33 | `bare-slab` |
+| strong chroma (above .12) on at most 10% of pixels | 0.14% | `chroma` |
+| no danger, gold, scarf or blaze; flame only on fire | 0 / 0 | `gold` |
+| turf neighbours at most .06 L apart | max .055 | `turf-3-by-5` |
+| area split: quiet 60-82%, accent at most 12% | 75.7 / 20.7 / 3.6 | `flowers-everywhere` |
+| canopy within 64 px of the edge or over walls | 0.00% | `canopy-centre` |
+| floorAlt equals floor outside GRASS cells | 0 px | `alt-leak` |
+| at least 97% of wall pixels (z 4 or more) stand within 6 px of a WALL tile | 0.69% off | `wall-off-tile` |
+| fringe hides 4-6 px of a body in the patch | 6, 6, 6, 5, 4 | `fringe-gone` |
+| prop lint: lone pixels under 2.5% on every cel, every seed | worst 1.79% | `speckle-prop` |
+| deterministic: two paints are equal and seed+1 differs. The digest covers every buffer channel, sprite placements, canopy, lights, occluders, emitters, sway, dapple and cover | ok. Two separate node processes also agree (seed 1 `8ec64fff`, seed 7 `8474db91`, before the last turf pass) | none (not plantable; it is checked each run) |
+
+Each plant trips its target check. Three also trip a second check, for a stated reason:
+- `wall-off-tile` trips the hedge-line check: the slab has an 80 px straight edge.
+- `bare-slab` trips the turf-edge check: the slab is a rectangle.
+- `flowers-everywhere` trips the dressing check: its flora lands on the path. Node imports every module with no DOM. paintRoom takes about 0.35-0.8 s in Node.
+
+## Tried and dropped
+
+- Per-pixel dither and hash texture on the turf and the thatch: it is noise and breaks the no-noise rule.
+- Dots for bark grooves and sticker moss.
+- Contact shade down to turf 2, which broke the .06 L rule against turf 4.
+- Full-height fringe blades, which hid 9-13 px, so a badger vanished in the grass.
+- 12 px trunk occluders at height 220, which threw a staircase shadow over half the room.
+- Wall-tile test on screen y: raised pixels sit north of their foot by design, so it measured the projection, not the art.
+- Large noise wobble (22 px) on the turf distances to break straight contours: it brought back the camouflage blobs. A 10 px wobble plus a deterministic jog pass replaced it.
+
+## Weak spots (honest)
+
+- The jog pass keeps every turf boundary run at 15 px or less, by moving the boundary 2 px after 16 px of straight run. On long gentle contours this could read as faint regular stepping at 3x. At 1x it does not show.
+
+- The ash alt floor is near black (ash 1-3). It reads as a burnt hole, perhaps too heavy against the turf.
+- Wildflower and litter drifts are still sparse. The edges are rich mostly from hedges, roots and the brook, less from flora.
+- The lantern (7x14) and the survey stake are small at 1x. They read as specks until lit.
+- The reeds are thin. After despeckle they still have spurs of up to 28%, which is their nature as single-pixel blades.
+- Hedge occluders are 16 px cells, so hard shadows from them step. The renderer should soften them, or the hedge occluders could become outlines.
+- The fringe depth depends on where a body stands within a 4 px row, varying 4-6 px. This is by design.
+- The soft view is a layout aid only (ambient plus one sun plus a fire falloff). It is not the game's light.
+- The grass blades are all one ramp (`grass`). A second dry ramp would help the patch, but it is not needed.
+
+## NOT WIRED
+
+- Nothing in `src/render`, `src/game` or `index.html` calls `paintRoom` or reads `hollow()` yet. Wiring is the lead's.
+- The renderer must:
+  - hide `fringe` sprites whose `cells` are all cut, burnt or bloomed, and swap the floor to `floorAlt[k]` for those cells
+  - drive `sway` (the GRASS part and the reed ids)
+  - spawn `emitters`
+  - apply `dapple` x `dappleCover`
+- No browser was run by this agent. All verification is Node-side PNG rendering plus the asserts, so console errors in the game page are untested.
+
+## Notes for the lead
+
+- Palette: no change needed. Ramps used: turf, loam, grass, clover, leaf, hedge, bark, wood, stone, creek, ash, soot, iron, brass, patina, leather, plum, paper, petal, heather, and flame on the fire only.
+- The check run is `node tools/env-preview.mjs hollow --check --seeds 1,2,3,4,5,6,7,8`, and a non-zero exit means fail. It is worth adding to CI.
+- `room.mat` is 4 px cells (144 x 92). `GRASS` cells are what the cut/burn/bloom alternates and the fringe `cells` refer to.
