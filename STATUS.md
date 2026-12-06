@@ -84,6 +84,11 @@ Counts in the concept are ceilings. Nothing ships standing in.
   faults caught; parry (94%) and masher hits (9.0/min) outside their bands, round 2 running. HUD. Glue and its
   smoke test. Hollow painted (env), renderer ported (render): reports pending review.
 
+- 2026-12-06 (later): audio and effects landed with their checks (audio unheard; the detonation and the grass fire
+  were below the bar, fx round 2 running). Lead: Hollow scene factory (`src/play/hollow.js`), ambient motes
+  (`ambient.js`), the first minute (`src/ui/title.js`, `src/ui/prompt.js`, `src/play/lesson.js`), `tools/verify.mjs`
+  (every check, one command) and `tools/gate.mjs` (the gate's frames, by a rule fixed before any frame is seen).
+
 ## Gaps (what is not done, not proven, or below the bar)
 
 - **Nothing has been seen in the real renderer with the real art yet.** The gate has not run.
@@ -93,4 +98,6 @@ Counts in the concept are ceilings. Nothing ships standing in.
   standing figure; S and N run are subtle; the death map is a first pass. Nobody but the lead has looked.
 - Surveyor: only the E view reads as a theodolite at once; hurt and stun look alike.
 - Combat: questions 3 (parry) and 6 (masher) failed in round 1.
-- Interact, pickups, the Live Fuse, stages, the other three enemies and the boss are not built.
+- The first minute's lesson switches the pitcher itself on `interact` (a yard toy, not a sim rule yet), and the
+  pitcher's shots hurt like any other: the yard can kill a new player. Not judged by anyone outside.
+- Interact (in the sim), pickups, the Live Fuse, stages, the other three enemies and the boss are not built.
