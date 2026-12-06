@@ -85,9 +85,9 @@ in one slot, newest wins, held 7 ticks.
 - Chain safety: a blast carries a depth; nothing chains past depth 6, and at most 64 blasts resolve in a tick.
 - **The floor** is a grid of 4 px cells with a material (turf, tall dry grass, dirt, stone, water) and a state (none,
   burning with ticks left, ash, cut, oiled). Only tall dry grass burns. A burning cell lights each burnable neighbour
-  after 4-8 ticks (the `grid` RNG stream decides; round 2: a front you can read, not a flash), burns 90-150 ticks, then turns to ash. Work per tick is capped and
+  after 8-15 ticks (the `grid` RNG stream decides; round 3: a front you can read, about 2.5 s across a patch), burns 90-150 ticks, then turns to ash. Work per tick is capped and
   processed from a queue in a fixed order.
-- A burning cell under an enemy: 4 damage every 10 ticks, and a spark every 20. Under Bram: nothing for his first 45 ticks in
+- A burning cell under an enemy: 4 damage every 10 ticks, and a spark every 20. Under Bram: nothing for his first 90 ticks (round 3; it must stay under a cell's 90-150 tick burn) in
   fire (counted while standing in it, drained at the same rate out of it), then 1 pip with the usual immunity.
 
 ## Hostile shots
@@ -102,11 +102,11 @@ A shot that would be created off screen, or by an enemy off screen, is not creat
 
 ## The Theodolite Surveyor (the parry lesson)
 
-96 health (round 2: it lives to fire twice; its own orb returned takes half), radius 7, walks 0.8 px a tick. It keeps 90-130 px from Bram with a clear line, then:
+96 health (round 2: it lives to fire twice; its own orb returned takes half), radius 7, walks 0.8 px a tick. It keeps 90-130 px from Bram with a clear line. If Bram has stayed inside 90 px for 45 of its move ticks in a row, it plants where it stands (it still needs the line and the token); until then it backs away. A volley never starts nearer than 24 px to Bram's chest: close in, the lens slides back along the aim. Then:
 `plant` 12 ticks (legs set) → `aim` 39 ticks (a thin line in the danger colour from lens to target; the aim locks at
 tick 23 and the line flashes pale for 2 ticks) → `fire`: three orbs 18° apart at 1.7 px a tick, radius 4, **the
 centre one gold**, and a small smoke cloud at its lens (radius 12, alive 120) → `rest` 50 ticks → move again.
-Struck by its own orb: 60 ticks stunned. Only one Surveyor may be in `aim` at a time (attack tokens), and the token stays taken 40 ticks after the volley.
+Struck by its own orb: 60 ticks stunned. Only one Surveyor may be in `aim` at a time (attack tokens), and the token stays taken 60 ticks after the volley (round 3; it can outlive the rest).
 
 ## The practice yard (hub)
 

@@ -34,7 +34,6 @@ export function createLesson(S) {
       else if (e.type === 'detonate' && M.spark < 0) M.spark = t;
     }
     if (M.free < 0 && M.parry >= 0 && M.spark >= 0) M.free = t;
-    if (sim.pitcher && I.interact && (M.parry >= 0 || M.act >= 0) && near(sim.pitcher.x, sim.pitcher.y, 34)) sim.setPitcher(!sim.pitcher.on);
     // the gold shot coming at him, if any, and whether it is time
     L.orb = null; L.cue = false; let best = 1e9;
     for (const s of sim.shots) { if (!s.alive || s.friendly || s.kind !== 'gold') continue; const dx = p.x - s.x, dy = p.y - 10 - s.y, d = Math.sqrt(dx * dx + dy * dy); if (dx * s.vx + dy * s.vy > 0 && d < best) { best = d; L.orb = s; } }
