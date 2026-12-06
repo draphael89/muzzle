@@ -20,6 +20,7 @@ const STRIDE = [
   [2, -8, 1, -4, 'front'], // the knee comes forward
   [3, -7, 2, -3, 'front'], // reaching
 ];
+const OUT = [1, 1, 0, 0, 2, 2, 1, 0]; // how far a leg swings out to its own side, so the two never close into one dark block
 const SWAY = [-1, -2, -1, 0, 1, 2, 1, 0], HEADX = [-1, -2, -2, 0, 1, 2, 2, 0]; // he leans over the paw that carries him, head first
 // the far cleaver arm, from the chest: [elbow, paw, blade angle]. Back (low, out to screen left) while the near leg reaches; up at the
 // shoulder, the blade laid out left, while the far leg reaches
@@ -32,8 +33,8 @@ const T1 = [[-3, -21], [-6, -22], [-9, -23], [-12, -22], [-15, -21]], T2 = [[-2,
 export const run = RUN.bob.map((b, i) => {
   const s = SWAY[i], [e, h, deg] = PUMP[i];
   const L = (ph, right) => {
-    const [kx, ky, x, y, f] = STRIDE[ph], hx = right ? 3 : -4, sx = right ? 4 : -5;
-    return leg([hx + s, -11 + b], [hx + kx + s + (ph === 1 ? (right ? 1 : -1) : 0), ky + b], sx + x, y, f, !right, right);
+    const [kx, ky, x, y, f] = STRIDE[ph], hx = right ? 3 : -4, o = (right ? 1 : -1) * OUT[ph], sx = (right ? 4 : -5) + o;
+    return leg([hx + s, -11 + b], [hx + kx + s + o, ky + b], sx + x, y, f, !right, right);
   };
   return {
     head: [1 + HEADX[i], -22 + b], collar: [s, -23 + b], torso: [s, -21 + b],
@@ -51,24 +52,24 @@ export const swing1 = [
     head: [-1, -19], collar: [-2, -20], torso: [-2, -18],
     legs: [leg([-6, -8], [-8, -5], -5, -1, 'front', true), leg([1, -8], [3, -5], 4, 0, 'front', false, true)],
     swing: { sh: [-9, -17], pv: [-6, -15], off: -125, reach: 8, stage: -1 }, gun: { sh: [5, -16], pv: [4, -15] },
-    tails: [[[-4, -16], [-7, -14], [-9, -11], [-10, -8], [-10, -6]], [[-3, -16], [-5, -13], [-6, -10], [-6, -7], [-7, -5]]], stub: [-6, -9],
+    tails: [[[-4, -17], [-7, -16], [-10, -14], [-12, -11], [-13, -8]], [[-3, -16], [-3, -13], [-4, -10], [-4, -7], [-5, -5]]], stub: [-6, -9],
   },
   { // strike: thrown up the screen along the aim, head down, the back leg straight on its toes; the ribbons are left behind in a line
     head: [6, -20], collar: [4, -23], torso: [4, -21],
     legs: [leg([0, -10], [-3, -6], -5, -1, 'tip', true), leg([7, -10], [9, -7], 8, -3, 'front', false, true)],
-    swing: { sh: [1, -18], pv: [4, -15], off: 60, reach: 8, stage: 0 }, gun: { sh: [11, -19], pv: [10, -18] },
-    tails: [[[2, -19], [-1, -17], [-4, -15], [-7, -13], [-10, -11]], [[3, -19], [1, -16], [-1, -13], [-3, -10], [-5, -8]]], stub: [0, -12],
+    swing: { sh: [-3, -19], pv: [3, -15], off: 60, reach: 8, stage: 0 }, gun: { sh: [11, -19], pv: [10, -18] },
+    tails: [[[2, -20], [-1, -20], [-4, -19], [-7, -18], [-10, -18]], [[3, -19], [1, -16], [-1, -13], [-2, -10], [-4, -7]]], stub: [0, -12],
   },
   { // impact: the lowest cel, and the one that is held
     head: [7, -18], collar: [5, -21], torso: [5, -19],
     legs: [leg([1, -8], [-3, -5], -5, -1, 'tip', true), leg([8, -8], [10, -5], 8, -3, 'front', false, true)],
-    swing: { sh: [2, -17], pv: [5, -13], off: 75, reach: 8, stage: 1 }, gun: { sh: [12, -17], pv: [11, -16] },
-    tails: [[[3, -17], [0, -16], [-3, -15], [-6, -14], [-9, -14]], [[4, -17], [2, -14], [0, -12], [-2, -10], [-5, -9]]], stub: [1, -10],
+    swing: { sh: [-2, -17], pv: [4, -13], off: 75, reach: 8, stage: 1 }, gun: { sh: [12, -17], pv: [11, -16] },
+    tails: [[[3, -18], [0, -18], [-3, -18], [-6, -17], [-9, -17]], [[4, -17], [2, -14], [1, -11], [-1, -8], [-3, -6]]], stub: [1, -10],
   },
   { // follow through: rising, the blade carries on down to screen right, the ribbons whip up over his shoulder
     head: [5, -21], collar: [4, -22], torso: [4, -20],
     legs: [leg([0, -9], [-3, -5], -5, -1, 'front', true), leg([7, -9], [9, -6], 8, -3, 'front', false, true)],
-    swing: { sh: [2, -18], pv: [5, -18], off: 100, reach: 6, stage: 2 }, gun: { sh: [11, -18], pv: [10, -17] },
+    swing: { sh: [-3, -18], pv: [4, -18], off: 100, reach: 6, stage: 2 }, gun: { sh: [11, -18], pv: [10, -17] },
     tails: [[[2, -18], [-1, -20], [-4, -22], [-7, -23], [-10, -23]], [[3, -18], [0, -19], [-3, -20], [-6, -20], [-9, -19]]], stub: [0, -11],
   },
   { // recover: still leaning up the screen, knees bent deep, the stepping paw half way back; the cleaver swung back into its carrying
@@ -82,6 +83,6 @@ export const swing1 = [
     head: [1, -21], collar: [0, -22], torso: [0, -20],
     legs: [leg([-4, -10], [-6, -6], -5, -1, 'front', true), leg([3, -10], [5, -6], 4, 0, 'front', false, true)],
     armC: { p: [[-8, -19], [-10, -16], [-10, -13]], far: true }, cleaver: 120, gun: { sh: [7, -18], pv: [6, -17] },
-    tails: [[[-2, -18], [-4, -17], [-6, -15], [-8, -12], [-9, -10]], [[-1, -18], [-2, -15], [-4, -13], [-5, -10], [-6, -8]]], stub: [-4, -11],
+    tails: [[[-2, -18], [-5, -18], [-8, -17], [-10, -15], [-12, -12]], [[-1, -18], [-1, -15], [-2, -12], [-3, -9], [-4, -7]]], stub: [-4, -11],
   },
 ];
