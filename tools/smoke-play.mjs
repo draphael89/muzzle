@@ -1,0 +1,61 @@
+// Smoke test of the glue between the sim and the shell, without a renderer: a scripted fight in the Hollow, every actor's drawing asked for
+// on every tick. Fails on a clip or cel the art does not have, a stand-in box, a Buf without a class table, or a class a body may not have.
+//   node tools/smoke-play.mjs [--ticks 2400] [--seed 7]
+import { hollow } from '../src/world/rooms/hollow.js';
+import { createGame } from '../src/play/game.js';
+import { ART, celAt, clipTicks } from '../src/play/actors.js';
+import { frameOf, isStandin } from '../src/shell/registry.js';
+import { CLASS } from '../src/art/parts.js';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : Number(process.argv[i + 1]); };
+const TICKS = arg('ticks', 2400), seed = arg('seed', 7);
+const fails = [], fail = (m) => { if (fails.length < 40 && !fails.includes(m)) fails.push(m); };
+
+// 1. the fixed clips: the art's holds must add up to the sim's ticks
+const room = hollow(), S = createGame({ seed, room, painted: null, foes: 2 }), C = S.sim.C;
+const H = C.hedge_cleaver.swings, want = [
+  ['bram', 'roll', C.bram.roll.ticks], ['bram', 'shove', C.bram.shove.ticks],
+  ['bram', 'swing1', H[0].wind + H[0].active + H[0].recover], ['bram', 'swing2', H[1].wind + H[1].active + H[1].recover], ['bram', 'swing3', H[2].wind + H[2].active + H[2].recover],
+  ['surveyor', 'plant', C.surveyor.plant], ['surveyor', 'aim', C.surveyor.aim], ['surveyor', 'rest', C.surveyor.rest],
+];
+for (const [kind, clip, ticks] of want) { const n = clipTicks(kind, clip); if (n !== ticks) fail(`${kind}.${clip}: the art holds ${n} ticks, the sim runs ${ticks}`); }
+// the swing's drawn hit must fall inside the sim's active ticks: cel 1 opens the smear
+for (let k = 0; k < 3; k++) { const c = ART.bram.clips['swing' + (k + 1)], wind = c.cels[0].hold; if (wind !== H[k].wind) fail(`swing${k + 1}: the wind-up cel holds ${wind}, the sim winds ${H[k].wind}`); if (c.cels[1].hold + c.cels[2].hold !== H[k].active) fail(`swing${k + 1}: the two strike cels hold ${c.cels[1].hold + c.cels[2].hold}, the sim is active ${H[k].active}`); }
+
+// 2. a scripted fight
+const seen = new Map(), classes = new Map(), kinds = new Set();
+const I = { mx: 0, my: 0, ax: 0, ay: 0, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false };
+const BODY_OK = { bram: new Set([CLASS.ACTOR, CLASS.METAL, CLASS.UNLIT]), surveyor: new Set([CLASS.ACTOR]), dummy: new Set([CLASS.ACTOR]), pitcher: new Set([CLASS.DEFAULT]) };
+let lcg = seed >>> 0 || 1; const rnd = () => ((lcg = (Math.imul(lcg, 1664525) + 1013904223) >>> 0) / 4294967296);
+S.sim.setPitcher(true);
+for (let t = 0; t < TICKS; t++) {
+  const p = S.sim.player; let target = null, best = 1e9;
+  for (const e of S.sim.enemies) if (e.alive && e.kind === 'surveyor' && e.state !== 'die') { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < best) { best = d; target = e; } }
+  if (!target) { if (t % 400 === 0) S.spawn('surveyor', p.x + 120, p.y - 30); target = { x: p.x + 40, y: p.y }; best = 40; }
+  I.ax = target.x; I.ay = target.y - 10; const ph = Math.floor(t / 90) % 6;
+  I.mx = best > 40 ? Math.sign(target.x - p.x) : ph === 3 ? 1 : 0; I.my = best > 40 ? Math.sign(target.y - p.y) : ph === 4 ? -1 : 0;
+  I.swing = t % 21 === 0 && ph !== 5; I.fire = t % 47 === 0; I.roll = t % 131 === 0; I.shove = ph === 5 && t % 90 === 30;
+  if (rnd() < 0.02) { I.ax = p.x + (rnd() - 0.5) * 200; I.ay = p.y + (rnd() - 0.5) * 200; }
+  S.step(I); S.pose();
+  for (const a of S.actors) {
+    kinds.add(a.kind);
+    if (isStandin(a.kind)) { fail(`${a.kind}: no art module registered`); continue; }
+    const clips = ART[a.kind].clips; if (!clips[a.clip]) { fail(`${a.kind}: no clip ${a.clip}`); continue; }
+    if (!(a.cel >= 0 && a.cel < clips[a.clip].cels.length)) { fail(`${a.kind}.${a.clip}: cel ${a.cel} of ${clips[a.clip].cels.length}`); continue; }
+    let bufs; try { bufs = frameOf(a); } catch (e) { fail(`${a.kind}.${a.clip}[${a.cel}] facing ${a.facing}${a.kind === 'bram' ? ' aim ' + a.aim : ''}: ${e.message}`); continue; }
+    const key = a.kind + '.' + a.clip; seen.set(key, (seen.get(key) || 0) + 1);
+    for (const b of bufs) {
+      if (!b.cls) { fail(`${key}: a Buf without a class table`); continue; }
+      let any = false; for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i]) { any = true; const c = b.cls[b.part[i]]; if (!BODY_OK[a.kind].has(c)) fail(`${key}: part ${b.part[i]} has class ${c}`); classes.set(a.kind + ':' + c, 1); }
+      if (!any && bufs.length === 1) fail(`${key}[${a.cel}]: an empty drawing`);
+    }
+  }
+}
+// 3. coverage: what the fight should have shown
+for (const k of ['bram.idle', 'bram.run', 'bram.roll', 'bram.swing1', 'bram.swing2', 'bram.swing3', 'bram.shove', 'surveyor.walk', 'surveyor.plant', 'surveyor.aim', 'surveyor.fire', 'surveyor.rest', 'dummy.idle', 'pitcher.on'])
+  if (!seen.has(k)) fail(`never shown in ${TICKS} ticks: ${k}`);
+const st = S.sim.stats;
+console.log([...seen].sort().map(([k, n]) => `${k} ${n}`).join('  '));
+console.log(`classes: ${[...classes.keys()].sort().join(' ')}   kills ${st.kills} parries ${st.parries} blasts ${st.blasts} hits taken ${st.hitsTaken} hp ${S.sim.player.hp} over ${S.sim.over}`);
+if (fails.length) { console.log('FAIL\n  ' + fails.join('\n  ')); process.exit(1); }
+console.log(`smoke-play ok: ${TICKS} ticks, ${seen.size} clips shown, ${kinds.size} kinds`);
