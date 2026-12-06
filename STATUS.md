@@ -44,7 +44,7 @@ blunderbuss and a hedge-cleaver. No engine, no image files, every pixel authored
 | Path | Owner |
 |---|---|
 | `src/art/palette.js`, `src/art/buf.js`, `src/art/rig/`, `src/art/tools/`, `src/world/room.js`, `docs/design/`, `STATUS.md` | lead |
-| `src/art/bram/` | lead |
+| `src/art/bram/`, `src/art/parts.js`, `src/ui/`, `src/play/` (the glue: cast, game scene, room adapter), `tools/smoke-play.mjs`, `tools/verify.mjs` | lead |
 | `src/render/`, `src/shell/`, `src/fx/overlay.js`, `src/main.js`, `index.html`, `tools/serve.mjs`, `tools/headless.mjs`, `tools/play.mjs` | render |
 | `src/game/`, `src/content/`, `src/core/` (append-only), `tools/test-sim.mjs`, `tools/bots/`, `tools/proof-combat.mjs` | sim |
 | `src/art/env/`, `src/world/rooms/`, `tools/env-preview.mjs` | env |
@@ -64,10 +64,33 @@ blunderbuss and a hedge-cleaver. No engine, no image files, every pixel authored
 
 Counts in the concept are ceilings. Nothing ships standing in.
 
+## Contracts settled at integration (lead)
+
+- **Part tags are local to the art module; the renderer reads a class.** A module publishes `classes` (a 256-entry
+  part -> class table from `src/art/parts.js`); the glue hangs it on every Buf it hands over (`buf.cls`). A Buf
+  without one uses the renderer's default table in `src/render/pack.js`.
+- **The sim owns time, the art owns its holds.** The sim gives a clip name and a tick inside it; the glue
+  (`src/play/actors.js` `celAt`) picks the drawing from the art module's holds. The sim never names a cel.
+  `tools/smoke-play.mjs` fails when a fixed clip's holds do not add up to the sim's ticks.
+- **The grid's dirty rect is inclusive** (empty when x1 < x0); the renderer empties it in place.
+- **Painted rooms** come out of `src/art/env/paint.js` in the painter's shape and go through
+  `src/play/adapt.js` once: `gx, gy` -> `x, y`, class tables, light kinds, animated sprites on sim ticks.
+
 ## Timeline
 
 - 2026-12-06: repo skeleton; art kit and core maths ported; palette v1 (32 ramps); combat v0 written.
+- 2026-12-06: Bram drawn (5 views, 32 aims, idle, run, roll, 3 swings, shove, hurt, die), 8 look-and-fix passes,
+  lead's eyes only. Foes (Surveyor, dummy, pitcher) drawn and checked. Sim round 1: 15 test groups, 44 planted
+  faults caught; parry (94%) and masher hits (9.0/min) outside their bands, round 2 running. HUD. Glue and its
+  smoke test. Hollow painted (env), renderer ported (render): reports pending review.
 
 ## Gaps (what is not done, not proven, or below the bar)
 
-- Everything. No proof has run yet.
+- **Nothing has been seen in the real renderer with the real art yet.** The gate has not run.
+- Proof (a) (three sizes) was not run: Bram was drawn once at 28 px, inside the addendum's ruling. Proof (b)
+  (outline three-way) is folded into the gate's captures.
+- Bram: limbs still read a little tube-like; hips and legs are one dark mass; the roll ball is small beside the
+  standing figure; S and N run are subtle; the death map is a first pass. Nobody but the lead has looked.
+- Surveyor: only the E view reads as a theodolite at once; hurt and stun look alike.
+- Combat: questions 3 (parry) and 6 (masher) failed in round 1.
+- Interact, pickups, the Live Fuse, stages, the other three enemies and the boss are not built.

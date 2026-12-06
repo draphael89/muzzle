@@ -18,24 +18,15 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   const hero = { kind: 'bram', x: p.x, y: p.y, px: p.x, py: p.y, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'hero', cast: true, blob: BLOB.bram, see: true };
   const foe = sim.enemies.map((_, i) => ({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'e' + i, cast: true, blob: null, on: false, hurtT: 0, gen: -1 }));
   const pitcher = sim.pitcher ? { kind: 'pitcher', x: sim.pitcher.x, y: sim.pitcher.y, z: 0, facing: 0, clip: 'off', cel: 0, flash: 0, dissolve: 0, slot: 'pitcher', cast: true, blob: BLOB.pitcher, throwT: 0 } : null;
-  const actors = [], gridView = { cw: sim.grid.cw, ch: sim.grid.ch, mat: sim.grid.mat, state: sim.grid.state, dirty: { x0: 0, y0: 0, x1: sim.grid.cw, y1: sim.grid.ch } };
+  const actors = [];
   const inp = { mx: 0, my: 0, ax: null, ay: null, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false };
   let kickT = 99, hurtT = 99, idleT = 0;
 
   const S = {
-    room, painted, grid: gridView, actors, shots: [], zones: [], lights: [], cam: { x: 0, y: 0 }, post: { vignette: 0, danger: 0, flash: 0, freezeTint: 0 }, t: 0, mood: null, bloomRing: null, particles: null, labels: null,
+    room, painted, grid: sim.grid, actors, shots: [], zones: [], lights: [], cam: { x: 0, y: 0 }, post: { vignette: 0, danger: 0, flash: 0, freezeTint: 0 }, t: 0, mood: null, bloomRing: null, particles: null, labels: null,
     hero, sim, seed, fx, audio, hud, aim: { x: p.x, y: p.y }, shake: { trauma: 0, kickX: 0, kickY: 0 },
     spawn: (kind, x, y) => sim.spawn(kind, x, y),
   };
-
-  /** the sim's dirty cells, in the renderer's half-open rect (which the renderer empties in place once it has uploaded them) */
-  function dirt() {
-    const d = sim.grid.dirty, v = gridView.dirty; if (!d) return;
-    const open = sim.grid.clean === undefined || d.open === true; // round 2: the sim keeps the renderer's half-open rect itself
-    const x1 = open ? d.x1 : d.x1 + 1, y1 = open ? d.y1 : d.y1 + 1; if (x1 <= d.x0 || y1 <= d.y0) return;
-    if (d.x0 < v.x0) v.x0 = d.x0; if (d.y0 < v.y0) v.y0 = d.y0; if (x1 > v.x1) v.x1 = x1; if (y1 > v.y1) v.y1 = y1;
-    if (sim.grid.clean) sim.grid.clean(); else { d.x0 = sim.grid.cw; d.y0 = sim.grid.ch; d.x1 = 0; d.y1 = 0; }
-  }
 
   function showBram() {
     const h = hero; h.x = p.x; h.y = p.y;
@@ -97,7 +88,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     inp.fire = !!I.fire; inp.swing = !!I.swing; inp.roll = !!I.roll; inp.shove = !!I.shove; inp.interact = !!I.interact; inp.fireHeld = !!I.fireHeld; inp.swingHeld = !!I.swingHeld;
     sim.step(inp); S.t = sim.tick;
     kickT++; hurtT++; for (let i = 0; i < foe.length; i++) foe[i].hurtT++; if (pitcher) pitcher.throwT++;
-    listen(); showBram(); showFoes(); collect(); dirt();
+    listen(); showBram(); showFoes(); collect();
     if (inp.ax !== null) { S.aim.x = inp.ax; S.aim.y = inp.ay; }
     S.shake.trauma = sim.fx.trauma;
     if (fx) fx.consume(sim);
