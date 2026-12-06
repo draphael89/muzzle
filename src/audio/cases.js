@@ -1,0 +1,87 @@
+// What tools/audio-check.mjs renders: one case per sound (and its variants), the burst cases that exercise the voice budget,
+// the ambience, and the scripted ~12 s fight for demo.wav. Events use the sim's own shape (src/game/events.js).
+const E = (type, f = {}) => ({ tick: 0, type, x: 0, y: 0, dir: 0, n: 0, d: 0, r: 0, id: -1, k: '', ...f });
+
+/** solo cases: [name, event, extra]. extra.hit sets the swing string; extra.len render seconds. */
+export const CASES = [
+  ...['turf', 'grass', 'dirt', 'stone', 'water'].map((k) => ['step_' + k, E('step', { k, n: 1 })]),
+  ['roll', E('roll')],
+  ['swing', E('swing', { n: 1 })],
+  ['swing_active_1', E('swing_active', { n: 1 })], ['swing_active_2', E('swing_active', { n: 2 })], ['swing_active_3', E('swing_active', { n: 3 })],
+  ['swing_hit_1', E('swing_hit', { k: 'light', n: 12 }), { hit: 1 }], ['swing_hit_2', E('swing_hit', { k: 'light', n: 12 }), { hit: 2 }], ['swing_hit_3', E('swing_hit', { k: 'third', n: 20 }), { hit: 3 }],
+  ['mow', E('mow', { n: 10 })],
+  ['fire', E('fire', { n: 3, d: 7 })],
+  ['dry', E('dry')],
+  ['shell_third', E('shell', { n: 1, d: 1, k: 'hit' })], ['shell_whole', E('shell', { n: 3, d: 1, k: 'hit' })], ['shell_parry', E('shell', { n: 6, d: 3, k: 'parry' })],
+  ['shove', E('shove')], ['shove_hit', E('shove_hit', { x: 200, y: 100, id: 0, n: 0 })], ['shove_hit_wall', E('shove_hit', { x: 200, y: 100, id: 0, d: 1 })],
+  ['player_hurt', E('player_hurt', { n: 1, d: 5, k: 'shot' })], ['player_die', E('player_die')],
+  ['pellet_hit', E('pellet_hit', { x: 220, y: 100, id: 0, n: 5, d: 1 })],
+  ['powder_1', E('powder', { x: 220, y: 100, id: 0, n: 1, d: 1 })], ['powder_3', E('powder', { x: 220, y: 100, id: 0, n: 3, d: 1 })],
+  ['spark', E('spark', { x: 220, y: 100, k: 'swing', d: 1 })],
+  ['detonate_1', E('detonate', { x: 220, y: 100, n: 1, d: 1 })], ['detonate_3', E('detonate', { x: 220, y: 100, n: 3, d: 1 })], ['detonate_3_d6', E('detonate', { x: 220, y: 100, n: 3, d: 6 })],
+  ['cloud_blast', E('cloud_blast', { x: 220, y: 100, r: 30, d: 1 })],
+  ['ignite', E('ignite', { x: 200, y: 120, n: 30 })], ['burnout', E('burnout', { x: 200, y: 120, n: 20 })],
+  ['shot_hard', E('shot', { x: 260, y: 100, k: 'hard', r: 4 })], ['shot_gold', E('shot', { x: 260, y: 100, k: 'gold', r: 4 })],
+  ['shot_end_spent', E('shot_end', { x: 200, y: 100, n: 0 })], ['shot_end_wall', E('shot_end', { x: 200, y: 100, n: 1 })],
+  ['slug_hit', E('slug_hit', { x: 250, y: 100, id: 0, n: 30 })],
+  ['mote', E('mote')],
+  ['enemy_tell', E('enemy_tell', { x: 260, y: 100, id: 0, n: 39, d: 23 })],
+  ['enemy_lock', E('enemy_lock', { x: 160, y: 120, id: 0 })],
+  ['enemy_fire', E('enemy_fire', { x: 260, y: 100, id: 0, n: 3 })],
+  ['enemy_hurt', E('enemy_hurt', { x: 250, y: 100, id: 0, n: 12, k: 'light' })],
+  ['enemy_stun', E('enemy_stun', { x: 250, y: 100, id: 0, n: 60 })],
+  ['enemy_die', E('enemy_die', { x: 250, y: 100, id: 0, k: 'surveyor' })],
+  ['prop_hit', E('prop_hit', { x: 200, y: 100, id: 0, n: 12 })],
+  ['pitch', E('pitch', { x: 260, y: 100 })],
+  ['clear', E('clear', { x: 160, y: 120 })],
+  ['parry', E('parry', { x: 170, y: 110, k: 'swing' })],
+];
+/** the sim stand-in the cases and the demo play against */
+export const LISTENER = { x: 160, y: 120 };
+export const SIM = { enemies: [{ x: 260, y: 100 }, { x: 230, y: 150 }, { x: 280, y: 140 }] };
+
+/** burst cases: a list of [seconds, event]. Checked for the voice budget and the pre-ceiling peak. */
+const atTick = (s, ev) => [s, { ...ev, tick: Math.round(s * 60) }];
+export const BURSTS = {
+  burst_pellets: [atTick(0, E('fire', { n: 2, d: 7 })), ...Array.from({ length: 7 }, (_, i) => atTick(0.05, E('pellet_hit', { x: 230 + i * 3, y: 100 + (i % 3) * 8, id: i % 3, n: 5, d: 1 })))],
+  burst_ignite: Array.from({ length: 30 }, (_, i) => atTick(i / 60, E('ignite', { x: 200 + i, y: 120, n: 1 + (i % 4) }))),
+  burst_chain: Array.from({ length: 6 }, (_, d) => Array.from({ length: 4 }, (_, j) => atTick((d * 4) / 60, E(j ? 'cloud_blast' : 'detonate', { x: 220 + j * 12, y: 100 + d * 6, n: 3, d: d + 1 })))).flat(),
+  burst_everything: CASES.map(([, ev]) => atTick(0, ev)),
+};
+
+/** ~12 s of a scripted fight for demo.wav: [seconds, event] plus world moves */
+export function demoScript() {
+  const s = [], at = (t, type, f) => s.push(atTick(t, E(type, f)));
+  for (let k = 0, t = 0.3; t < 1.0; t += 0.27, k++) at(t, 'step', { k: k & 1 ? 'grass' : 'turf', n: k & 1 });
+  at(1.0, 'enemy_tell', { x: 260, y: 100, id: 0, n: 39, d: 60 + 23 });
+  at(1.0 + 23 / 60, 'enemy_lock', { x: 160, y: 120, id: 0 });
+  at(1.65, 'enemy_fire', { x: 260, y: 100, id: 0, n: 3 });
+  at(1.65, 'shot', { x: 258, y: 98, k: 'hard', r: 4 }); at(1.65, 'shot', { x: 258, y: 102, k: 'hard', r: 4 }); at(1.65, 'shot', { x: 258, y: 100, k: 'gold', r: 4 });
+  at(1.95, 'roll', {});
+  at(2.3, 'swing', { n: 1 }); at(2.37, 'swing_active', { n: 1 });
+  at(2.4, 'parry', { x: 172, y: 112, k: 'swing' }); at(2.4, 'shot_end', { x: 172, y: 112, n: 4 }); at(2.4, 'shell', { n: 3, d: 3, k: 'parry' }); at(2.4, 'freeze', { n: 1, k: 'parry' });
+  at(2.78, 'slug_hit', { x: 258, y: 100, id: 0, n: 30 }); at(2.78, 'enemy_hurt', { x: 258, y: 100, id: 0, n: 30, k: 'slug' }); at(2.78, 'spark', { x: 258, y: 100, id: 0, k: 'slug', d: 1 }); at(2.8, 'enemy_stun', { x: 258, y: 100, id: 0, n: 60 });
+  for (let k = 0, t = 3.0; t < 3.5; t += 0.25, k++) at(t, 'step', { k: 'grass', n: k & 1 });
+  at(3.6, 'fire', { n: 2, d: 7 });
+  for (let i = 0; i < 7; i++) at(3.65, 'pellet_hit', { x: 250 + i * 4, y: 100 + (i % 3) * 20, id: i % 3, n: 5, d: 1 });
+  at(3.66, 'powder', { x: 260, y: 100, id: 0, n: 2, d: 2 }); at(3.66, 'powder', { x: 230, y: 150, id: 1, n: 1, d: 1 });
+  at(4.4, 'fire', { n: 1, d: 7 });
+  at(4.45, 'powder', { x: 260, y: 100, id: 0, n: 3, d: 1 }); at(4.45, 'powder', { x: 230, y: 150, id: 1, n: 3, d: 2 }); at(4.45, 'powder', { x: 280, y: 140, id: 2, n: 2, d: 2 });
+  at(5.1, 'swing', { n: 1 }); at(5.17, 'swing_active', { n: 1 }); at(5.2, 'swing_hit', { x: 250, y: 102, id: 0, n: 12, k: 'light' }); at(5.2, 'shell', { n: 1, d: 1, k: 'hit' }); at(5.2, 'spark', { x: 250, y: 102, id: 0, k: 'swing', d: 1 });
+  at(5.2, 'detonate', { x: 260, y: 100, id: 0, n: 3, d: 1 });
+  at(5.2 + 4 / 60, 'detonate', { x: 230, y: 150, id: 1, n: 3, d: 2 }); at(5.2 + 4 / 60, 'cloud_blast', { x: 210, y: 120, r: 30, d: 2 });
+  at(5.2 + 8 / 60, 'detonate', { x: 280, y: 140, id: 2, n: 2, d: 3 }); at(5.2 + 8 / 60, 'ignite', { x: 280, y: 140, n: 8 });
+  at(5.35, 'enemy_die', { x: 230, y: 150, id: 1, k: 'surveyor' }); at(5.42, 'enemy_die', { x: 280, y: 140, id: 2, k: 'surveyor' });
+  for (let k = 1; k < 10; k++) at(5.4 + k * 0.12, 'ignite', { x: 280 - k * 4, y: 140, n: 3 + k });
+  at(6.1, 'swing', { n: 2 }); at(6.17, 'swing_active', { n: 2 }); at(6.2, 'swing_hit', { x: 250, y: 102, id: 0, n: 12, k: 'light' }); at(6.2, 'shell', { n: 2, d: 1, k: 'hit' });
+  at(6.55, 'swing', { n: 3 }); at(6.65, 'swing_active', { n: 3 }); at(6.7, 'swing_hit', { x: 250, y: 102, id: 0, n: 20, k: 'third' }); at(6.7, 'shell', { n: 3, d: 1, k: 'hit' }); at(6.72, 'mote', {}); at(6.72, 'mow', { n: 9 });
+  at(7.4, 'shove', {}); at(7.5, 'shove_hit', { x: 250, y: 102, id: 0, n: 20, d: 1 });
+  at(8.1, 'shot', { x: 300, y: 110, k: 'hard', r: 4 }); at(8.35, 'player_hurt', { x: 160, y: 120, n: 1, d: 5, k: 'shot' }); at(8.35, 'freeze', { n: 7, k: 'hurt' });
+  at(8.9, 'dry', { x: 160, y: 120 });
+  for (let k = 0, t = 9.1; t < 9.7; t += 0.25, k++) at(t, 'step', { k: k & 1 ? 'dirt' : 'stone', n: k & 1 });
+  at(9.4, 'burnout', { x: 270, y: 140, n: 12 });
+  at(9.8, 'swing', { n: 1 }); at(9.87, 'swing_active', { n: 1 }); at(9.9, 'swing_hit', { x: 250, y: 102, id: 0, n: 12, k: 'light' });
+  at(9.9, 'enemy_die', { x: 250, y: 102, id: 0, k: 'surveyor' }); at(9.9, 'freeze', { n: 8, k: 'last' }); at(10.03, 'clear', { x: 160, y: 120 });
+  const world = [[0, 'alive', 3], [5.36, 'alive', 2], [5.43, 'alive', 1], [9.9, 'alive', 0], [5.3, 'fire', 8], [5.8, 'fire', 30], [7.5, 'fire', 45], [9.2, 'fire', 12], [10.2, 'fire', 0]];
+  return { events: s.sort((a, b) => a[0] - b[0]), world, length: 12.5 };
+}

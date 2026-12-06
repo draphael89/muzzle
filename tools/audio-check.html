@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MUZZLE audio check</title>
+<!-- Driven by tools/audio-check.mjs. Renders every sound through the real master chain in an OfflineAudioContext and measures it. -->
+<script type="module">
+import { Engine, MAX_VOICES } from '../src/audio/engine.js';
+import { SOUNDS } from '../src/audio/sounds.js';
+import { CASES, BURSTS, LISTENER, SIM, demoScript } from '../src/audio/cases.js';
+import { BAND } from '../src/audio/kit.js';
+
+const SR = 48000;
+const sounds = { ...SOUNDS };
+let hook = null, cur = null;
+const identity = (() => { const n = 4097, c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = (i / (n - 1)) * 8 - 4; return c; })();
+
+// ---- planted faults (tools/audio-check.mjs --prove): each must make exactly its own rule fail
+const PLANTS = {
+  peak: () => { hook = (e) => { e.nodes.ceiling.curve = identity; }; sounds.fire = (v, p) => { v.dest = v.gain(2, cur.nodes.parry); SOUNDS.fire(v, p); }; }, // ceiling gone + fire routed around the compressor
+  band: () => { sounds.swing_active = (v, p) => { SOUNDS.swing_active(v, p); v.osc('sine', 2400, v.env(cur.nodes.parry, 0.2, 0.005, 0.2), 0, 0.2); }; },
+  concentration: () => { sounds.parry = (v) => { v.tone('sine', 1000, 0.5, 0.0015, 0.36); v.tone('sine', 230, 0.22, 0.001, 0.035); }; },
+  silent: () => { sounds.dry = () => {}; },
+  long: () => { sounds.mow = (v, p) => { SOUNDS.mow(v, p); v.tone('sine', 300, 0.1, 0.01, 3.2); }; },
+  live: () => { window.AudioContext = undefined; window.webkitAudioContext = undefined; },
+  duck: () => { hook = (e) => { e.duckFor = () => {}; }; },
+  budget: () => { hook = (e) => { e.maxVoices = 999; }; },
+  'console-error': () => { console.error('planted fault'); },
+  'console-warn': () => { console.warn('planted fault'); },
+};
+window.setPlant = (name) => { if (!PLANTS[name]) throw new Error('no plant ' + name); PLANTS[name](); return name; };
+
+async function render(len, fill, { linear = false, ambience = false, snd = sounds } = {}) {
+  const ctx = new OfflineAudioContext(2, Math.ceil(len * SR), SR);
+  const eng = (cur = new Engine(ctx, { sounds: snd, ambience, seed: 1 }));
+  if (hook) hook(eng);
+  if (linear) eng.nodes.ceiling.curve = identity;
+  fill(eng);
+  const buf = await ctx.startRendering();
+  return { buf, stats: { ...eng.stats } };
+}
+
+// ---- analysis
+function fft(re, im) { // in place, radix 2
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = (-2 * Math.PI) / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const u = i + k, v = u + len / 2, tr = re[v] * cr - im[v] * ci, ti = re[v] * ci + im[v] * cr; re[v] = re[u] - tr; im[v] = im[u] - ti; re[u] += tr; im[u] += ti; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } }
+  }
+}
+/** energy in [lo, hi) Hz and in total, over a block (zero padded to a power of two), with an optional window */
+function spectrum(x, off, len, win) {
+  let n = 1; while (n < len) n <<= 1; const re = new Float64Array(n), im = new Float64Array(n);
+  for (let i = 0; i < len; i++) re[i] = x[off + i] * (win ? 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (len - 1)) : 1);
+  fft(re, im); let band = 0, total = 0; const lo = Math.ceil((BAND.lo * n) / SR), hi = Math.floor((BAND.hi * n) / SR);
+  for (let k = 1; k < n / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; total += p; if (k >= lo && k <= hi) band += p; }
+  return { band, total };
+}
+const dB = (e) => (e > 0 ? 10 * Math.log10(e) : -300);
+function analyse(buf) {
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, m = new Float32Array(n);
+  let peak = 0, last = -1;
+  for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (a > peak) peak = a; if (a > 0.001) last = i; m[i] = (L[i] + R[i]) / 2; } // -60 dBFS
+  const dur = (last + 1) / SR, end = Math.max(1, last + 1);
+  let sq = 0; for (let i = 0; i < end; i++) sq += m[i] * m[i];
+  const whole = spectrum(m, 0, n, false);
+  let winMax = 0; const W = 2048; for (let o = 0; o + W <= n; o += W / 2) { const s = spectrum(m, o, W, true); if (s.band > winMax) winMax = s.band; }
+  return { peakDb: 20 * Math.log10(peak || 1e-15), rmsDb: 10 * Math.log10(sq / end || 1e-30), dur, bandDb: dB(whole.band), totalDb: dB(whole.total), share: whole.total ? whole.band / whole.total : 0, winDb: dB(winMax) };
+}
+function wav64(buf) { // 16-bit stereo PCM, base64 (the header is written by the Node side)
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, out = new Uint8Array(n * 4), dv = new DataView(out.buffer);
+  for (let i = 0; i < n; i++) { dv.setInt16(i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(i * 4 + 2, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
+  let s = ''; for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000)); return btoa(s);
+}
+async function measure(len, fill, opt = {}) {
+  const a = await render(len, fill, opt), b = await render(len, fill, { ...opt, linear: true });
+  const r = analyse(a.buf), pre = analyse(b.buf).peakDb;
+  return { ...r, preDb: pre, stats: a.stats, wav: opt.wav === false ? undefined : wav64(a.buf) };
+}
+
+window.cases = () => CASES.map((c) => c[0]);
+window.bursts = () => Object.keys(BURSTS);
+window.renderCase = async (i, wav = true) => {
+  const [name, ev, extra = {}] = CASES[i];
+  return { name, ...(await measure(extra.len || 3, (e) => { if (extra.hit) e.hit = extra.hit; e.handle(ev, 0.05, LISTENER, SIM); }, { wav })) };
+};
+window.renderBurst = async (name, wav = true) => ({ name, ...(await measure(3, (e) => { for (const [s, ev] of BURSTS[name]) e.handle(ev, 0.05 + s, LISTENER, SIM); }, { wav })) });
+window.renderAmbience = async (wav = true) => ({ name: 'ambience', ...(await measure(8, (e) => { e.setAlive(0, 0); e.birds(0, 8); }, { ambience: true, wav })) });
+window.renderFireBed = async (wav = true) => ({ name: 'fire_bed', ...(await measure(3, (e) => { e.setFire(60, 0); }, { wav })) });
+window.renderDemo = async () => {
+  const D = demoScript(), line = [...D.events.map(([t, ev]) => [t, 0, ev]), ...D.world.map(([t, k, v]) => [t, 1, k, v])].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const r = await measure(D.length, (e) => {
+    let bt = 0;
+    for (const it of line) {
+      const t = it[0] + 0.2;
+      if (it[1] === 0) e.handle(it[2], t, LISTENER, SIM);
+      else if (it[2] === 'alive') { e.birds(bt, t); bt = t; e.setAlive(it[3], t); }
+      else e.setFire(it[3], t);
+    }
+    e.birds(bt, D.length);
+  }, { ambience: true });
+  return { name: 'demo', ...r };
+};
+window.live = async () => { // the shipped wrapper on a real AudioContext: unlock, a few steps of events, frames
+  const { createAudio } = await import('../src/audio/index.js'), a = createAudio({ seed: 3 });
+  a.frame(null); a.consume({ events: [CASES[0][1]] }); // before unlock: no-ops
+  a.unlock(); for (let k = 0; k < 50 && !a.ready; k++) await new Promise((r) => setTimeout(r, 20));
+  const sim = { tick: 100, events: [], player: { x: 160, y: 120 }, enemies: SIM.enemies, alive: 2, grid: { burning: 12 } };
+  for (let s = 0; s < 30; s++) { sim.tick++; sim.events = CASES.filter((_, i) => i % 30 === s).map(([, ev]) => ({ ...ev, tick: sim.tick })); a.consume(sim); if (s % 2) a.frame(sim); }
+  a.setVolume({ master: 0.8, sfx: 0.9, ambience: 0.5 }); a.mute(true); a.mute(false);
+  return { ready: a.ready, state: a.engine && a.engine.ctx.state, played: a.engine ? a.engine.stats.played : 0 };
+};
+/** the parry's duck, measured: fire alone vs fire + a parry event whose bell is emptied; RMS 20-150 ms after the parry */
+window.duckTest = async () => {
+  const rms = (b) => { const L = b.getChannelData(0), a = Math.round(0.12 * SR), z = Math.round(0.25 * SR); let q = 0; for (let i = a; i < z; i++) q += L[i] * L[i]; return 10 * Math.log10(q / (z - a)); };
+  const fireEv = CASES.find((c) => c[0] === 'fire')[1], parryEv = CASES.find((c) => c[0] === 'parry')[1], snd = { ...sounds, parry: () => {} };
+  const a = await render(0.6, (e) => e.handle(fireEv, 0.05, LISTENER, SIM), { snd }), b = await render(0.6, (e) => { e.handle(fireEv, 0.05, LISTENER, SIM); e.handle(parryEv, 0.1, LISTENER, SIM); }, { snd });
+  return rms(b.buf) - rms(a.buf);
+};
+/** sound types with no case */
+window.coverage = () => Object.keys(SOUNDS).filter((k) => !CASES.some((c) => c[1].type === k));
+window.MAX_VOICES = MAX_VOICES;
+window.ready = true;
+</script>
