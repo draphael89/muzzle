@@ -94,7 +94,14 @@ export function drawSwing(sw, aim, m = 1) {
 
 export function drawBody(p, view) {
   const b = layer(K), back = BACK.has(view), side = view === 'E', front = !back && !side;
-  if (p.ball) return stamp(K, b, p.ball.m, p.ball.at[0], p.ball.at[1], { part: P.torso, parts: GP });
+  if (p.ball) { // a whole-figure map (the wheel of the roll, the fall). What trails it or lies beside it is drawn for the cel, under it
+    const q = p.ball, t = layer(K);
+    if (p.tails && p.tails.length) drawTails(b, p.tails);
+    if (q.blade) drawCleaver(b, q.blade[0], q.blade[1]);
+    stamp(K, t, q.m, q.at[0], q.at[1], { part: P.torso, parts: GP }); over(K, b, t);
+    if (q.gun) { const g = layer(K); drawGun(g, q.gun[0], q.gun[1]); over(K, b, g, { seam: false }); }
+    return b;
+  }
   const part = (fn, { seam = true, shadow = 0 } = {}) => { const t = layer(K); fn(t); if (shadow) cast(K, b, t, shadow, LIT); over(K, b, t, { seam }); };
   // at[2] names a tilted or leaning map for this view; without one the standing map is used
   const map = (set, vset, at, id, o = {}) => part((t) => { const m = (vset && at[2] && vset[view] && vset[view][at[2]]) || set[view]; stamp(K, t, m.m, at[0] - m.ax, at[1] - (m.ay ?? 0), { part: id, parts: GP }); }, { seam: false, ...o });

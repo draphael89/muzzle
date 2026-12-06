@@ -1,7 +1,7 @@
 // Bram's motion: whole-pixel tables, typed by hand, applied to the standing poses. Every part is on its own clock.
 // hold is in sim TICKS (60 a second). The swing's phases are the sim's: wind 4 / active 5 / recover 9, and 6 / 6 / 14 for the third hit.
 import { VIEWS, STAND } from './pose.js';
-import { BALL, DOWN } from './maps.js';
+import { BALL, DOWN, PITCH } from './maps.js';
 import { VARIANT } from './figure.js';
 import { checkMap } from '../rig/index.js';
 import { K } from './kit.js';
@@ -71,12 +71,39 @@ const run = each((v, b) => (TYPED[v] && TYPED[v].run) || BOB.map((bob, i) => {
   return p;
 }));
 
-// ---- roll: tuck, four quarter turns of the wheel, rise. The wheel hops a little: nothing that rolls stays level.
-const HOP = [1, 2, 2, 1];
-const crouch = (v, b) => { const [fx, fy] = FWD[v], p = moved(b, { chest: [fx, 3 + fy], head: [fx * 2, 5 + fy * 2], paw: [fx, 2 + fy] }); p.gun = null; return p; };
+// ---- roll: dive in, four quarter turns of the wheel, rise out. The wheel hops: nothing that rolls stays level. The cleaver whirls with
+// him and the ribbons trail the scarf, so the wheel is seen to turn. The dive and the rise are different poses: in, head first and low;
+// out, coming up off bent knees with the ribbons thrown ahead.
+const HOP = [1, 3, 3, 1];
+// per quarter turn, for a wheel resting on the ground: the cleaver's grip and angle, and the ribbons (root first)
+const WHEEL = {
+  side: [
+    { blade: [[-8, -7], 165], tails: [[[3, -17], [0, -19], [-4, -19], [-7, -18], [-10, -15]], [[4, -16], [1, -18], [-3, -17]]] },
+    { blade: [[-1, -17], 255], tails: [[[8, -7], [10, -10], [10, -14], [9, -17], [7, -20]], [[8, -8], [11, -11], [12, -14]]] },
+    { blade: [[8, -10], 345], tails: [] },
+    { blade: [[6, -4], 10], tails: [[[-8, -14], [-10, -11], [-11, -8], [-11, -5], [-10, -3]], [[-7, -15], [-10, -13], [-12, -10]]] },
+  ],
+  front: [
+    { blade: [[9, -11], 300], tails: [[[2, -17], [4, -20], [5, -23], [5, -25], [4, -27]], [[-1, -17], [-2, -20], [-4, -22]]] },
+    { blade: [[9, -8], 350], tails: [[[6, -6], [9, -8], [12, -8], [14, -6], [15, -4]]] },
+    { blade: [[8, -4], 15], tails: [] },
+    { blade: null, tails: [] },
+  ],
+};
+const bent = (l, drop) => (l.k ? { ...l, hip: add(l.hip, 0, drop), k: add(l.k, 2, 1) } : { ...l, hip: add(l.hip, 0, drop), kn: [l.x + (l.x < 0 ? -2 : 2), Math.round((l.hip[1] + drop + l.y) / 2) - 1] });
+const tuck = (v, b, c, h, drop, tip) => {
+  const [fx, fy] = FWD[v], p = moved(b, { chest: [fx * c[0], c[1] + fy], head: [fx * h[0], h[1] + fy * 2], paw: [fx * c[0], c[1] - 1 + fy] });
+  p.legs = b.legs.map((l) => bent(l, drop));
+  p.tails = p.tails.map((t) => t.map((q, j) => (j === t.length - 1 ? add(q, fx * tip[0], tip[1]) : q)));
+  return p;
+};
 const roll = each((v, b) => {
-  const set = v === 'S' || v === 'N' ? BALL.front : BALL.side, order = v === 'N' ? [3, 2, 1, 0] : [0, 1, 2, 3];
-  return [crouch(v, b), ...order.map((m, i) => ({ ball: { m: set[m], at: [-7, -14 - HOP[i]] }, head: [0, -10], legs: [], tails: [] })), crouch(v, b)];
+  const face = v === 'S' || v === 'N', set = face ? BALL.front : BALL.side, extra = face ? WHEEL.front : WHEEL.side, order = v === 'N' ? [3, 2, 1, 0] : [0, 1, 2, 3], m = v === 'N' ? -1 : 1;
+  const wheel = (n, i) => {
+    const up = HOP[i], w = extra[n], at = (q) => [q[0] * m, q[1] - up];
+    return { ball: { m: set[n], at: [-9, -17 - up], blade: w.blade && [at(w.blade[0]), m < 0 ? 180 - w.blade[1] : w.blade[1]] }, head: [0, -12 - up], legs: [], tails: w.tails.map((t) => t.map(at)) };
+  };
+  return [tuck(v, b, [2, 4], [4, 7], 3, [-2, -2]), ...order.map(wheel), tuck(v, b, [1, 2], [1, 3], 2, [3, 1])];
 });
 
 // ---- the cleaver: three swings. The trunk winds back, jumps along the aim and holds; the blade is drawn for the aim itself (see figure.js),
@@ -112,12 +139,19 @@ const hurtPose = (v, b, i) => {
 };
 const hurt = each((v, b) => HURT.hold.map((_, i) => hurtPose(v, b, i)));
 
-// ---- die: the blow, the knees go, he pitches, he lands and bounces once, he lies still. Ends lower and flatter than he stood.
-const DIE = [4, 5, 6, 8, 30];
+// ---- die: the blow, the knees go, he pitches onto his paws, lands and bounces once, settles, lies still. Ends lower and flatter than he
+// stood. The cleaver leaves his paw as he pitches and lies where it fell; the gun ends on the ground in front of him. Every view falls the
+// same way, toward +x (the west side mirrors it).
+const DIE = [3, 4, 4, 4, 8, 30];
 const die = each((v, b) => {
-  const [fx, fy] = FWD[v], sag = (c, h) => { const p = moved(b, { chest: [fx, c + fy], head: [fx * 3, h + fy * 2], paw: [fx, c + 2] }); p.gun = null; return p; };
-  const down = (lift) => ({ ball: { m: DOWN, at: [-12, -DOWN.length - lift] }, head: [8, -5], legs: [], tails: [] });
-  return [hurtPose(v, b, 0), sag(3, 5), sag(6, 10), down(1), down(0)];
+  const [fx, fy] = FWD[v], sag = (c, h) => { const p = moved(b, { chest: [fx, c + fy], head: [fx * 3, h + fy * 2], paw: [fx, c + 2] }); p.legs = b.legs.map((l) => bent(l, 2)); return p; };
+  const lying = (m, lift, o) => ({ ball: { m, at: [-(m[0].length >> 1), -m.length - lift], blade: o.blade, gun: o.gun }, head: [8, -6 - lift], legs: [], tails: o.tails });
+  return [hurtPose(v, b, 0), sag(3, 5),
+    lying(PITCH, 0, { blade: [[18, -17], 300], gun: [[6, -3], 30], tails: [[[3, -13], [1, -17], [-2, -20], [-4, -22], [-5, -24]], [[4, -12], [3, -16], [1, -19]]] }),
+    lying(DOWN, 2, { blade: [[13, 0], 25], gun: [[-7, 0], 0], tails: [[[3, -8], [2, -12], [0, -15], [-3, -17], [-5, -18]], [[4, -8], [4, -12], [2, -14]]] }),
+    lying(DOWN, 0, { blade: [[9, 3], 8], gun: [[-7, 1], 0], tails: [[[3, -6], [1, -9], [-2, -10], [-5, -9], [-7, -7]], [[4, -6], [3, -9], [1, -10]]] }),
+    lying(DOWN, 0, { blade: [[9, 3], 8], gun: [[-7, 1], 0], tails: [[[3, -5], [0, -7], [-3, -7], [-6, -5], [-8, -3]], [[3, -4], [1, -6], [-2, -5]]] }),
+  ];
 });
 
 const cels = (holds) => holds.map((hold) => ({ hold }));
