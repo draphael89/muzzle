@@ -5,19 +5,19 @@ import { K, P, KEEP, GP } from './kit.js';
 import { HEAD, TORSO, COLLAR, HAND, STUB, FOOTS, FOOTF } from './maps.js';
 import { BACK } from './pose.js';
 
-/** tilted heads and leaning torsos by view, filled by clips.js from the view files (views/<view>.js HEADS, TORSOS) */
-export const VARIANT = { head: {}, torso: {} };
+/** a view's own tilted heads, leaning torsos and paws, filled by clips.js from the view files (views/<view>.js HEADS, TORSOS, FEET) */
+export const VARIANT = { head: {}, torso: {}, foot: {} };
 const LIMBS = new Set([P.legF, P.legN, P.armF, P.armN]);
 const LIT = new Set([...LIMBS, P.collar, P.tail, P.blade, P.gun]); // parts the jaw's cast shadow never darkens
 
 function drawLeg(t, l, view) {
-  const far = !!l.far, part = far ? P.legF : P.legN, lit = far ? 'k' : 'f';
+  const far = !!l.far, part = far ? P.legF : P.legN, lit = far ? 'k' : 'f', own = VARIANT.foot[view] && VARIANT.foot[view][l.f];
   if (l.k) { // profile: hip, knee, ankle, thick at the hip, and a paw that meets the ground the way the pose says (l.f)
-    const foot = FOOTS[l.f || 'flat'];
+    const foot = own || FOOTS[l.f || 'flat'];
     limb(K, t, [l.hip, l.k, [l.a[0], l.a[1] + 1]], [2.6, 2.3, 1.8], [2.6, 2.2, 1.7], lit, far ? null : 'k', part, 1.2);
     stamp(K, t, foot.m, l.a[0] + foot.at[0], l.a[1] + foot.at[1], { far, part: P.paw });
   } else { // front and back: the leg down to the paw map (through a knee when the pose gives one), sole row on y - 1
-    const m = FOOTF[BACK.has(view) ? 'back' : 'front'][l.f || 'front'], w = m[0].length, top = [l.x + 0.5, l.y - m.length - 0.5];
+    const m = own || FOOTF[BACK.has(view) ? 'back' : 'front'][l.f || 'front'], w = m[0].length, top = [l.x + 0.5, l.y - m.length - 0.5];
     limb(K, t, l.kn ? [l.hip, l.kn, top] : [l.hip, top], l.kn ? [2.6, 2.5, 2.3] : [2.6, 2.4], l.kn ? [2.6, 2.5, 2.3] : [2.6, 2.4], lit, far ? null : 'k', part, 1.3);
     stamp(K, t, m, l.x - (w >> 1), l.y - m.length, { far, part: P.paw, mirror: l.mirror });
   }

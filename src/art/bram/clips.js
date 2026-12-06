@@ -5,14 +5,18 @@ import { BALL, DOWN } from './maps.js';
 import { VARIANT } from './figure.js';
 import { checkMap } from '../rig/index.js';
 import { K } from './kit.js';
-import * as VE from './views/e.js';
 import * as VS from './views/s.js';
+import * as VSE from './views/se.js';
+import * as VE from './views/e.js';
+import * as VNE from './views/ne.js';
+import * as VN from './views/n.js';
 
-/** whole typed poses by view and clip (the second pass). A view without one falls back to the offset tables below, on the same beat */
-const TYPED = { E: VE, S: VS };
-for (const [v, m] of Object.entries(TYPED)) { // a view's own tilted heads and leaning torsos, checked against the kit's tones
-  VARIANT.head[v] = m.HEADS || {}; VARIANT.torso[v] = m.TORSOS || {};
+/** whole typed poses by view and clip (the second pass). A clip a view has not typed falls back to the offset tables below, on the same beat */
+const TYPED = { S: VS, SE: VSE, E: VE, NE: VNE, N: VN };
+for (const [v, m] of Object.entries(TYPED)) { // a view's own tilted heads, leaning torsos and paws, checked against the kit's tones
+  VARIANT.head[v] = m.HEADS || {}; VARIANT.torso[v] = m.TORSOS || {}; VARIANT.foot[v] = m.FEET || {};
   for (const [k, q] of Object.entries({ ...VARIANT.head[v], ...VARIANT.torso[v] })) checkMap(K, `${v} ${k}`, q.m);
+  for (const [k, q] of Object.entries(VARIANT.foot[v])) checkMap(K, `${v} paw ${k}`, q.m || q);
 }
 
 const add = (q, dx = 0, dy = 0) => [q[0] + dx, q[1] + dy];
