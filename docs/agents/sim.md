@@ -93,12 +93,15 @@ emitted.
 | `dry` | fire pressed with no shell. x,y |
 | `shell` | shells gained. n = thirds of a shell now, d = thirds gained, k = hit/parry |
 | `pellet_hit` | a pellet struck an enemy. id, n = damage, d = powder stacks now |
-| `powder` | powder stacks changed on a body. id, n = stacks now, d = stacks added |
+| `powder` | powder stacks changed on a body. id, n = stacks now, d = stacks added (negative when cleared) |
+| `powder_clear` | (round 3) a body's powder was taken off by anything but a detonation: it died, or the room was cleared (the dummy). id = enemy index, x,y, n = stacks lost. Comes after a `powder` with d = -n |
 | `shove` | the shove starts. dir |
 | `shove_hit` | the shove struck an enemy. id, n = damage, d = 1 if it was driven into a wall |
 | `roll_end` | a roll ended or was cancelled into a move. n = tick it ended on |
 | `hurt_grace` | Bram is standing in fire and the grace is running out. n = ticks in fire, d = grace |
-| `player_hurt` | Bram lost health. x,y, dir = from, n = pips lost, d = health left, k = shot/fire, r = warning ticks (fairness) |
+| `player_hurt` | Bram was hit. x,y, dir = from, n = pips lost (0 in a safe room at 1 health), d = health left, k = shot/fire, r = warning ticks (fairness) |
+| `interact` | (round 3) E pressed near a prop: the nearest whose centre is within `sim.interactR` (34) px of Bram's feet. id = index into `room.props`, k = prop type, x,y = prop centre. The pitcher switches itself on it |
+| `exit` | (round 3) Bram's feet entered an exit rect while `sim.canLeave`. Once on the step it becomes true, again only after he leaves it. id = index into `room.exits`, k = `to`, x,y = feet |
 | `player_die` | Bram reached 0 health. x,y |
 | `cloud` | a smoke cloud appeared. id = zone index, x,y, r = radius now, n = life, k = blunderbuss/surveyor |
 | `cloud_end` | a smoke cloud faded without being blasted. id = zone index, x,y |

@@ -5,7 +5,7 @@
 //   node tools/proof-combat.mjs --perf                      step-time p50/p95/p99 for a three-Surveyor fight with fire on the floor
 //   node tools/proof-combat.mjs --strip out.png --seed N --bot circuit [--foes 3]   a film strip of one fight
 import fs from 'node:fs';
-import { playFight, BOTS } from './bots/index.mjs';
+import { playFight, BOTS, closeVolley } from './bots/index.mjs';
 import { Rng } from '../src/core/rng.js';
 import { Img } from '../src/art/tools/png.mjs';
 import { CS } from '../src/game/grid.js';
@@ -163,6 +163,30 @@ if (want('q3') || !ONLY) {
   const dm = [med(A) - med(B), out[50], out[1950]];
   console.log(`    reader - melee_only, median kill ticks (paired bootstrap): ${fci(dm, 0)}  -> reader faster: ${dm[2] < 0 ? 'YES' : dm[0] < 0 ? 'point only' : 'NO'}`);
   R.sv = { dm, volleys: Object.fromEntries(Object.keys(sets).map((b) => [b, sets[b].filter((x) => x.volleys >= 2).length / N])) };
+}
+
+// the crowded volley at close range (round 3): a melee bot standing 20 / 30 / 45 px off swings N ticks after enemy_lock. Met = a perfect
+// parry or a scuffed block (and so not hit by the gold orb). One volley per seed; same seeds for every N and range.
+{
+  console.log('\nCP  close-range crowded volley: the gold orb met (perfect or scuffed, not hit) when the swing lands N ticks after the lock flash');
+  const seeds = seedsFor(3131), ranges = [20, 30, 45], rows = [];
+  for (let n = 6; n <= 26; n += 2) {
+    const row = { N: n };
+    for (const range of ranges) {
+      const c = { perfect: 0, scuff: 0, hit: 0, miss: 0, none: 0 }; let hard = 0, jm = 0;
+      for (const seed of seeds) { const v = closeVolley({ seed, range, N: n, content: CONTENT }); c[v.out]++; if (v.hard) hard++; const w = closeVolley({ seed, range, N: n, jitter: 3, content: CONTENT }); if (w.out === 'perfect' || w.out === 'scuff') jm++; }
+      row[range] = { met: wilson(c.perfect + c.scuff, N), perfect: wilson(c.perfect, N), jmet: wilson(jm, N), c, hard: hard / N };
+    }
+    rows.push(row);
+    console.log(`    N ${pad(n, 3)} ` + ranges.map((r) => `${r} px: met ${pad(pct(row[r].met), 13)} perfect ${pad(pct(row[r].perfect), 13)} met at jitter 3 ${pad(pct(row[r].jmet), 13)} hard orb hit ${pad((row[r].hard * 100).toFixed(0) + '%', 5)}`).join(' | '));
+  }
+  // best N: met at every range first, then met with the human timing error (jitter 3), then perfect
+  const mn = (r, k) => Math.min(...ranges.map((x) => r[x][k][0])), score = (r) => mn(r, 'met') * 1e6 + mn(r, 'jmet') * 1e3 + mn(r, 'perfect');
+  const best = rows.slice().sort((a, b) => score(b) - score(a))[0], okN = rows.filter((r) => ranges.every((x) => r[x].met[0] >= 0.9)).map((r) => r.N);
+  console.log(`    best N ${best.N}: ` + ranges.map((x) => `${x} px met ${pct(best[x].met)}, perfect ${pct(best[x].perfect)}`).join('; ') + `   mark >= 90% at every range: ${ranges.every((x) => best[x].met[0] >= 0.9) ? 'PASS' : 'FAIL'}`);
+  console.log(`    N meeting the mark at all three ranges: ${okN.join(', ') || 'none'}`);
+  console.log(`    best N with jitter 3 (sd ticks): met ${ranges.map((x) => `${x} px ${pct(best[x].jmet)}`).join(', ')}`);
+  R.cp = { best: best.N, okN, rows: rows.map((r) => ({ N: r.N, ...Object.fromEntries(ranges.map((x) => [x, { met: r[x].met, perfect: r[x].perfect, jmet: r[x].jmet, hard: r[x].hard }])) })) };
 }
 
 // fire (round 2): the patch front, and the masher's fire hits against round 1 on the same seeds

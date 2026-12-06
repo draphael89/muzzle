@@ -69,6 +69,7 @@ function shapeCheck(C) {
   eq(C.hedge_cleaver.swings.map((s) => s.wind + s.active + s.recover).join(), '18,18,26', 'swing lengths');
   eq([C.bram.roll.ticks, C.bram.shove.ticks, K.plant, K.aim, K.fireTicks, K.rest, K.stun, K.dieTicks].join(), '16,10,12,39,8,50,60,30', 'fixed clip lengths');
   eq(C.bram.run.stepAt.every((k) => k >= 1 && k <= C.bram.run.cycle), true, 'stepAt inside the run cycle');
+  need(C.fire.playerGrace < C.fire.burnMax, `fire grace ${C.fire.playerGrace} >= the longest burn ${C.fire.burnMax}: standing in fire could never hurt`);
   return `${bramClips.length} Bram clips, ${Object.keys(K.clips).length} Surveyor clips`;
 }
 group('content shape', (fault) => shapeCheck(makeContent(fault)), [
@@ -76,6 +77,7 @@ group('content shape', (fault) => shapeCheck(makeContent(fault)), [
   { name: 'roll 17 but its clip says 16', fault: (c) => { c.bram.roll.ticks = 17; } },
   { name: 'aim retimed without its clip', fault: (c) => { c.surveyor.aim = 40; } },
   { name: 'swing 3 clip renamed', fault: (c) => { c.hedge_cleaver.swings[2].clip = 'swingC'; } },
+  { name: 'fire grace outlasts every cell (150)', fault: { fire: { playerGrace: 150 } } },
 ]);
 
 // 2b. anim: the clip each state reports, t counts ticks inside it (loops unwrapped), and footsteps fall on bram.run.stepAt
@@ -397,7 +399,7 @@ function fireCheck(fault) {
   { // spread: a lone lit cell's 4 neighbours catch between spreadMin and spreadMax ticks after it, and both ends occur (wheel not clamping)
     const seen = new Set();
     for (let seed = 1; seed <= 25; seed++) {
-      const sim = mk(fault, { seed, room: fireRoom(null) }), g = sim.grid, i = 20 * g.cw + 30; lightDisc(sim, 30 * 4 + 2, 20 * 4 + 2, 1);
+      const sim = mk(fault, { seed, room: fireRoom(null) }), g = sim.grid, i = 20 * g.cw + 30; if (fault && fault.spreadPatch) fault.spreadPatch(sim); lightDisc(sim, 30 * 4 + 2, 20 * 4 + 2, 1);
       let lit = -1; const nb = [i - 1, i + 1, i - g.cw, i + g.cw], at = [-1, -1, -1, -1];
       for (let k = 0; k < 30; k++) { sim.step(I(sim)); if (lit < 0 && g.state[i] >= CS.BURN) lit = sim.tick; nb.forEach((j, q) => { if (at[q] < 0 && g.state[j] >= CS.BURN) at[q] = sim.tick; }); }
       for (const t of at) { need(t > 0, 'a neighbour never caught'); const dly = t - lit; seen.add(dly); need(dly >= F.spreadMin && dly <= F.spreadMax, `spread delay ${dly} outside ${F.spreadMin}-${F.spreadMax}`); }
@@ -414,8 +416,10 @@ function fireCheck(fault) {
 group('fire', fireCheck, [
   { name: 'spread draws from another source now and then (patched rng)', fault: { patch: (sim) => { const r = new Rng(99, 'x'); let n = 0; const o = sim.rng.grid.int.bind(sim.rng.grid); sim.rng.grid.int = (a, b) => (++n % 50 === 0 ? r.int(a, b) : o(a, b)); } } },
   { name: 'burns too long (151-200)', fault: { fire: { burnMin: 151, burnMax: 200 } } },
-  { name: 'spread 3-8', fault: { fire: { spreadMin: 3 } } },
-  { name: 'spread 4-7', fault: { fire: { spreadMax: 7 } } },
+  { name: 'spread 7-15', fault: { fire: { spreadMin: 7 } } },
+  { name: 'spread 8-14', fault: { fire: { spreadMax: 14 } } },
+  { name: 'the wheel silently clamps the longest delay (15 -> 14), as the 8-slot wheel did in round 2', fault: { spreadPatch: (sim) => { sim.grid.maxDelay = 14; } } },
+  { name: 'a wheel too small for spreadMax (makeGrid must refuse it)', fault: (c) => { c.fire.spreadMax = 16; } },
   { name: 'barrier made of grass (a check that cannot see a breach fails here)', fault: { barrierGrass: true }, custom: (fault) => { const r = burnStrip(null, 7, null), g2 = r.sim.grid; let right = 0; for (let cy = 16; cy < 24; cy++) for (let cx = 38; cx < 56; cx++) if (g2.state[cy * g2.cw + cx] === CS.ASH) right++; eq(right, 0, 'grass column stops the fire'); } },
 ]);
 
@@ -488,7 +492,21 @@ function surveyorCheck(fault) {
   // its own orb, struck back, stuns it
   const s3 = mk(fault, { room: openRoom() }); const e3 = s3.spawn('surveyor', 300, 190); const o = spawnShot(s3, 'gold', s3.player.x + 34, s3.player.y - 10, Math.PI, 1.7, 4, false, e3);
   const l3 = steps(s3, 120, (s, k) => I(s, { swing: k === 0 })); const st = first(l3, 'enemy_stun'); need(st, 'no stun'); eq(st.n, K.stun, 'stun ticks');
-  return `plant ${K.plant} aim ${K.aim} (lock ${K.lockAt}) rest ${K.rest}, token ${ref.sim.tokens.aim}`;
+  // crowded (round 3): Bram held inside keepMin; it backs away while it waits, then plants where it stands after `crowd` move ticks in a
+  // row and runs its normal volley; the orbs start no nearer than lensNear to his chest
+  { const s4 = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), e4i = s4.spawn('surveyor', 200, 200), e4 = s4.enemies[e4i]; let firstIn = -1, plantAt = -1, backing = 0, waited = 0, orbs = [];
+    for (let k = 0; k < 400 && orbs.length < K.orbs.n; k++) {
+      const p = s4.player, dx = e4.x - p.x, dy = e4.y - p.y, d = Math.sqrt(dx * dx + dy * dy), chase = d > 30 && e4.state === 'move';
+      const x0 = e4.x, y0 = e4.y, ev = s4.step(I(s4, { mx: chase ? Math.sign(Math.round(dx / d * 2)) : 0, my: chase ? Math.sign(Math.round(dy / d * 2)) : 0, ax: e4.x, ay: e4.y - 10 }));
+      if (e4.state === 'move' && e4.t > 1) { waited++; const nd = Math.sqrt((e4.x - p.x) ** 2 + (e4.y - p.y) ** 2), od = Math.sqrt((x0 - p.x) ** 2 + (y0 - p.y) ** 2); if (nd > od) backing++; }
+      if (firstIn < 0 && e4.state === 'move' && e4.crowd === 1) firstIn = s4.worldSteps;
+      for (const q of ev) { if (q.type === 'enemy_state' && q.id === e4i && q.k === 'plant' && plantAt < 0) plantAt = s4.worldSteps; if (q.type === 'shot') { const sh = s4.shots[q.id]; orbs.push({ k: q.k, d: Math.sqrt((sh.x - sh.vx - p.x) ** 2 + (sh.y - sh.vy - (p.y - 10)) ** 2) }); } }
+    }
+    need(plantAt > 0, 'a crowded Surveyor never planted'); eq(plantAt - firstIn, K.crowd - 1, 'plants on its crowd-th move tick in a row with Bram inside keepMin');
+    need(e4.crowded, 'the plant is marked crowded'); need(backing >= waited * 0.8, `it backs away while it waits (${backing} of ${waited} ticks)`);
+    eq(orbs.length, K.orbs.n, 'a full volley from a crowded plant'); eq(orbs[1].k, 'gold', 'the centre one is gold');
+    for (const o of orbs) need(o.d >= K.lensNear - 1e-6, `an orb started ${o.d.toFixed(1)} px from Bram's chest, nearer than lensNear ${K.lensNear}`); }
+  return `plant ${K.plant} aim ${K.aim} (lock ${K.lockAt}) rest ${K.rest}, token ${ref.sim.tokens.aim} held ${K.tokenHold}, crowd ${K.crowd}, lens near ${K.lensNear}`;
 }
 group('surveyor', surveyorCheck, [
   { name: 'two tokens', fault: { sim: { tokens: { aim: 2 } } } },
@@ -497,6 +515,107 @@ group('surveyor', surveyorCheck, [
   { name: 'stun 50', fault: { surveyor: { stun: 50 } } },
   { name: 'token released on firing (tokenHold 0)', fault: { surveyor: { tokenHold: 0 } } },
   { name: 'token held 30', fault: { surveyor: { tokenHold: 30 } } },
+  { name: 'token released when the rest ends (a hold capped at fireTicks + rest)', fault: (c) => { c.surveyor.tokenHold = c.surveyor.fireTicks + c.surveyor.rest; } },
+  { name: 'never plants crowded (crowd 0)', fault: { surveyor: { crowd: 0 } } },
+  { name: 'crowd 30', fault: { surveyor: { crowd: 30 } } },
+  { name: 'orbs start at the lens however close Bram is (lensNear 0)', fault: { surveyor: { lensNear: 0 } } },
+]);
+
+// 11b. the crowded volley at close range can be struck: a melee bot that swings CLOSE_N ticks after enemy_lock, standing 20, 30 or 45 px
+// off, meets the gold orb (perfect or scuffed, never hit by it) in at least 90% of volleys, and a perfect parry is possible at every range
+// (round 3). CLOSE_N was chosen on these seeds (tune); the proof (section CP) sweeps N on held-out seeds.
+import { closeVolley } from './bots/index.mjs';
+const CLOSE_N = 16;
+function closeCheck(fault) {
+  const out = [];
+  for (const range of [20, 30, 45]) {
+    const c = { perfect: 0, scuff: 0, hit: 0, miss: 0, none: 0 };
+    for (let s = 0; s < 30; s++) c[closeVolley({ seed: 1000 + s, range, N: CLOSE_N, content: fault }).out]++;
+    const met = c.perfect + c.scuff;
+    need(met >= 27, `range ${range}: met ${met} of 30 gold orbs at N ${CLOSE_N} (perfect ${c.perfect}, scuffed ${c.scuff}, hit ${c.hit}, flew past ${c.miss}, no volley ${c.none})`);
+    let can = c.perfect > 0; for (let N = 8; N <= 24 && !can; N++) can = closeVolley({ seed: 1000, range, N, content: fault }).out === 'perfect';
+    need(can, `range ${range}: no N from 8 to 24 lands a perfect parry`);
+    out.push(`${range} px ${met}/30 (${c.perfect} perfect)`);
+  }
+  return `N ${CLOSE_N}: ` + out.join(', ');
+}
+group('close parry', closeCheck, [
+  { name: 'orbs start at the lens (lensNear 0): no perfect at 20 or 30 px', fault: { surveyor: { lensNear: 0 } } },
+  { name: 'lensNear 20: still past the band', fault: { surveyor: { lensNear: 20 } } },
+  { name: 'a crowded Surveyor never plants (crowd 0)', fault: { surveyor: { crowd: 0 } } },
+]);
+
+// 11c. the yard and the room (round 3): interact near a prop, the pitcher switches itself, exits, the safe room, sim.alive
+function yardRoom() { const r = openRoom(); r.props.push({ type: 'barrel', x: 100, y: 120 }, { type: 'pitcher', x: 300, y: 200 }, { type: 'dummy', x: 420, y: 120 }); r.exits.push({ x: 480, y: 250, w: 40, h: 40, to: 'timberline' }); return r; }
+function yardCheck(fault) {
+  const f = typeof fault === 'object' && fault && !fault.sim && !fault.surveyor ? fault : {}, over = f.over;
+  const R = ref.sim.interactR;
+  { // interact: the nearest prop within interactR of the feet answers; id = room.props index, k = type; the pitcher switches itself
+    const room = yardRoom(), sim = createSim({ seed: 1, room, content: over, props: { dummy: true } }); // the pitcher has a body, switched off
+    if (f.patch) f.patch(sim);
+    need(sim.pitcher && sim.pitcher.prop === 1, 'the pitcher knows its prop index');
+    const pr = room.props[1]; sim.player.x = pr.x + R - 1; sim.player.y = pr.y;
+    let ev = sim.step(I(sim, { interact: true })); if (f.after) f.after(sim, ev);
+    const it = ev.find((e) => e.type === 'interact'); need(it, 'no interact event at ' + (R - 1) + ' px'); eq(it.id, 1, 'interact id = room.props index'); eq(it.k, 'pitcher', 'interact k = prop type');
+    eq(sim.pitcher.on, true, 'the pitcher switched itself on'); ev = sim.step(I(sim, { interact: true })); if (f.after) f.after(sim, ev); eq(sim.pitcher.on, false, 'and off again');
+    sim.player.x = pr.x + R + 2; ev = sim.step(I(sim, { interact: true })); eq(ev.some((e) => e.type === 'interact'), false, `no interact at ${R + 2} px`);
+    sim.player.x = room.props[0].x + 5; sim.player.y = room.props[0].y; ev = sim.step(I(sim, { interact: true })); const b = ev.find((e) => e.type === 'interact'); need(b && b.id === 0 && b.k === 'barrel', 'a barrel answers too'); eq(sim.pitcher.on, false, 'the barrel does not switch the pitcher');
+    // a press on a held world is not lost
+    sim.player.x = pr.x; sim.player.y = pr.y + 10; sim.fx.freeze = 5; ev = sim.step(I(sim, { interact: true })); need(ev.some((e) => e.type === 'interact'), 'interact pressed during a world freeze was lost'); eq(sim.pitcher.on, true, 'the pitcher switched during the freeze');
+  }
+  { // exit: once when the feet enter while canLeave; not while locked; again after stepping out and in; the sim opens a fight room on clear
+    const room = yardRoom(), sim = createSim({ seed: 1, room, content: over, props: { dummy: false, pitcher: false } }); if (f.patch) f.patch(sim);
+    const X = room.exits[0], at = (x, y) => { sim.player.x = x; sim.player.y = y; return sim.step(I(sim)).filter((e) => e.type === 'exit'); };
+    eq(sim.canLeave, true, 'canLeave by default');
+    eq(at(X.x - 3, X.y + 10).length, 0, 'no exit outside the rect');
+    let ex = at(X.x + 2, X.y + 10); eq(ex.length, 1, 'an exit when the feet enter'); eq(ex[0].k, 'timberline', 'exit k = to'); eq(ex[0].id, 0, 'exit id = room.exits index');
+    eq(at(X.x + 6, X.y + 12).length, 0, 'once, not every tick'); eq(at(X.x - 3, X.y + 10).length, 0, 'stepping out'); eq(at(X.x + 2, X.y + 10).length, 1, 'again after stepping out and in');
+    at(X.x - 3, X.y + 10); sim.canLeave = false; const ei = sim.spawn('surveyor', 200, 100); eq(at(X.x + 2, X.y + 10).length, 0, 'no exit while the room is locked');
+    sim.hit(ei, 999, 'pellet'); let seen = 0; for (let k = 0; k < 20; k++) seen += at(X.x + 2, X.y + 10).length;
+    eq(sim.over, 'clear', 'the fight cleared'); eq(sim.canLeave, true, 'the sim opens the room on clear'); eq(seen, 1, 'the exit answers once when the room opens');
+  }
+  { // the safe room: a hit at 1 health plays out in full (event, freeze, immunity) and takes nothing; at 2 health a hit still costs 1
+    const room = openRoom(); room.safe = true; const sim = createSim({ seed: 1, room, content: over, props: { dummy: false, pitcher: false }, loadout: { hp: 2 } }); if (f.patch) f.patch(sim);
+    const hitNow = () => { const s = spawnShot(sim, 'hard', sim.player.x, sim.player.y - 10, 0, 0, 4, false, -1); s.vx = s.vy = 0; s.warn = 99; const ev = []; for (let k = 0; k < 12; k++) for (const e of sim.step(I(sim))) ev.push({ ...e }); return ev; };
+    let ev = hitNow(); let h = ev.find((e) => e.type === 'player_hurt'); need(h, 'no hurt at 2'); eq(h.n, 1, 'a hit at 2 health costs 1'); eq(sim.player.hp, 1, 'health 1');
+    sim.player.immune = 0; ev = hitNow(); h = ev.find((e) => e.type === 'player_hurt'); need(h, 'the hit at 1 health still plays out (player_hurt)'); eq(h.n, 0, 'n = 0 at 1 health'); eq(sim.player.hp, 1, 'never the last pip'); eq(sim.over, null, 'not dead');
+    need(ev.some((e) => e.type === 'freeze' && e.k === 'hurt'), 'the hurt freeze plays'); need(sim.player.immune > 0, 'immunity after the hit');
+    const r2 = openRoom(), s2 = createSim({ seed: 1, room: r2, content: over, props: { dummy: false, pitcher: false }, loadout: { hp: 1 } }); const sh = spawnShot(s2, 'hard', s2.player.x, s2.player.y - 10, 0, 0, 4, false, -1); sh.vx = sh.vy = 0; sh.warn = 99; s2.step(I(s2)); eq(s2.over, 'dead', 'outside a safe room the last pip goes');
+  }
+  { // sim.alive: live hostile enemies, not the dummy, not one in die
+    const sim = createSim({ seed: 1, room: yardRoom(), content: over, props: { dummy: true, pitcher: false } }); if (f.patch) f.patch(sim);
+    eq(sim.alive, 0, 'the dummy is not counted'); const a = sim.spawn('surveyor', 200, 100); sim.spawn('surveyor', 250, 100); eq(sim.alive, 2, 'two Surveyors');
+    sim.hit(a, 999, 'pellet'); sim.step(I(sim)); eq(sim.enemies[a].state, 'die', 'dying'); eq(sim.enemies[a].alive, true, 'still in the pool while it dies'); eq(sim.alive, 1, 'a dying Surveyor is not counted');
+  }
+  return `interact r ${R}, exits once per entry, safe room keeps the last pip, alive`;
+}
+group('yard', yardCheck, [
+  { name: 'interact reaches 4 px further', fault: { over: { sim: { interactR: ref.sim.interactR + 4 } } } },
+  { name: 'the glue switches the pitcher too (E becomes a no-op)', fault: { after: (sim, ev) => { if (ev.some((e) => e.type === 'interact' && e.k === 'pitcher')) sim.setPitcher(!sim.pitcher.on); } } },
+  { name: 'the room forgets it is safe', fault: { patch: (sim) => { if (sim.room.safe) sim.room = { ...sim.room, safe: false }; } } },
+  { name: 'sim.alive counts the dummy', fault: { patch: (sim) => { if (sim.dummy) sim.alive++; } } },
+  { name: 'the room stays locked after the clear', fault: { patch: (sim) => { let v = true; Object.defineProperty(sim, 'canLeave', { get: () => v, set: (x) => { if (!sim.over) v = x; } }); } } },
+]);
+
+// 11d. powder taken off a body by anything but a detonation: powder_clear (id, x, y, n = stacks lost) on death and on the room's clear
+function powderClearCheck(fault) {
+  const f = fault || {};
+  { // a powdered Surveyor killed by a hit with no spark: powder_clear n = its stacks; a detonation never says powder_clear
+    const sim = mk(f.over, { room: openRoom() }), ei = sim.spawn('surveyor', 260, 190), e = sim.enemies[ei]; e.powder = 2;
+    sim.hit(ei, 999, 'pellet'); const log = []; for (let k = 0; k < 20; k++) { if (f.tamper) f.tamper(sim); for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) log.push({ ...q }); }
+    const pc = all(log, 'powder_clear'); eq(pc.length, 1, 'powder_clear on death'); eq(pc[0].id, ei, 'id'); eq(pc[0].n, 2, 'n = stacks lost'); eq(e.powder, 0, 'stacks gone');
+    const s2 = mk(f.over, { props: { dummy: true }, room: dummyRoom([[300, 150]]) }), d = s2.enemies[s2.dummy.enemy]; d.powder = 3; s2.spark(d.x, d.y - d.lift, s2.dummy.enemy);
+    const l2 = steps(s2, 6, (s) => I(s, { ax: 0, ay: 0 })); need(first(l2, 'detonate'), 'the detonation'); eq(all(l2, 'powder_clear').length, 0, 'a detonation is not a powder_clear');
+  }
+  { // the room is cleared: powder left on the dummy goes, with powder_clear
+    const sim = mk(f.over, { props: { dummy: true }, room: dummyRoom([[420, 120]]) }), d = sim.enemies[sim.dummy.enemy], ei = sim.spawn('surveyor', 260, 190); d.powder = 1;
+    sim.hit(ei, 999, 'pellet'); const log = steps(sim, 4, (s) => I(s, { ax: 0, ay: 0 })); eq(sim.over, 'clear', 'cleared');
+    const pc = all(log, 'powder_clear').find((q) => q.id === sim.dummy.enemy); need(pc, 'no powder_clear for the dummy on the clear'); eq(pc.n, 1, 'n'); eq(d.powder, 0, 'the dummy is clean');
+  }
+  return 'death and clear';
+}
+group('powder clear', powderClearCheck, [
+  { name: 'death wipes the stacks silently (round 2)', fault: { tamper: (sim) => { for (const e of sim.enemies) if (e.alive && e.state === 'die' && e.t === 0) e.powder = 0; } } },
 ]);
 
 // 12. hit-stop: longest wins, never adds, at most one new stop per 4 ticks, knockback after the stop, only his own blows stop Bram
@@ -533,6 +652,8 @@ group('hit-stop', stopCheck, [
 ]);
 
 // 13. fairness counters
+/** the fault plus cells that burn past the grace, so the grace (not a cell's burn length) decides when fire hurts */
+const longBurn = (fault) => (c) => { if (typeof fault === 'function') fault(c); else if (fault) { const m = makeContent(fault); c.fire = m.fire; c.sim = m.sim; } c.fire.burnMin = c.fire.burnMax = c.fire.playerGrace + 100; };
 function fairCheck(fault) {
   { // a shot that appears on top of Bram is unfair; one that flies 100 px is not
     const s1 = mk(fault, { room: openRoom() }); shotAt(s1, 'hard', s1.player.x, s1.player.y - 10).warn = 0; s1.step(I(s1)); eq(s1.fair.unfair, 1, 'a shot seen for 0 ticks');
@@ -540,13 +661,13 @@ function fairCheck(fault) {
     for (let k = 0; k < 90 && s2.player.hp === ref.bram.hp; k++) s2.step(I(s2)); eq(s2.player.hp, ref.bram.hp - 1, 'the far shot lands'); eq(s2.fair.unfair, 0, 'a shot seen for ~55 ticks is fair');
   }
   { // trapped: Bram in the middle of a burning field
-    const r = openRoom(); fillMat(r, 32, 32, 480, 256, MAT.GRASS); const sim = mk(fault, { room: r }); lightDisc(sim, 150, 200, 120);
-    for (let k = 0; k < 120 && sim.player.hp === ref.bram.hp; k++) sim.step(I(sim)); need(sim.player.hp < ref.bram.hp, 'fire hurt him'); eq(sim.fair.trapped, 1, 'trapped counted');
-    const r2 = openRoom(); fillMat(r2, 140, 190, 20, 20, MAT.GRASS); const s2 = mk(fault, { room: r2 }); lightDisc(s2, 150, 200, 14);
-    for (let k = 0; k < 120 && s2.player.hp === ref.bram.hp; k++) s2.step(I(s2)); need(s2.player.hp < ref.bram.hp, 'small fire hurt him'); eq(s2.fair.trapped, 0, 'open ground near: not trapped');
+    const r = openRoom(); fillMat(r, 32, 32, 480, 256, MAT.GRASS); const sim = mk(longBurn(fault), { room: r }); lightDisc(sim, 150, 200, 120);
+    for (let k = 0; k < ref.fire.playerGrace + 60 && sim.player.hp === ref.bram.hp; k++) sim.step(I(sim)); need(sim.player.hp < ref.bram.hp, 'fire hurt him'); eq(sim.fair.trapped, 1, 'trapped counted');
+    const r2 = openRoom(); fillMat(r2, 140, 190, 20, 20, MAT.GRASS); const s2 = mk(longBurn(fault), { room: r2 }); lightDisc(s2, 150, 200, 14);
+    for (let k = 0; k < ref.fire.playerGrace + 60 && s2.player.hp === ref.bram.hp; k++) s2.step(I(s2)); need(s2.player.hp < ref.bram.hp, 'small fire hurt him'); eq(s2.fair.trapped, 0, 'open ground near: not trapped');
     // grace: the first hit from fire comes after playerGrace ticks standing in it
-    const r3 = openRoom(); fillMat(r3, 140, 190, 20, 20, MAT.GRASS); const s3 = mk(fault, { room: r3 }); lightDisc(s3, 150, 200, 14); s3.step(I(s3)); s3.step(I(s3)); let n = 0;
-    while (s3.player.hp === ref.bram.hp && n < 200) { s3.step(I(s3)); n++; } eq(n + 2, ref.fire.playerGrace + 1, 'hurt on the tick after playerGrace ticks in fire');
+    const r3 = openRoom(); fillMat(r3, 140, 190, 20, 20, MAT.GRASS); const s3 = mk(longBurn(fault), { room: r3 }); lightDisc(s3, 150, 200, 14); s3.step(I(s3)); s3.step(I(s3)); let n = 0;
+    while (s3.player.hp === ref.bram.hp && n < 400) { s3.step(I(s3)); n++; } eq(n + 2, ref.fire.playerGrace + 1, 'hurt on the tick after playerGrace ticks in fire');
   }
   return `warn ${ref.sim.unfairWarn}, trapped r ${ref.fire.trappedR}`;
 }
@@ -583,7 +704,7 @@ function eventsCheck(fault) {
   const src = (fault && fault.src) || fs.readdirSync(path.join(ROOT, 'src/game')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(ROOT, 'src/game', f), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/emit\(sim, '([a-z_]+)'/g)].map((m) => m[1]));
   for (const u of used) need(u in EVENTS, `emitted but not listed: ${u}`);
-  const want = ['swing', 'swing_hit', 'mow', 'fire', 'shell', 'pellet_hit', 'powder', 'cloud', 'spark', 'detonate', 'cloud_blast', 'ignite', 'burnout', 'shot', 'shot_end', 'parry', 'slug_hit', 'roll', 'shove', 'shove_hit', 'step', 'enemy_state', 'enemy_tell', 'enemy_lock', 'enemy_fire', 'enemy_hurt', 'enemy_stun', 'enemy_die', 'player_hurt', 'player_die', 'freeze', 'prop_hit'];
+  const want = ['interact', 'exit', 'powder_clear', 'swing', 'swing_hit', 'mow', 'fire', 'shell', 'pellet_hit', 'powder', 'cloud', 'spark', 'detonate', 'cloud_blast', 'ignite', 'burnout', 'shot', 'shot_end', 'parry', 'slug_hit', 'roll', 'shove', 'shove_hit', 'step', 'enemy_state', 'enemy_tell', 'enemy_lock', 'enemy_fire', 'enemy_hurt', 'enemy_stun', 'enemy_die', 'player_hurt', 'player_die', 'freeze', 'prop_hit'];
   for (const w of want) need(w in EVENTS, `required event missing: ${w}`);
   for (const k of Object.keys(EVENTS)) need(used.has(k), `listed but never emitted: ${k}`);
   let threw = false; try { await_emit(mk()); } catch { threw = true; } need(threw, 'emit accepted an unknown type');

@@ -34,6 +34,7 @@ export function createSim({ seed, room, loadout, content, props }) {
     fx: { trauma: 0, freeze: 0, slow: { t: 0, num: 1, den: 1, acc: 0 } },
     fair: { unfair: 0, trapped: 0 },
     pend: { on: false, n: 0, dir: 0, src: '', warn: 0 },
+    canLeave: true, exitIn: -1, // canLeave: the exits let Bram out (the glue may lock a fight room; the sim opens it on clear). exitIn: the exit his feet were in last step, -1 none
     tokens: { aim: 0 }, alive: 0, fightN: 0, hostileN: 0, zoneN: 0, shotSerial: 0, enemySerial: 0, blastSerial: 0, blastsThisTick: 0, worldSteps: 0,
     stats: newStats(), events: [], evPool: pool(P.events, blank), evCount: 0,
     step(input) { return step(sim, input || NO_INPUT); },
@@ -50,7 +51,7 @@ export function createSim({ seed, room, loadout, content, props }) {
   const want = props || {};
   for (const pr of room.props) {
     if (pr.type === 'dummy' && want.dummy !== false) { const i = spawnEnemy(sim, 'dummy', pr.x, pr.y); sim.dummy = { type: 'dummy', x: pr.x, y: pr.y, enemy: i, ring: new Float64Array(C.dummy.window), win: 0, total: 0 }; sim.props.push(sim.dummy); }
-    if (pr.type === 'pitcher' && want.pitcher !== false) { sim.pitcher = { type: 'pitcher', x: pr.x, y: pr.y, on: !!want.pitcher, t: C.pitcher.every - C.pitcher.first, every: C.pitcher.every }; sim.props.push(sim.pitcher); }
+    if (pr.type === 'pitcher' && want.pitcher !== false) { sim.pitcher = { type: 'pitcher', x: pr.x, y: pr.y, on: !!want.pitcher, t: C.pitcher.every - C.pitcher.first, every: C.pitcher.every, prop: room.props.indexOf(pr) }; sim.props.push(sim.pitcher); }
   }
   return sim;
 }
@@ -65,6 +66,7 @@ function step(sim, inp) {
   const fx = sim.fx, F = sim.C.feel;
   fx.trauma = fx.trauma > F.traumaDecay ? fx.trauma - F.traumaDecay : 0;
   bufferInput(sim, inp);
+  if (inp.interact) interact(sim); // before the freeze and slow-motion returns: a press is never lost to a held world
   if (fx.freeze > 0) { fx.freeze--; return sim.events; }
   const s = fx.slow;
   if (s.t > 0) { s.t--; s.acc += s.num; if (s.acc < s.den) return sim.events; s.acc -= s.den; }
@@ -77,12 +79,29 @@ function step(sim, inp) {
   stepGrid(sim); burnBodies(sim);
   dueChain(sim);
   resolve(sim);
+  exits(sim);
   if (sim.dummy) { const d = sim.dummy, j = (sim.tick + 1) % d.ring.length; d.win -= d.ring[j]; d.ring[j] = 0; }
   if (sim.blastsThisTick > sim.stats.maxBlastsTick) sim.stats.maxBlastsTick = sim.blastsThisTick;
   if (sim.blastsThisTick > sim.C.powder.maxBlastsPerTick) sim.stats.overBlastTicks++;
   return sim.events;
 }
 
+/** E near a prop: the nearest prop whose centre is within interactR of Bram's feet answers. The pitcher switches itself. */
+function interact(sim) {
+  const p = sim.player, R = sim.C.sim.interactR, props = sim.room.props; if (p.dead) return;
+  let best = -1, bd = R * R;
+  for (let i = 0; i < props.length; i++) { const pr = props[i], dx = pr.x - p.x, dy = pr.y - p.y, d2 = dx * dx + dy * dy; if (d2 <= bd) { bd = d2; best = i; } }
+  if (best < 0) return;
+  const pr = props[best]; emit(sim, 'interact', pr.x, pr.y, 0, 0, 0, 0, best, pr.type);
+  if (sim.pitcher && sim.pitcher.prop === best) sim.setPitcher(!sim.pitcher.on);
+}
+/** Bram's feet in an exit rect while the room lets him leave: one exit event on the step that becomes true (again after he steps out) */
+function exits(sim) {
+  const p = sim.player, X = sim.room.exits; let at = -1;
+  if (!p.dead && sim.canLeave) for (let i = 0; i < X.length; i++) { const x = X[i]; if (p.x >= x.x && p.x < x.x + x.w && p.y >= x.y && p.y < x.y + x.h) { at = i; break; } }
+  if (at >= 0 && at !== sim.exitIn) emit(sim, 'exit', p.x, p.y, 0, 0, 0, 0, at, X[at].to);
+  sim.exitIn = at;
+}
 /** burning cells under bodies: enemies take damage and sparks on their own clocks; Bram after his grace */
 function burnBodies(sim) {
   const g = sim.grid, Fi = sim.C.fire, p = sim.player;
@@ -110,14 +129,14 @@ const str = (v) => { for (let i = 0; i < v.length; i++) H = Math.imul(H ^ v.char
 const ST = { free: 1, roll: 2, swing: 3, shove: 4, dead: 5 };
 export function hashSim(sim) {
   H = 0x811c9dc5; const p = sim.player, f = sim.fx, g = sim.grid;
-  num(sim.tick); num(sim.worldSteps); num(f.freeze); num(f.slow.t); num(f.slow.acc); num(f.trauma); num(sim.alive); num(sim.hostileN); num(sim.zoneN); num(sim.shotSerial); num(sim.blastSerial); num(sim.tokens.aim);
+  num(sim.tick); num(sim.worldSteps); num(f.freeze); num(f.slow.t); num(f.slow.acc); num(f.trauma); num(sim.alive); num(sim.hostileN); num(sim.zoneN); num(sim.shotSerial); num(sim.blastSerial); num(sim.tokens.aim); num(sim.canLeave ? 1 : 0); num(sim.exitIn); if (sim.pitcher) { num(sim.pitcher.on ? 1 : 0); num(sim.pitcher.t); }
   num(sim.rng.ai.s); num(sim.rng.grid.s); num(sim.rng.spawn.s); num(sim.rng.fx.s); num(sim.fair.unfair); num(sim.fair.trapped); str(sim.over || '');
   num(p.x); num(p.y); num(p.vx); num(p.vy); num(p.aim); num(p.hp); num(p.ammo); num(ST[p.state] || 0); num(p.t); num(p.roll); num(p.immune); num(p.stop); num(p.stopAt); num(p.flash);
   num(p.swingN); num(p.swingSerial); num(p.lapse); num(p.fireCd); num(p.recoilT); num(p.shoveCd); num(p.shoveSerial); num(p.bufT); str(p.buf); num(p.fireT); num(p.kbT);
   if (p.swing) { num(p.swing.angle); num(p.swing.t); }
   for (let i = 0; i < sim.enemies.length; i++) {
     const e = sim.enemies[i]; if (!e.alive) continue;
-    num(i); num(e.id); num(e.x); num(e.y); num(e.hp); num(e.powder); str(e.state); num(e.t); num(e.stop); num(e.stopAt); num(e.aimX); num(e.aimY); num(e.kbT); num(e.kbPx); num(e.burnT); num(e.side); num(e.flash);
+    num(i); num(e.id); num(e.x); num(e.y); num(e.hp); num(e.powder); str(e.state); num(e.t); num(e.stop); num(e.stopAt); num(e.aimX); num(e.aimY); num(e.kbT); num(e.kbPx); num(e.burnT); num(e.side); num(e.flash); num(e.crowd); num(e.volT);
   }
   for (let i = 0; i < sim.shots.length; i++) { const s = sim.shots[i]; if (!s.alive) continue; num(i); num(s.id); num(s.x); num(s.y); num(s.vx); num(s.vy); num(s.life); num(s.stop); }
   for (let i = 0; i < sim.zones.length; i++) { const z = sim.zones[i]; if (!z.alive) continue; num(i); num(z.x); num(z.y); num(z.r); num(z.life); }

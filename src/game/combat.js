@@ -4,6 +4,7 @@ import { dcos, dsin, datan2, dist2, outShare } from '../core/math.js';
 import { emit } from './events.js';
 import { lightDisc, cellOf, isBurning } from './grid.js';
 import { MAT } from '../world/room.js';
+import { clearPowder } from './enemies.js';
 
 export const HIT = 0, SPARK = 1;
 export function makeHit() { return { type: 0, e: -1, gen: 0, dmg: 0, feel: '', dir: 0, x: 0, y: 0, spark: false, hand: false, powder: 0, shot: 0, shells: 0, knock: -1, knockT: 0, src: '', depth: 0, stun: 0, wall: 0 }; }
@@ -128,12 +129,13 @@ export function killEnemy(sim, ei, dir, hand) {
   emit(sim, 'enemy_state', e.x, e.y, 0, 0, 0, 0, ei, 'die');
   if (hand) { applyStop(sim, e, K.stop); trauma(sim, K.trauma); e.flash = K.flash; setKnock(e, dir, K.knock, K.knockT); }
   if (sim.alive === 0 && sim.fightN > 0 && !sim.over) {
-    const L = sim.C.feel.lastKill; sim.over = 'clear'; sim.clearTick = sim.tick;
+    const L = sim.C.feel.lastKill; sim.over = 'clear'; sim.clearTick = sim.tick; sim.canLeave = true;
+    for (let i = 0; i < sim.enemies.length; i++) { const o = sim.enemies[i]; if (o.alive && o.state !== 'die' && o.powder > 0) clearPowder(sim, i); } // the room is cleared: powder left on a body (the dummy) goes
     emit(sim, 'clear', e.x, e.y); freeze(sim, L.freeze, 'last'); slow(sim, L.slowTicks, L.slowNum, L.slowDen);
   }
   return hand ? K.stop : 0;
 }
-export function releaseToken(sim, e) { if (e.token) { sim.tokens[e.token]--; e.token = ''; } }
+export function releaseToken(sim, e) { e.volT = 0; if (e.token) { sim.tokens[e.token]--; e.token = ''; } }
 
 /** resolve everything queued this step, in order; blasts append to the queue while it runs */
 export function resolve(sim) {
@@ -187,11 +189,12 @@ export function offerHurt(sim, n, dir, src, warn) {
 function hurtPlayer(sim) {
   const p = sim.player, q = sim.pend, B = sim.C.bram, F = sim.C.feel.playerHit;
   if (p.dead || p.immune > 0) return;
-  p.hp -= q.n; p.immune = B.hurt.immune + 1; p.flash = F.flash; p.stop = 0; // +1: immune on each of the next hurt.immune ticks
-  sim.stats.hitsTaken++; sim.stats.pipsLost += q.n;
+  const n = sim.room.safe && q.n >= p.hp ? p.hp - 1 : q.n; // a safe room (the yard) never takes his last pip; the hit still plays out in full
+  p.hp -= n; p.immune = B.hurt.immune + 1; p.flash = F.flash; p.stop = 0; // +1: immune on each of the next hurt.immune ticks
+  sim.stats.hitsTaken++; sim.stats.pipsLost += n;
   if (q.warn < sim.C.sim.unfairWarn) sim.fair.unfair++;
   if (q.src === 'fire' && !escapeNear(sim)) sim.fair.trapped++;
-  emit(sim, 'player_hurt', p.x, p.y, q.dir, q.n, p.hp, q.warn, -1, q.src);
+  emit(sim, 'player_hurt', p.x, p.y, q.dir, n, p.hp, q.warn, -1, q.src);
   trauma(sim, F.trauma); freeze(sim, F.freeze, 'hurt');
   if (sim.fx.slow.t > 0) sim.fx.slow.t = 0;
   if (p.hp <= 0) { p.hp = 0; p.dead = true; p.state = 'dead'; p.t = 0; p.swing = null; sim.over = sim.over || 'dead'; emit(sim, 'player_die', p.x, p.y); }

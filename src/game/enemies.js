@@ -12,6 +12,7 @@ export function makeEnemy() {
     alive: false, kind: '', x: 0, y: 0, vx: 0, vy: 0, r: 7, lift: 10, hp: 0, maxHp: 0, powder: 0, state: '', t: 0, facing: 0, anim: { clip: 'idle', cel: 0, t: 1 },
     flash: 0, stop: 0, stopAt: -99, aimX: 0, aimY: 0, aimA: 0, lockTick: 0, locked: false, id: 0, gen: 0, fixed: false, token: '', side: 1, stunT: 0,
     hitBy: 0, shoveBy: 0, shoveWall: 0, powderShot: 0, powderShotN: 0, burnT: 0, teleSeen: 0, kbX: 0, kbY: 0, kbPx: 0, kbN: 0, kbT: 0,
+    crowd: 0, crowded: false, volT: 0, // crowd: move ticks in a row with Bram inside keepMin; crowded: this plant came from crowding; volT: ticks since the volley while it holds the token
   };
 }
 export function spawnEnemy(sim, kind, x, y) {
@@ -26,7 +27,12 @@ export function spawnEnemy(sim, kind, x, y) {
   }
   return -1;
 }
-function setState(sim, i, e, s) { e.state = s; e.t = 0; emit(sim, 'enemy_state', e.x, e.y, 0, 0, 0, 0, i, s); }
+function setState(sim, i, e, s) { e.state = s; e.t = 0; if (s === 'move') e.crowd = 0; emit(sim, 'enemy_state', e.x, e.y, 0, 0, 0, 0, i, s); }
+/** powder taken off a body by anything but a detonation (death, the room cleared): the stacks go, and the effects are told */
+export function clearPowder(sim, i) {
+  const e = sim.enemies[i], n = e.powder; if (n <= 0) return;
+  e.powder = 0; emit(sim, 'powder', e.x, e.y, 0, 0, -n, 0, i); emit(sim, 'powder_clear', e.x, e.y, 0, n, 0, 0, i);
+}
 
 export function stepEnemies(sim) {
   for (let i = 0; i < sim.enemies.length; i++) {
@@ -38,7 +44,7 @@ export function stepEnemies(sim) {
       const hit = moveCircle(sim.room, e, e.kbX * k, e.kbY * k, e.r);
       if (hit && e.shoveWall && e.state !== 'die') { e.shoveWall = 0; const h = queueHit(sim, i, sim.C.bram.shove.wallBonus, 'shove', datan2(-WALLHIT.ny, -WALLHIT.nx), e.x, e.y - e.lift, 'shove'); if (h) { h.wall = 1; h.hand = true; } }
     } else if (e.kbT >= e.kbN) e.shoveWall = 0;
-    if (e.state === 'die') { e.t++; if (e.t === 1) e.powder = 0; const K = sim.C[e.kind]; setAnim(e.anim, 'die', e.t); if (e.t >= K.dieTicks) e.alive = false; continue; }
+    if (e.state === 'die') { e.t++; if (e.t === 1) clearPowder(sim, i); const K = sim.C[e.kind]; setAnim(e.anim, 'die', e.t); if (e.t >= K.dieTicks) e.alive = false; continue; }
     if (e.kind === 'surveyor') surveyor(sim, i, e);
     else { e.t++; setAnim(e.anim, 'idle', e.t); }
   }
@@ -48,10 +54,13 @@ export function stepEnemies(sim) {
 function surveyor(sim, i, e) {
   const K = sim.C.surveyor, p = sim.player, px = p.x, py = p.y - sim.C.bram.hurtLift, ex = e.x, ey = e.y - e.lift;
   e.t++;
+  if (e.token && e.volT > 0 && ++e.volT >= K.tokenHold) releaseToken(sim, e); // tokenHold counts the volley tick as 1, in any state
   const d = dist(ex, ey, px, py);
   if (e.state === 'move') {
     const clear = lineClear(sim.room, e.x, e.y, p.x, p.y), inBand = d >= K.keepMin && d <= K.keepMax;
-    if (!p.dead && inBand && clear && onScreen(sim, ex, ey) && sim.tokens.aim < sim.C.sim.tokens.aim && e.t > 1) { e.token = 'aim'; sim.tokens.aim++; e.vx = e.vy = 0; setState(sim, i, e, 'plant'); }
+    if (!p.dead && d < K.keepMin) e.crowd++; else e.crowd = 0;
+    const crowded = K.crowd > 0 && e.crowd >= K.crowd; // crowded: it gives up backing away and fires from where it stands
+    if (!p.dead && (inBand || crowded) && clear && onScreen(sim, ex, ey) && !e.token && sim.tokens.aim < sim.C.sim.tokens.aim && e.t > 1) { e.token = 'aim'; sim.tokens.aim++; e.vx = e.vy = 0; e.crowded = !inBand; e.crowd = 0; setState(sim, i, e, 'plant'); }
     else walk(sim, e, d, px, py, clear, inBand);
     e.facing = facing8(datan2(py - ey, px - ex));
     const moving = e.vx * e.vx + e.vy * e.vy > 0.01; loopAnim(e.anim, moving ? 'walk' : 'idle'); // restarts at 1 on every switch and on re-entering move
@@ -70,20 +79,21 @@ function surveyor(sim, i, e) {
   }
   if (e.state === 'fire') {
     if (e.t === 1) {
-      const a = e.aimA, lx = ex + dcos(a) * K.lens, ly = ey + dsin(a) * K.lens, O = K.orbs;
+      let lens = K.lens; if (K.lensNear > 0 && d - K.lensNear < lens) lens = d - K.lensNear; // close in, the orbs start back along the aim
+      const a = e.aimA, lx = ex + dcos(a) * lens, ly = ey + dsin(a) * lens, O = K.orbs;
       for (let j = 0; j < O.n; j++) {
         const kind = O.gold.indexOf(j) >= 0 ? 'gold' : 'hard', s = spawnShot(sim, kind, lx, ly, a + (j - (O.n - 1) / 2) * O.spread * DEG, kind === 'gold' && O.goldSpeed > 0 ? O.goldSpeed : O.speed, O.r, false, i);
         if (s) s.warn = e.teleSeen;
       }
       spawnCloud(sim, lx, ly, K.cloud.r, K.cloud.r, 0, K.cloud.life, 'surveyor');
-      if (!K.tokenHold) releaseToken(sim, e); e.locked = false;
+      if (!K.tokenHold) releaseToken(sim, e); else e.volT = 1; e.locked = false;
       emit(sim, 'enemy_fire', lx, ly, a, O.n, 0, 0, i); sim.stats.volleys++;
     }
     setAnim(e.anim, 'fire', e.t);
     if (e.t >= K.fireTicks) setState(sim, i, e, 'rest');
     return;
   }
-  if (e.state === 'rest') { if (K.tokenHold && e.token && e.t >= K.tokenHold - K.fireTicks) releaseToken(sim, e); setAnim(e.anim, 'rest', e.t); if (e.t >= K.rest) { releaseToken(sim, e); setState(sim, i, e, 'move'); } return; }
+  if (e.state === 'rest') { setAnim(e.anim, 'rest', e.t); if (e.t >= K.rest) { if (!K.tokenHold) releaseToken(sim, e); setState(sim, i, e, 'move'); } return; } // a held token may outlive the rest (tokenHold > fireTicks + rest)
   if (e.state === 'stun') { setAnim(e.anim, 'stun', e.t); if (e.t >= e.stunT) setState(sim, i, e, 'move'); return; }
 }
 /** keep keepMin..keepMax from Bram with a clear line; circle while waiting for a line or the token */

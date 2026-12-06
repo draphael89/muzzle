@@ -208,3 +208,43 @@ export function playFight(o) {
     sim,
   };
 }
+
+// --- the close-range parry drill (round 3) ---
+import { makeRoom, fillTiles } from '../../src/world/room.js';
+/** an open walled room, 34 x 20 tiles of turf (no grass, water or stumps), Bram in the middle */
+export function openYard() { const r = makeRoom('open', 34, 20); fillTiles(r, 0, 0, 34, 1, SOLID.WALL); fillTiles(r, 0, 19, 34, 1, SOLID.WALL); fillTiles(r, 0, 0, 1, 20, SOLID.WALL); fillTiles(r, 33, 0, 1, 20, SOLID.WALL); r.spawn = { x: 272, y: 168 }; return r; }
+/**
+ * One crowded volley at close range. A lone Surveyor starts `range` px from Bram (feet to feet, a seeded direction); a melee bot keeps
+ * that range while it backs away (it is crowded, so it plants where it stands), stands still once it has planted, and presses swing
+ * `N` ticks after enemy_lock (plus `jitter`, sd ticks, drawn once), aimed at the Surveyor with the human aim error. Returns what became
+ * of the gold orb ('perfect' | 'scuff' | 'hit' | 'miss': it flew past) and how many hard orbs struck Bram, plus the range at the volley.
+ * opts: { seed, range, N, jitter = 0, content, aimErr }
+ */
+export function closeVolley(o) {
+  const room = openYard(), sim = createSim({ seed: o.seed, room, content: o.content, loadout: { hp: 99 }, props: { dummy: false, pitcher: false } });
+  const r = new Rng(o.seed, 'close'), a0 = r.next() * Math.PI * 2, p = sim.player;
+  const ei = sim.spawn('surveyor', p.x + Math.cos(a0) * o.range, p.y + Math.sin(a0) * o.range), e = sim.enemies[ei];
+  const H = makeHuman(o.seed, { name: 'close', aimErr: o.aimErr, jitter: o.jitter ?? 0 }), press = o.N + Math.round(gauss(H.r) * H.jitter);
+  let lock = -1, gold = -1, out = 'none', hard = 0, at = -1;
+  for (let k = 0; k < 600 && out === 'none'; k++) {
+    const inp = { ...NO_INPUT }, a = aimAt(sim, H, e.x, e.y - e.lift); inp.ax = a.ax; inp.ay = a.ay;
+    const dx = e.x - p.x, dy = e.y - p.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (e.state === 'move' || (e.state === 'plant' && lock < 0)) { // hold the range: step in or out along the line
+      if (d > o.range + 1.5) { inp.mx = Math.sign(Math.round(dx / d * 2)); inp.my = Math.sign(Math.round(dy / d * 2)); }
+      else if (d < o.range - 1.5) { inp.mx = -Math.sign(Math.round(dx / d * 2)); inp.my = -Math.sign(Math.round(dy / d * 2)); }
+    }
+    if (lock >= 0 && sim.tick + 1 === lock + press) inp.swing = true; // the press lands on step lock + press
+    const ev = sim.step(inp);
+    for (const q of ev) {
+      if (q.type === 'enemy_lock' && lock < 0) lock = sim.tick;
+      if (q.type === 'shot' && q.k === 'gold' && gold < 0) { gold = sim.shots[q.id].id; at = d; }
+      if (q.type === 'parry') out = 'perfect';
+      if (q.type === 'scuff' && q.n === gold) out = 'scuff';
+      if (q.type === 'shot_end' && q.k === 'gold' && sim.shots[q.id].id === gold && out === 'none') out = q.n === 2 ? 'hit' : q.n === 4 || q.n === 5 ? out : 'miss';
+      if (q.type === 'shot_end' && q.k === 'hard' && q.n === 2) hard++;
+    }
+  }
+  // the hard orbs keep flying after the gold one is settled: let them land or pass
+  for (let k = 0; k < 60; k++) for (const q of sim.step({ ...NO_INPUT })) if (q.type === 'shot_end' && q.k === 'hard' && q.n === 2) hard++;
+  return { out, hard, range: at, lockTick: lock, press };
+}

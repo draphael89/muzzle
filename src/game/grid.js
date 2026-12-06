@@ -66,7 +66,7 @@ export function makeGrid(room, C) {
     cw, ch, cell: CELL, mat: room.mat.slice(), state: new Uint8Array(n), burnT: new Uint16Array(n), sched: new Uint8Array(n),
     burning: 0, wheel: [], wheelN: new Int32Array(W), cap: F.workCap,
     dirty: { x0: 0, y0: 0, x1: cw - 1, y1: ch - 1 },
-    capTicks: 0, ignitedTotal: 0,
+    capTicks: 0, ignitedTotal: 0, maxDelay: W - 1, // the longest delay the wheel holds; schedule clamps to it (a test lowers it to plant the silent clamp)
     clean() { g.dirty.x0 = cw; g.dirty.y0 = ch; g.dirty.x1 = -1; g.dirty.y1 = -1; },
   };
   for (let i = 0; i < W; i++) g.wheel.push(new Int32Array(n)); // worst case every cell scheduled in one slot
@@ -80,7 +80,7 @@ const burnable = (g, i) => g.mat[i] === MAT.GRASS && g.state[i] === CS.NONE;
 /** schedule cell i to catch fire `delay` ticks from now (>= 1) */
 export function schedule(sim, i, delay) {
   const g = sim.grid; if (!burnable(g, i) || g.sched[i]) return;
-  if (delay < 1) delay = 1; if (delay >= W) delay = W - 1;
+  if (delay < 1) delay = 1; if (delay > g.maxDelay) delay = g.maxDelay;
   const s = (sim.tick + delay) & (W - 1); g.wheel[s][g.wheelN[s]++] = i; g.sched[i] = 1;
 }
 /** light every burnable cell whose centre lies within r of (x, y), next tick */
