@@ -133,3 +133,111 @@ One fix that applies everywhere: `step()` now runs before events, so the first c
 - **Sim:**
   - emit an event when `e.powder` is cleared on death (fx can only infer it now);
   - optionally put head-height data on enemy defs.
+
+---
+
+## Round 2: the detonation and the grass fire, redrawn
+
+Only these two effects changed. The public contract is the same: `createFx`, `consume`, `draw`, `reset` and every output shape. `consume` is still deterministic and allocates nothing per tick. `draw` is still pure, and the determinism check's redraw every 50 ticks proves it.
+
+### What changed
+
+| file | change |
+|---|---|
+| `src/fx/blast.js` (new) | The detonation is authored per tick as pure functions of `(seed, stk, r, t)`, plus the blast smoke painter `smokeCluster` and a lumpy-blob primitive `blob` (its radius wanders over 7 seeded bins, so no lobe is a coin). The scratch layer takes F's step cap before composing, because `stamp` copies steps as they are (no overlay sets a cap today). It uses its own allocation-free hash `hr(a, b, c)`, because `rnd(...)` allocates a rest array on every call. |
+| `src/fx/tongues.js` (new) | Grass-fire tongues, typed by hand: 4 sizes × 4 flicker cels, upright and leaning. A lean cel is laid out from the upright map at load by moving whole rows (authoring, not transforming finished pixels). The left lean is the mirror. `ragged()` takes the outermost pixel off any row whose two neighbours share its outermost column, so a tongue's side never runs straight. The module throws at load if any tongue reaches 14 px. |
+| `src/fx/index.js` | `drawBlasts(F, part)`: part 1 is the body, 2 the shock ring, 3 both. `drawFire` is split into `drawFireGround(G, sim)` and `drawFireTongues(F, sim)`, so the checks can draw each part apart. Other additions: a per-cell ignition tick `litAt` and a burning-last-tick flag `prevB` (sized in `fit()`, cleared in `reset()`); a `tails` pool (cap 96) for burnout tongues; puff kind `PK.BLAST`; a 144×144 scratch Overlay for composing the fireball. `blast()` spawns its smoke where the chunks die and fires 3 flame sparks, not 6. Round 1's soot puffs are gone. Burnout ash bits dropped from up to 6 per event to at most 2. |
+| `tools/fx-sheet.mjs` | New rows: `det-1`, `det-2`, `det-3` (every tick to 18, then every 3rd, to 45), `detonation` (a chain of three, every tick), `fire` (a real spreading front), `fire-line` (a long front) and `fire-burnout`. Every row is on floor, shade and straw. The 1x strips along the bottom are now on straw and in shade. The fake sim can spread fire the way the real grid does (`field`, `igniteCell`). Six new checks, each with a planted fault. `--new` runs only the new checks. `FXDBG=1` dumps the pixels around the worst fire-edge run. |
+
+### The detonation, tick by tick
+
+`r` is the sim's blast radius: 32 / 38 / 44 for 1, 2 or 3 stacks. Chain depth still shrinks it, as in round 1. The body radius `Rb` is 0.6 r.
+
+| ticks | what is drawn |
+|---|---|
+| 0–1 | A white-hot core: a small flame-7 blob, never a disc. 5 to 9 spikes (5 + stacks + a seed bit) as tapered wedges, 0.3 to 1.0 r long at seeded angles. On tick 0 they are flame 5, 6 and 7 from the outside in, and on tick 1 they are longer, so they keep a darker edge on straw. |
+| 2–3 | The spikes pull back as darker stubs under the fireball (0.9 then 0.72 of their length; only the longer half survive on tick 3). |
+| 2–4 | The fireball: 6 + 2·stacks (+ a seed bit) lumpy lobes on an egg-shaped spread, two of which reach out to the rim. Each lobe is laid in flame 4, 5, 6 and 7, each tone offset toward an off-centre hot point that sits high and away from the long side. That gives cauliflower lobes, not concentric rings. Notches are bitten from the rim. On ticks 3–4, flame licks rise off the top at angles. |
+| 4–7 | It hollows from the middle and from one side. Both cuts are lumpy, grow each tick and are erased in the scratch layer, so the hollow never cuts other effects. Every tone drops one step when it is half gone. |
+| 5–13 | 4 to 7 chunks (3 + stacks + a seed bit) launch on tick 5 or 6, fly out and up, shrink and die between ticks 10 and 13. Half are comets (a lumpy blob with a tail pointing back the way it came), half tumble (two blobs turning round each other). Each trails 2–3 embers. |
+| 1–10 | The shock ring: 7 to 10 arcs of uneven length, 2 px on its first tick and 1 px after. It is flame 7/6, then smoke 7/6. It loses arcs as it grows and is never filled. |
+| 10–45 | Smoke: one cluster where each chunk dies, plus one over the centre. Each cluster is 2–3 lumpy lobes with a dark underside, a lit top-left and a mid body. They rise and drift, break apart into smaller puffs, then specks. |
+
+The scorch decal, the light (`take(14)`, power `f²`) and the shake are unchanged.
+
+### The fire
+
+- **Tongues.** `litAt` gives each cell's exact age. A cell with an unburnt grass 4-neighbour is the front; one with an ash neighbour is the back. The four sizes are 6, 9, 12 and 13 px tall. The front gets sizes 3/2 (13 and 12 px), drawn on 55% of its cells. Young interior cells get size 2 on 26%. Older cells get size 1 on 10%, and back cells get size 0 on 7%. Cells near the end of their burn are capped at size 1, then 0.
+- **Variety.** A cell hash chooses the cel, a hold of 4–7 ticks and a phase, so neighbours never flicker in step. x is jittered 0–3 px and y 0–1 px. A tongue never sits at the same x as the tongue in the cell above, whose sides would line up into one long edge.
+- **Wind.** One shared lean, re-chosen every 150 ticks from the seed: left, none or right. Tongues of size 2 and up always lean with it. Most smaller ones lean too.
+- **Sort.** Cells are drawn row by row from the top, so nearer rows overlap farther ones. Nothing is taller than 13 px above its foot.
+- **Floor.** 1–2 ember pixels per burning cell (flame 2–4, more where the fire is young, winking on ticks). Older cells get sparse charred stubble (soot 5/6, about 1 cell in 14) so the tongues stand on something on straw. There is no fill and no flame 0–1, so dark red is 0% of the fire.
+- **Burnout and wisps.** A cell that burns out leaves its last small tongue in `tails`. It shrinks to size 0, then to two pixels, and is gone in 6–10 ticks. Rare smoke wisps rise from cells older than 50 ticks.
+
+### Checks added (`node tools/fx-sheet.mjs --check`, node exits 0)
+
+The detonation checks sweep 40 seeds × 1-stack (r 32) and 3-stack (r 44), because a blast is seeded and one seed proves little. The ring check sweeps 10 seeds and adds a depth-5 chain link. The fire checks run four scenes (a patch lit all at once, and a spreading front under wind left, none and right; 300 ticks each) on a 12×8 patch and an L-shaped patch.
+
+| check | how it is measured | result | planted fault, and what it reported |
+|---|---|---|---|
+| detonation not round | Body part only, ticks 0–8: flame pixels ÷ the area of their smallest enclosing circle (exact Welzl on the convex hull) | worst 0.58 (3-stack seed 22 t3), under 0.62 | `disc` (round 1's disc, kept): 0.98 |
+| detonation not flat | Body part on ticks 2–4: at least 3 flame steps at ≥12% each | always ≥3; worst 1-stack seed 1 t2, 41/20/30/9% for flame 4/5/6/7 | `flat` (one-tone lobes): 1 step (96% flame 6) |
+| ring never filled | Ring part only, every tick: share of the disc inside (outer radius − 2.5) that is ring pixels | 0%; must stay ≤20% (≥80% empty) | `ringfill`: 100% |
+| fire edge | Ground and tongue parts, every 3rd tick: the longest horizontal or vertical run of flame pixels with open air on one side | 6 px (12×8, front, wind left, t45); 6 at most | `cells` (every cell filled): 72 px |
+| fire tone | Same scenes: flame 0–1 as a share of all flame pixels | 0%; 15% at most | `checker` (round 1's maroon bed): 80% |
+| fire height | Tongue part only: each flame pixel's height above the nearest foot of a burning cell or live tail within 6 px | 13 px; 14 at most | `tall` (a fleck 19 px up): 20 px |
+
+Round 1's five checks still pass with their faults: determinism (hash 4f70361e), no growth (177 arrays steady over 600 busy ticks), reserved ramps (19 rows; fire and blasts use only flame plus the neutral smoke, soot and ash ramps, ash being round 1's scorch decal; never danger or gold), output shapes, and the real sim (900 ticks, 32 event types). **Budget:** the only new pool is `tails` (96). No existing cap was raised. The busy scene still tops out at the bits pool's 256, as in round 1.
+
+**Allocation and cost.** `draw` creates no arrays, objects or closures in source: `blob`, the hollow and the chunks use only numbers, and the scratch layer, `cr` and the bin tables are allocated once. The fire draw (ground + tongues on a 44×28-cell burning field) runs with no young-generation GCs beyond an empty loop's. The blast draw still makes V8 box doubles at non-inlined calls: measured with a fixed 1 MB semi-space over 20,000 calls, that is about 10–13 KB per 3-stack blast per frame, against about 4 KB for round 1's disc. The hollow was the big source (it called `lump()` per pixel, about 60 KB per frame), so its bins are now hashed once and interpolated inline. Cost (medians of 7 runs, Node on an M-series Mac): a blast averaged over its ticks 0–9 costs 0.14 ms at 1 stack and 0.35 ms at 3 stacks, against 0.03–0.05 ms for round 1. Six 3-stack blasts alive at once on ticks 2–7 cost 2.6–3.7 ms per frame across runs, against 0.44 ms for round 1. `blob`'s always-in inner span (one `hline` per row), the skipped outer ring and the once-hashed bins took a third or so off that. Both speed-ups are output-identical: every strip and every check number matched before and after.
+
+### Look-and-fix passes
+
+Final strips are in `.../scratchpad/fx2/final/`, with passes kept in `fx2/p1`–`p3`, `p6`, `p7`, `p9` (detonation) and `fx2/f1`–`f6` (fire). Passes p4, p5 and p9 were single-frame shape renders (`fx2/s.png`, overwritten each time), not saved folders. Each pass was looked at enlarged (3x and 6x) and at 1x on straw and in shade.
+
+**Detonation: 10 passes**
+
+| pass | the earliest fault I saw | what I changed |
+|---|---|---|
+| p1 | Silhouette: the fireball was a bunch of grapes (clean circles); the chunks were round balls; the smoke was static grey pebbles; the spikes were needles. | Lumpy `blob` for every lobe and chunk; licks on top; fatter spikes with a core blob; bigger, rising smoke. |
+| p2 | Value: the fireball was mostly flame 4. The licks read as rabbit ears. The smoke's dark rim went all round, like a rock. | Bigger flame 5/6 tones; shorter, wider licks on ticks 3–4 only; smoke underside only at the bottom, lit top-left. |
+| p3 | Licks plus the body made a pyramid; the body shrank between the spike frame and the first fireball frame; chunk tails were long. | Licks narrowed; tick-2 body enlarged; tails shortened. Wrote the checks: round failed at 0.71 and flat at 2 steps. |
+| p4 (s.png) | Silhouette per the numbers: tick 4 at 0.60–0.66. In the picture, chunks born inside the body made a rosette of balls. | Spike stubs on ticks 2–3; reaching lobes; hollowing starts on tick 4; chunks start on tick 5–6 with uneven angles. |
+| p5 (s.png) | The middle hollow was a clean round hole (a doughnut); spikes were all a similar length. | Lumpy hollow edges; spike lengths 0.3–1.0 r. |
+| p6 (1x, straw) | Tick-0 spikes vanished on straw; licks plus a top lobe read as a little mushroom cloud; smoke was pebbly at 1x. | Flame-5 outer wedge on tick 0; licks thrown out at angles; smoke lobes grow before breaking. |
+| p7 | A small ball floated detached above the body; pulling it in pushed tick 5 to 0.64. | Reaching lobes pulled in; tick 5 hollows harder. |
+| p8 | 3-stack tick 5: seven chunks packed into a rosette of balls. | Chunks born smaller and further out. |
+| p9 (s.png, worst seeds)* | Sweeping 40 seeds per stack instead of 12: roundness reached 0.70 on some seeds, and flat failed on tick 4 because the hollow ate the highlights. Every chunk was the same tadpole. | Tick 4 hollows only lightly (0.1); flame 6 on every lobe on tick 4; chunk launches staggered over ticks 5–6; two chunk shapes (comet, tumbling pair); smoke born where each chunk dies. Worst fill 0.58. |
+| p10 (chain, final) | The chain of three: each link should fire as the last breaks, the deep link should read smaller, and the earlier smoke should be rising. | It reads so; no change. |
+
+\* Rows p9 and f8 were written from session notes after a context reset, so the order of the fixes inside them is reconstructed; the fixes themselves are in the code and the numbers are from the final run.
+
+**Fire: 8 passes**
+
+| pass | the earliest fault I saw | what I changed |
+|---|---|---|
+| f1 | Tongues were pixel soup (tones alternating pixel by pixel), too dense and too even; the embers were noise. | Re-typed every map in clean bands: tone 4 sides, 5 body, 6/7 at the root, a dark-orange tip and a fleck. Thinned placement. |
+| f2 | Tongues sat on a grid and floated on straw; there was no wind. | Charred stubble under old cells; wind leans most of the time; x/y jitter. |
+| f3 | The char made a regular dot grid, like pepper. | Char only on older cells, and sparse. |
+| f4 | The interior was a uniform field of candle flames. | Interior chance cut to 10% (back 7%). Front kept at 55%. |
+| f5 | Check: a 9 px straight edge where tongues on adjacent rows lined up. | Tall maps re-typed with sides that step; no tongue at the same x as the one above. |
+| f6 | The lean put the stepped sides back in line. | `ragged()` at load: a side never runs straight for 3 rows. The edge check passes at 6 px. |
+| f7 (1x, straw) | Black ash scribbles over the burnt-out back. | Burnout ash bits at most 2 per event. |
+| f8 (three winds, late frames)* | Running the checks under all three winds: a tongue reached 14 px. On straw the pale ash stubble read as noise, not char. | y jitter cut to 0–1 (height now 13); stubble is soot 5/6, sparse. The late frames (t 160–240) keep a tall front and a sparse, bare interior, and burnout tongues shrink away. |
+
+### Weak spots (honest)
+
+- **Smoke still reads a little like grey stones on the meadow** in the middle of its life, when it is mid-grey and compact. It is fine in shade and while breaking up. Soot is very dark and smoke is pale, with nothing in between; a mid "sooty smoke" ramp would help, but adding one is outside fx.
+- **Margins are tight.** The fire edge passes at exactly 6 px and the height at 13 of 14. Roundness passes at 0.58 over 80 seeded blasts, so a new seed can come close. If one fails, harden the tick-3/5 shape, not the threshold.
+- **The tick-0 spikes still read a little like a sticker star** at 3x, though they read as a flash at 1x.
+- **Chunks** have two shapes now, but at 3x on a 3-stack the break still reads slightly like a firework.
+- **Burnout ash bits** (round 1's code, now at most 2) still leave short dark dashes on straw after the fire is gone.
+- **The interior of a big fire** is still a scatter of near-identical small tongues. More size-0 variety would help.
+- **Cost.** A blast now costs 4–7× round 1's draw (0.14–0.35 ms averaged over its life). Fine for a few blasts, but six alive at once cost about 3 ms. If needed, cache each lobe's mask per seed. It also boxes 10–13 KB of doubles per 3-stack blast per frame (round 1: 4 KB).
+- **Not seen in the real renderer.** The spread rows use the fake sim's spread rule, which copies the real grid's numbers. Fire in a real room has not been looked at under the real renderer: the overlay is unlit, and on straw the flame 6/7 tones sit close to the ground's value.
+
+### NOT WIRED / for the lead
+
+- Everything in round 1's integration list still applies. In particular, render must drop the floor shader's stand-in flame tongues, or they will double up with these.
+- The fire wants a "cell caught" tick from the sim. fx records one itself on first sight (`litAt`), which is exact from the moment fx starts watching, but a room loaded mid-burn shows every cell as young for one burn.
+- The six new planted faults (`disc`, `flat`, `ringfill`, `cells`, `checker`, `tall`) live in `blast.js` and `index.js` behind `createFx({fault})`, as round 1's did.

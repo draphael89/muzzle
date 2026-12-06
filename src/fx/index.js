@@ -11,12 +11,15 @@ import { Rng, rnd } from '../core/rng.js';
 import { R } from '../art/palette.js';
 import { TAU, PI, dcos, dsin, datan2 } from '../core/math.js';
 import { Pool } from './pool.js';
-import { ORB, ORB_POP, DIAMOND, GLINT, DIAMOND_TRAIL, DIAMOND_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, FLAME, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT } from './cels.js';
+import { ORB, ORB_POP, DIAMOND, GLINT, DIAMOND_TRAIL, DIAMOND_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT } from './cels.js';
 import { FLASH, dirIndex, celAt, LIFE as MUZZLE_LIFE } from './muzzle.js';
 import { puff, brokenRing, celBroken, bars } from './paint.js';
 import { tileAtPx, blocksShot } from '../game/grid.js';
+import { Overlay } from './overlay.js';
+import { blastBody, blastRing, smokeCluster, chunkAt, chunkCount, chunkDeath, hr } from './blast.js';
+import { TONGUE } from './tongues.js';
 
-export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12 };
+export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
 const FLASH_T = { light: 3, third: 4, shove: 5, pellet: 2, burn: 2, blast: 2, detonation: 4, parry: 3, kill: 4, slug: 4, test: 2 };
 /** px from an enemy's feet to the top of its head, until the foes art exports a socket (NOT WIRED) */
@@ -32,13 +35,17 @@ const SK = { PARRY: 0, HIT: 1, HITBIG: 2, LENS: 3, LICK: 4, ORBPOP: 5, DIAPOP: 6
 const SCELS = [PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, ORB_POP, DIAMOND_POP, null, HIT_STAR_BIG];
 const SHOLD = [3, 1, 2, 1, 2, 1, 2, 1, 2]; // ticks per cel
 // puff tones: [ramp, lo, mid, hi]
-const PT = [[RID('smoke'), 2, 4, 6], [RID('loam'), 4, 5, 6], [RID('smoke'), 0, 1, 3], [RID('smoke'), 3, 5, 7]];
-const PK = { SMOKE: 0, DUST: 1, SOOT: 2, PALE: 3 };
+const PT = [[RID('smoke'), 2, 4, 6], [RID('loam'), 4, 5, 6], [RID('smoke'), 0, 1, 3], [RID('smoke'), 3, 5, 7], [RID('smoke'), 0, 2, 4]];
+const PK = { SMOKE: 0, DUST: 1, SOOT: 2, PALE: 3, BLAST: 4 }; // BLAST: drawn by smokeCluster (blast.js)
+const GRASS = 1, ASH = 2, BURN = 16; // grid: MAT.GRASS, CS.ASH, first burning state (src/game/grid.js)
 // ring kinds
 const RK = { PARRY: 0, DUST: 1 };
 const LIGHT_KINDS = new Set(['campfire', 'fire', 'flame', 'lamp', 'ember', 'glow', 'water', 'muzzle', 'shot', 'spark', 'bloom']);
 
 export function createFx({ seed = 1, fault = null } = {}) { return new Fx(seed, fault); }
+
+/** a well-mixed 32-bit hash of a cell index */
+function cellHash(i) { let h = Math.imul(i ^ 0x5bd1e995, 2654435761); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); return (h ^ (h >>> 12)) >>> 0; }
 
 class Fx {
   constructor(seed, fault) {
@@ -53,7 +60,9 @@ class Fx {
     this.decals = new Pool(CAP.decals, 'x y r seed');
     this.muzzles = new Pool(CAP.muzzles, 'x y d');
     this.kicks = new Pool(CAP.kicks, 'dx dy mag');
-    this.pools = [this.sparks, this.embers, this.bits, this.puffs, this.stars, this.rings, this.blasts, this.decals, this.muzzles, this.kicks];
+    this.tails = new Pool(CAP.tails, 'x y sz seed');
+    this.pools = [this.sparks, this.embers, this.bits, this.puffs, this.stars, this.rings, this.blasts, this.decals, this.muzzles, this.kicks, this.tails];
+    this.scratch = new Overlay(144, 144); this.cv = new Float64Array(3); // the fireball is composed here, so hollowing it never cuts other effects
     this.ne = 0; this.ns = 0; this.gridN = 0; this.grow = [];
     // light candidates (struct of arrays) and the output records
     const C = CAP.cand; this.cn = 0; this.cPri = new Float32Array(C); this.cX = new Float32Array(C); this.cY = new Float32Array(C); this.cZ = new Float32Array(C); this.cR = new Float32Array(C);
@@ -63,7 +72,7 @@ class Fx {
       lights: [], post: { vignette: 0, hurt: 0, flash: 0, danger: 0, freezeTint: 0 }, shake: { x: 0, y: 0 }, bloomRing: null, flash: new Float32Array(0), flashBram: 0,
       particles: { n: 0, cap: CAP.particles, x: new Float32Array(CAP.particles), y: new Float32Array(CAP.particles), z: new Float32Array(CAP.particles), size: new Float32Array(CAP.particles), ramp: new Uint8Array(CAP.particles), step: new Uint8Array(CAP.particles), em: new Uint8Array(CAP.particles) },
     };
-    this.ring = { x: 0, y: 0, r: 0 };
+    this.ring = { x: 0, y: 0, r: 0 }; this.cr = new Int32Array(4);
     this.reset();
   }
 
@@ -74,7 +83,8 @@ class Fx {
     const P = this.out.post; P.vignette = P.hurt = P.flash = P.danger = P.freezeTint = 0;
     if (this.ne) { this.eFlash.fill(0); this.tellOn.fill(0); this.stunT.fill(0); this.numT.fill(-1); this.lockT.fill(0); this.pipT.fill(0); this.out.flash.fill(0); }
     if (this.ns) this.trId.fill(-1);
-    this.burnN = 0; this.clusterN = 0;
+    this.burnN = 0; this.clusterN = 0; this.prevN = 0;
+    if (this.gridN) { this.litAt.fill(0); this.prevB.fill(0); }
   }
 
   /** first sight of a sim: size the per-enemy, per-shot and per-cell tables (the only allocation after construction) */
@@ -88,7 +98,7 @@ class Fx {
     if (ns !== this.ns) { this.ns = ns; this.trId = new Float64Array(ns).fill(-1); this.trN = new Uint8Array(ns); this.trH = new Uint8Array(ns); this.trX = new Float32Array(ns * T); this.trY = new Float32Array(ns * T); }
     const g = sim.grid, gn = g ? g.cw * g.ch : 0;
     if (gn !== this.gridN) {
-      this.gridN = gn; this.burnList = new Int32Array(gn); this.burnN = 0;
+      this.gridN = gn; this.burnList = new Int32Array(gn); this.burnN = 0; this.litAt = new Int32Array(gn); this.prevB = new Uint8Array(gn); this.prevN = 0; // tick each cell caught; burning last tick
       const bw = g ? Math.ceil(g.cw / 8) : 0, bh = g ? Math.ceil(g.ch / 8) : 0; this.bw = bw; this.bh = bh;
       this.bucketN = new Int32Array(bw * bh); this.bucketX = new Float32Array(bw * bh); this.bucketY = new Float32Array(bw * bh);
       this.clX = new Float32Array(4); this.clY = new Float32Array(4); this.clN = new Float32Array(4); this.clusterN = 0;
@@ -178,7 +188,7 @@ class Fx {
       case 'detonate': this.blast(x, y, e.r, e.n, e.d); break;
       case 'cloud_blast': this.blast(x, y + LIFT, e.r, 1, e.d); break;
       case 'ignite': this.star(SK.LICK, x, y + 2); this.ember(x, y, 6); this.ember(x + 2, y, 8); break;
-      case 'burnout': { const n = Math.min(6, 2 + e.n); for (let k = 0; k < n; k++) this.bit(BK.ASH, x + this.r(-2, 2), y + this.r(-2, 2), 1, this.r(0, TAU), this.r(0.2, 0.8), this.r(0.8, 1.6), (this.r(24, 40)) | 0); break; }
+      case 'burnout': { const n = Math.min(2, 1 + (e.n >> 2)); for (let k = 0; k < n; k++) this.bit(BK.ASH, x + this.r(-2, 2), y + this.r(-2, 2), 1, this.r(0, TAU), this.r(0.2, 0.8), this.r(0.8, 1.6), (this.r(24, 40)) | 0); break; }
       case 'shot_end': {
         if (e.n !== 0 && e.n !== 1) break;
         if (e.k === 'hard') this.star(SK.ORBPOP, x, y); else if (e.k === 'gold') this.star(SK.DIAPOP, x, y);
@@ -217,8 +227,11 @@ class Fx {
     B.x[i] = x; B.y[i] = y; B.r[i] = Math.max(8, r * k); B.stk[i] = n; B.d[i] = depth; B.seed[i] = (this.rand() * 65536) | 0;
     const D = this.decals, j = D.take(320); D.x[j] = x; D.y[j] = y; D.r[j] = B.r[i]; D.seed[j] = B.seed[i];
     for (let q = 0; q < 10; q++) { const a = this.r(0, TAU); this.bit(BK.ASH, x + dcos(a) * 4, y + dsin(a) * 3, 2, a, this.r(1.2, 3.2), this.r(1, 2.4), (this.r(30, 50)) | 0); }
-    for (let q = 0; q < 6; q++) { const a = this.r(0, TAU); this.spark(x, y, 6, a, this.r(2.5, 4.5), (this.r(8, 14)) | 0, 2); }
-    for (let q = 0; q < 4; q++) { const a = this.r(0, TAU); this.puffAt(PK.SOOT, 0, x + dcos(a) * r * 0.5, y + dsin(a) * r * 0.4, 0, 1, this.r(2.5, 4), dcos(a) * 0.3, dsin(a) * 0.2, (this.r(24, 34)) | 0, 4 + q); }
+    for (let q = 0; q < 3; q++) { const a = this.r(0, TAU); this.spark(x, y, 6, a, this.r(2.5, 4.5), (this.r(8, 14)) | 0, 2); }
+    // smoke clusters born where the chunks die (blast.js draws the chunks from the same seed)
+    const sd = B.seed[i] | 0, rr = B.r[i], nc = chunkCount(n, sd), cv = this.cv;
+    for (let q = 0; q < nc; q++) { const td = chunkDeath(sd, q); chunkAt(cv, x, y, rr, n, sd, q, td); this.puffAt(PK.BLAST, 1, cv[0], cv[1], 0, 4.5 + n * 0.7, 0, this.r(-0.15, 0.15), -0.12, (this.r(26, 36)) | 0, td); }
+    this.puffAt(PK.BLAST, 1, x + this.r(-3, 3), y - rr * 0.3, 0, 5 + n * 0.8, 0, this.r(-0.1, 0.1), -0.15, 34, 7);
     for (let q = 0; q < 4; q++) this.ember(x + this.r(-r * 0.5, r * 0.5), y + this.r(-r * 0.3, r * 0.3), this.r(4, 12));
     const a = this.r(0, TAU); this.kick(dcos(a), dsin(a), Math.min(5, 1.5 + n * 0.9) * k, 9);
   }
@@ -252,11 +265,18 @@ class Fx {
     }
   }
 
-  /** burning cells: the list, embers from it, and the four biggest clusters for lights */
+  /** burning cells: the list, the tick each caught, tails for cells that just burned out, embers, and the four biggest clusters for lights */
   fire(sim) {
     const g = sim.grid; if (!g || !this.gridN) { this.burnN = 0; this.clusterN = 0; return; }
-    if (!(g.burning > 0)) { this.burnN = 0; this.clusterN = 0; return; }
-    const st = g.state, L = this.burnList; let n = 0; for (let i = 0; i < st.length; i++) if (st[i] >= 16) L[n++] = i; this.burnN = n;
+    if (!(g.burning > 0) && !this.prevN) { this.burnN = 0; this.clusterN = 0; return; }
+    const st = g.state, L = this.burnList, PB = this.prevB, LA = this.litAt, wt = this.wt, cw = g.cw; let n = 0;
+    for (let i = 0; i < st.length; i++) {
+      const b = st[i] >= BURN ? 1 : 0;
+      if (b) { L[n++] = i; if (!PB[i]) LA[i] = wt; }
+      else if (PB[i]) { const T = this.tails, j = T.take(6 + ((hr(i, wt, 5) * 5) | 0)), cx = i % cw, cy = (i / cw) | 0; T.x[j] = cx * 4 + ((cellHash(i) >>> 9) % 4); T.y[j] = cy * 4 + 3; T.sz[j] = hr(i, 1, 9) < 0.5 ? 1 : 0; T.seed[j] = i; }
+      PB[i] = b;
+    }
+    this.burnN = n; this.prevN = n;
     if (n && (this.wt & 1)) { const k = Math.min(2, Math.ceil(n / 24)); for (let q = 0; q < k; q++) { const c = L[(this.rand() * n) | 0], cx = c % g.cw, cy = (c / g.cw) | 0; this.ember(cx * 4 + this.r(0, 4), cy * 4 + this.r(0, 4), this.r(4, 10)); } }
     if (this.wt % 6 !== 0) return;
     const bw = this.bw, BN = this.bucketN, BX = this.bucketX, BY = this.bucketY; BN.fill(0); BX.fill(0); BY.fill(0);
@@ -330,10 +350,11 @@ class Fx {
     this.drawClouds(G, F, sim);
     this.drawPuffs(G, F, 0);
     this.drawBits(P, F);
-    this.drawFire(G, F, sim);
+    this.drawFireGround(G, sim);
+    this.drawFireTongues(F, sim);
     this.drawEmbers(F);
     this.drawPuffs(G, F, 1);
-    this.drawBlasts(F);
+    this.drawBlasts(F, 3);
     this.drawRings(G, F);
     this.drawSparks(F);
     this.drawMarks(F, sim);
@@ -398,6 +419,7 @@ class Fx {
     const P = this.puffs;
     for (let i = 0; i < P.n; i++) {
       if (P.life[i] <= 0 || P.layer[i] !== layer || P.t[i] < P.delay[i]) continue; const L = P.life[i] - P.delay[i], u = (P.t[i] - P.delay[i]) / L, T = PT[P.kind[i]];
+      if (P.kind[i] === PK.BLAST) { smokeCluster(layer ? F : G, P.x[i], P.y[i] - P.z[i], P.r0[i], u, P.seed[i] | 0, P.vx[i] * 10); continue; }
       const r = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - u) * (1 - u));
       puff(layer ? F : G, P.x[i], P.y[i] - P.z[i] - u * 2, r, u, T[0], T[1], T[2], T[3], P.seed[i] | 0);
     }
@@ -415,23 +437,53 @@ class Fx {
     }
   }
 
-  drawFire(G, F, sim) {
-    const g = sim.grid; if (!g || !this.burnN) return; const st = g.state, bt = g.burnT, cw = g.cw, ch = g.ch, wt = this.wt;
-    const c0 = Math.max(0, ((F.cx / 4) | 0) - 1), c1 = Math.min(cw - 1, (((F.cx + F.w) / 4) | 0) + 1), r0 = Math.max(0, ((F.cy / 4) | 0) - 1), r1 = Math.min(ch - 1, (((F.cy + F.h) / 4) | 0) + 3);
-    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
-      const i = cy * cw + cx; if (st[i] < 16) continue;
-      let nb = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < cw && y < ch && st[y * cw + x] >= 16) nb++; }
-      let cls = nb >= 6 ? 2 : nb >= 3 ? 1 : 0; const left = bt ? bt[i] : (st[i] - 16) * 2;
-      if (left < 30) cls--; if (left < 12) cls--;
-      let h = Math.imul(i ^ 0x5bd1e995, 2654435761); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h = (h ^ (h >>> 12)) >>> 0; const x = cx * 4 + 2 + ((h >>> 8) & 1), y = cy * 4 + 3;
-      // the bed: charred stubble with coals that wink, on the ground layer (under bodies)
-      const bx = cx * 4, by = cy * 4; G.set('flame', left < 30 ? 0 : 1, 30).rect(bx, by, 4, 4);
-      for (let q = 0; q < 3; q++) { const v = (h >>> (q * 5)) & 15, on = ((wt >> 3) + q + (h >>> 20)) % 3 !== 0; if (on) G.set('flame', left < 30 ? 2 : (v & 1) ? 5 : 3, left < 30 ? 50 : 130).px(bx + (v & 3), by + (v >> 2)); }
-      if (cls < 0) { if (((wt >> 2) + h) & 1) F.set('flame', 3, 70).px(x, y - 1); continue; }
-      // flames stand on a scattering of cells, more of them at the edges: a blaze is a field of licks, not a carpet
-      const pick = (h >>> 16) % 3; if (nb === 8 ? pick !== 0 : nb >= 5 ? pick === 2 : false) continue;
-      const set = FLAME[cls], cel = (((wt + (h & 7)) >> 2) + (h >>> 4)) & 3;
-      F.cel(set[cel], x, y, ((h >>> 12) & 1) === 1);
+  /** the visible cell range of a layer */
+  cells(O, g) { const R = this.cr; R[0] = Math.max(0, ((O.cx / 4) | 0) - 2); R[1] = Math.min(g.cw - 1, (((O.cx + O.w) / 4) | 0) + 2); R[2] = Math.max(0, ((O.cy / 4) | 0) - 1); R[3] = Math.min(g.ch - 1, (((O.cy + O.h) / 4) | 0) + 4); return R; }
+
+  /** the floor under a fire: a few ember pixels per burning cell (more where it is young), on the ground layer under bodies. No fill */
+  drawFireGround(G, sim) {
+    const g = sim.grid; if (!g || !this.burnN) return; const st = g.state, cw = g.cw, wt = this.wt, R = this.cells(G, g);
+    for (let cy = R[2]; cy <= R[3]; cy++) for (let cx = R[0]; cx <= R[1]; cx++) {
+      const i = cy * cw + cx; if (st[i] < BURN) continue; const bx = cx * 4, by = cy * 4, h = cellHash(i);
+      if (this.fault === 'cells') { G.set('flame', 3, 60).rect(bx, by, 4, 4); continue; }
+      if (this.fault === 'checker') { G.set('flame', 1, 30).rect(bx, by, 4, 4); for (let q = 0; q < 3; q++) { const v = (h >>> (q * 5)) & 15; G.set('flame', (v & 1) ? 5 : 3, 130).px(bx + (v & 3), by + (v >> 2)); } continue; }
+      const age = wt - this.litAt[i], k = age < 30 ? 2 : age < 70 || (h & 1) ? 1 : 0;
+      if (age > 30 && (h >>> 27) < 9) { G.set('soot', (h >>> 29) & 1 ? 5 : 6, 0).px(bx + ((h >>> 11) & 3), by + 3); if (age > 60 && (h & 2)) G.px(bx + ((h >>> 14) & 3), by + 1); } // charred stubble: grounds the tongues on straw
+      for (let q = 0; q < k; q++) {
+        const v = (h >>> (q * 6 + 3)) & 15; if (((wt >> 3) + q + (h >>> 22)) % 4 === 0) continue;
+        G.set('flame', age < 30 ? (q ? 3 : 4) : age < 70 ? 3 : 2, age < 30 ? 120 : 60).px(bx + (v & 3), by + (v >> 2));
+      }
+    }
+  }
+
+  /** upright tongues standing on burning cells: tall at the leading edge, short and guttering behind, none on many cells; plus burnout tails and wisps */
+  drawFireTongues(F, sim) {
+    const g = sim.grid, wt = this.wt, T = this.tails;
+    const wstep = (wt / 150) | 0, wv = hr(this.seed, wstep, 17), wind = wv < 0.4 ? -1 : wv > 0.66 ? 1 : 0;
+    for (let j = 0; j < T.n; j++) { // a cell that burned out: its last small tongue shrinks away
+      if (T.life[j] <= 0) continue; const u = T.t[j] / T.life[j], h = cellHash(T.seed[j] | 0), x = T.x[j], y = T.y[j];
+      if (u < 0.4) F.cel(TONGUE[T.sz[j]][wind ? 1 : 0][(h >>> 3) & 3], x, y, wind < 0);
+      else if (u < 0.75) F.cel(TONGUE[0][wind ? 1 : 0][((wt >> 2) + h) & 3], x, y, wind < 0);
+      else { F.set('flame', 4, 100).px(x, y); if (u < 0.88) F.set('flame', 3, 70).px(x + wind, y - 2); }
+    }
+    if (!g || !this.burnN) return; const st = g.state, mat = g.mat, bt = g.burnT, cw = g.cw, ch = g.ch, R = this.cells(F, g);
+    for (let cy = R[2]; cy <= R[3]; cy++) for (let cx = R[0]; cx <= R[1]; cx++) {
+      const i = cy * cw + cx; if (st[i] < BURN) continue;
+      let front = false, back = false;
+      for (let q = 0; q < 4; q++) {
+        const x = cx + (q === 0 ? -1 : q === 1 ? 1 : 0), y = cy + (q === 2 ? -1 : q === 3 ? 1 : 0); if (x < 0 || y < 0 || x >= cw || y >= ch) continue;
+        const k = y * cw + x; if (st[k] === 0 && mat[k] === GRASS) front = true; else if (st[k] === ASH) back = true;
+      }
+      const h = cellHash(i), age = wt - this.litAt[i], left = bt ? bt[i] : (st[i] - BURN) * 2;
+      let sz = front ? (age < 40 ? 3 : 2) : age < 24 ? 2 : back ? 0 : 1, p = front ? 0.55 : age < 24 ? 0.26 : back ? 0.07 : 0.1;
+      if ((h & 7) === 0) sz--; if (left < 24 && sz > 1) sz = 1; if (left < 10) sz = 0;
+      let x = cx * 4 + ((h >>> 9) % 4); const y = cy * 4 + 2 + ((h >>> 18) & 1);
+      if (cy > 0 && st[i - cw] >= BURN && ((cellHash(i - cw) >>> 9) % 4) === x - cx * 4) x += (x & 3) < 2 ? 2 : -2; // never stack on the tongue above: their sides would line up
+      if (age > 50 && ((wt + (h >>> 5)) % 56) < 18 && (h >>> 26) < 4) { const ph = (wt + (h >>> 5)) % 56, wy = y - 7 - ph * 0.5; F.set('smoke', ph < 9 ? 5 : 4, 0).px(x + wind * (ph >> 3), wy); if (ph < 12) F.px(x + wind * (ph >> 3), wy - 2); }
+      if (sz < 0 || hr(i, 3, 3) >= p) continue;
+      const hold = 4 + ((h >>> 4) & 3), fr = ((((wt + ((h >>> 8) & 31)) / hold) | 0) + (h >>> 13)) & 3, lean = wind !== 0 && (sz >= 2 || (h & 3) !== 0) ? 1 : 0;
+      F.cel(TONGUE[sz][lean][fr], x, y, lean ? wind < 0 : ((h >>> 20) & 1) === 1);
+      if (this.fault === 'tall') F.set('flame', 3, 80).px(x, y - 19);
     }
   }
 
@@ -440,15 +492,13 @@ class Fx {
     for (let i = 0; i < E.n; i++) { if (E.life[i] <= 0) continue; const u = E.t[i] / E.life[i]; F.set('flame', u < 0.35 ? 6 : u < 0.7 ? 4 : 2, u < 0.35 ? 200 : 110).px(E.x[i], E.y[i] - E.z[i]); }
   }
 
-  drawBlasts(F) {
-    const B = this.blasts;
+  /** part 1 the body (spikes, fireball, chunks), 2 the shock ring, 3 both (the checks draw the parts apart) */
+  drawBlasts(F, part) {
+    const B = this.blasts, f = this.fault;
     for (let i = 0; i < B.n; i++) {
-      if (B.life[i] <= 0) continue; const t = B.t[i], r = B.r[i], x = Math.round(B.x[i]), y = Math.round(B.y[i]), sd = B.seed[i] | 0;
-      if (t === 0) { F.set('flame', 6, 240).disc(x, y, Math.round(r)); F.set('flame', 7, 255).disc(x, y, Math.round(r) - 2); continue; }
-      if (t === 1) { F.set('flame', 6, 230).disc(x, y, Math.round(r)); F.set('flame', 7, 255).disc(x, y, Math.round(r * 0.6)); continue; }
-      const u = (t - 2) / (B.life[i] - 2), rr = Math.round(r * (0.8 + 0.4 * (1 - (1 - u) * (1 - u))));
-      const th = u < 0.3 ? 6 : u < 0.62 ? 4 : 2, so = u < 0.3 ? 6 : u < 0.62 ? 5 : 4, si = u < 0.3 ? 7 : u < 0.62 ? 6 : 5, em = u < 0.3 ? 230 : u < 0.62 ? 170 : 110;
-      brokenRing(F, x, y, rr, th, 14, u < 0.25 ? 1.2 : 1.15 - u * 1.1, sd, 'flame', so, si, em);
+      if (B.life[i] <= 0) continue; const t = B.t[i] | 0, r = B.r[i], x = Math.round(B.x[i]), y = Math.round(B.y[i]), sd = B.seed[i] | 0, n = B.stk[i] | 0;
+      if (part & 2) blastRing(F, x, y, r, n, sd, t, f);
+      if (part & 1) blastBody(this.scratch, F, x, y, r, n, sd, t, f);
     }
   }
 

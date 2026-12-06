@@ -38,9 +38,25 @@ function simStep(sim) {
   for (const s of sim.shots) if (s.alive) { if (s.stop > 0) { s.stop--; continue; } s.x += s.vx; s.y += s.vy; if (--s.life <= 0) { s.alive = false; ev(sim, 'shot_end', { x: s.x, y: s.y, n: 0, k: s.kind, id: sim.shots.indexOf(s) }); } }
   for (const z of sim.zones) if (z.alive) { z.t++; z.life--; z.r = z.grow > 0 && z.t < z.grow ? z.r0 + (z.r1 - z.r0) * (z.t / z.grow) : z.r1; if (z.life <= 0) z.alive = false; }
   const g = sim.grid; let out = 0, f0 = -1;
+  if (sim.spread) for (let i = 0; i < g.state.length; i++) if (g.due[i] === sim.tick) { g.due[i] = -1; igniteCell(sim, i); }
   for (let i = 0; i < g.state.length; i++) if (g.state[i] >= 16) { if (--g.burnT[i] <= 0) { g.state[i] = 2; g.burning--; out++; if (f0 < 0) f0 = i; } else g.state[i] = 16 + ((g.burnT[i] + 1) >> 1); }
   if (out) ev(sim, 'burnout', { x: (f0 % g.cw) * 4 + 2, y: ((f0 / g.cw) | 0) * 4 + 2, n: out });
 }
+/** a spreading fire like the real grid's: a cell burns burnLo..burnHi ticks and lights each grass 4-neighbour 4..8 ticks after it catches */
+function igniteCell(sim, i) {
+  const g = sim.grid, S = sim.spread; if (g.mat[i] !== 1 || g.state[i] !== 0) return false;
+  g.burnT[i] = S.rng.int(S.lo >> 1, S.hi >> 1) * 2; g.state[i] = 16 + (g.burnT[i] >> 1); g.burning++;
+  const cx = i % g.cw, cy = (i / g.cw) | 0;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= g.cw || y >= g.ch) continue; const k = y * g.cw + x; if (g.mat[k] === 1 && g.state[k] === 0 && g.due[k] < 0) g.due[k] = sim.tick + S.rng.int(4, 8); }
+  return true;
+}
+/** grass only inside the given cell rects (the rest is turf); spread on */
+function field(sim, rects, seed, lo = 90, hi = 150) {
+  const g = sim.grid; g.mat.fill(0); g.due = new Int32Array(g.mat.length).fill(-1);
+  for (const [x0, y0, w, h] of rects) for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) g.mat[y * g.cw + x] = 1;
+  sim.spread = { rng: new Rng(seed, 'spread'), lo, hi };
+}
+function lightCells(sim, cells) { let n = 0, first = -1; for (const i of cells) if (igniteCell(sim, i)) { n++; if (first < 0) first = i; } if (n) ev(sim, 'ignite', { x: (first % sim.grid.cw) * 4 + 2, y: ((first / sim.grid.cw) | 0) * 4 + 2, n }); }
 function burnDisc(sim, x, y, r, rng, lo = 40, hi = 150) {
   const g = sim.grid; let first = -1, n = 0;
   for (let cy = 0; cy < g.ch; cy++) for (let cx = 0; cx < g.cw; cx++) { const dx = cx * 4 + 2 - x, dy = cy * 4 + 2 - y; if (dx * dx + dy * dy > r * r) continue; const i = cy * g.cw + cx; if (g.state[i] >= 16) continue; g.burnT[i] = rng.int(lo, hi); g.state[i] = 16 + (g.burnT[i] >> 1); g.burning++; n++; if (first < 0) first = i; }
@@ -63,17 +79,24 @@ const ROWS = [
   { name: 'muzzle-nw', allow: ['flame', 'glim'], ticks: 14, every: 1, w: 80, h: 64, grounds: ['floor'],
     tick(s, t) { if (t === 1) fire(s, 120, 110, -2.45); }, cam: () => [100, 92] },
   { name: 'dry-click', allow: ['glim'], ticks: 12, every: 1, w: 32, h: 24, grounds: ['floor'], tick(s, t) { if (t === 1) ev(s, 'dry', { x: 100, y: 90 }); }, cam: () => [100, 90] },
-  { name: 'detonation', allow: ['flame'], ticks: 40, every: 2, w: 128, h: 96, grounds: ['floor', 'dark'],
-    setup(s) { s.e = enemy(s, 'surveyor', 120, 100); s.enemies[s.e].powder = 2; },
+  { name: 'det-1', allow: ['flame'], ticks: 46, at: detAt, w: 112, h: 96, grounds: ['floor', 'dark', 'light'],
+    tick(s, t) { if (t === 1) ev(s, 'detonate', { x: 120, y: 104, n: 1, r: 32, d: 1, id: -1 }); }, cam: () => [120, 96] },
+  { name: 'det-2', allow: ['flame'], ticks: 46, at: detAt, w: 112, h: 96, grounds: ['floor', 'dark', 'light'],
+    tick(s, t) { if (t === 1) ev(s, 'detonate', { x: 120, y: 104, n: 2, r: 38, d: 1, id: -1 }); }, cam: () => [120, 96] },
+  { name: 'det-3', allow: ['flame'], ticks: 46, at: detAt, w: 128, h: 108, grounds: ['floor', 'dark', 'light'],
+    tick(s, t) { if (t === 1) ev(s, 'detonate', { x: 120, y: 106, n: 3, r: 44, d: 1, id: -1 }); }, cam: () => [120, 96] },
+  { name: 'detonation', allow: ['flame'], ticks: 40, every: 1, w: 176, h: 112, grounds: ['floor', 'dark'],
+    setup(s) { s.e = enemy(s, 'surveyor', 100, 110); s.enemies[s.e].powder = 2; },
     tick(s, t) {
-      if (t === 2) { ev(s, 'detonate', { x: 120, y: 100, n: 2, r: 38, d: 1, id: s.e }); ev(s, 'powder', { x: 120, y: 100, n: 0, d: -2, id: s.e }); s.enemies[s.e].powder = 0; ev(s, 'enemy_hurt', { id: s.e, k: 'detonation', x: 120, y: 90 }); }
-      if (t === 8) ev(s, 'cloud_blast', { x: 150, y: 80, r: 30, d: 2, id: 0 });
-      if (t === 14) ev(s, 'detonate', { x: 96, y: 118, n: 1, r: 32, d: 3, id: -1 });
-    }, cam: () => [124, 98] },
-  { name: 'fire', allow: ['flame'], ticks: 64, every: 4, w: 96, h: 72, grounds: ['floor', 'dark'],
-    setup(s) { s.rng = new Rng(5, 'fire'); burnDisc(s, 120, 100, 18, s.rng); },
-    tick(s, t) { if (t === 20) burnDisc(s, 142, 106, 10, s.rng, 30, 90); if (t === 36) burnDisc(s, 100, 88, 6, s.rng, 20, 50); }, cam: () => [120, 92] },
-  { name: 'fire-burnout', allow: ['flame'], ticks: 48, every: 3, w: 64, h: 48, grounds: ['floor'],
+      if (t === 2) { ev(s, 'detonate', { x: 100, y: 110, n: 2, r: 38, d: 1, id: s.e }); ev(s, 'powder', { x: 100, y: 110, n: 0, d: -2, id: s.e }); s.enemies[s.e].powder = 0; ev(s, 'enemy_hurt', { id: s.e, k: 'detonation', x: 100, y: 100 }); }
+      if (t === 6) ev(s, 'cloud_blast', { x: 140, y: 92, r: 30, d: 2, id: 0 });
+      if (t === 10) ev(s, 'detonate', { x: 168, y: 118, n: 1, r: 32, d: 3, id: -1 });
+    }, cam: () => [134, 104] },
+  { name: 'fire', allow: ['flame'], ticks: 241, every: 10, w: 144, h: 104, grounds: ['floor', 'dark', 'light'],
+    setup(s) { field(s, [[10, 12, 32, 22]], 5); lightCells(s, [22 * 64 + 14]); }, cam: () => [104, 92] },
+  { name: 'fire-line', allow: ['flame'], ticks: 161, every: 10, w: 208, h: 72, grounds: ['floor', 'dark', 'light'],
+    setup(s) { field(s, [[4, 17, 52, 13]], 6); const c = []; for (let y = 17; y < 30; y++) c.push(y * 64 + 4); lightCells(s, c); }, cam: () => [116, 92] },
+  { name: 'fire-burnout', allow: ['flame'], ticks: 60, every: 3, w: 64, h: 48, grounds: ['floor', 'dark', 'light'],
     setup(s) { s.rng = new Rng(9, 'fire'); burnDisc(s, 120, 100, 9, s.rng, 8, 40); }, cam: () => [120, 94] },
   { name: 'smoke', allow: [], ticks: 160, every: 8, w: 72, h: 56, grounds: ['floor', 'dark'],
     setup(s) { zone(s, 120, 90, 16, 22, 30, 150); }, cam: () => [120, 92] },
@@ -110,6 +133,7 @@ const ROWS = [
       if (t === 24) ev(s, 'clear', { x: 150, y: 110 });
     }, cam: () => [130, 98] },
 ];
+function detAt(t) { return t <= 18 || (t > 18 && t % 3 === 0); }
 function fire(s, x, y, a) {
   ev(s, 'fire', { x, y, dir: a, n: 3, d: 7 }); for (let j = 0; j < 7; j++) shot(s, 'pellet', x, y, a + (j - 3) * (32 / 6) * DEG, 6, true).life = 18;
   zone(s, x + dcos(a) * 14, y + dsin(a) * 14, 16, 22, 30, 150);
@@ -124,7 +148,7 @@ function runRow(row, opts = {}) {
     if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
     if (row.tick) row.tick(sim, t);
     fx.consume(sim);
-    if (t % row.every || t < (row.from || 0)) continue;
+    if ((row.at ? !row.at(t) : t % row.every) || t < (row.from || 0)) continue;
     const [cx, cy] = row.cam(sim, t); G.begin(Math.round(cx - row.w / 2), Math.round(cy - row.h / 2)); F.begin(Math.round(cx - row.w / 2), Math.round(cy - row.h / 2));
     const out = fx.draw(null, sim, { ground: G, fx: F }, 1), P = out.particles;
     frames.push({ t, g: snap(G), f: snap(F), p: { n: P.n, x: P.x.slice(0, P.n), y: P.y.slice(0, P.n), z: P.z.slice(0, P.n), ramp: P.ramp.slice(0, P.n), step: P.step.slice(0, P.n) }, cx: G.cx, cy: G.cy, ring: out.bloomRing ? { ...out.bloomRing } : null, lights: out.lights.length, shake: { ...out.shake } });
@@ -145,10 +169,10 @@ function sheet(row, frames, file) {
   const k = 3, gap = 4, per = row.per || 8, groups = [], bands = row.grounds.map((g) => [g, false]).concat(row.luma ? [['floor', true]] : []);
   for (let i = 0; i < frames.length; i += per) groups.push(frames.slice(i, i + per));
   const cols = Math.min(per, frames.length), bandH = bands.length * (row.h * k + gap) + gap * 2;
-  const W = cols * (row.w * k + gap) + gap, H = groups.length * bandH + row.h + gap * 2;
+  const W = cols * (row.w * k + gap) + gap, H = groups.length * bandH + 2 * (row.h + gap) + gap;
   const img = new Img(W, H, [24, 22, 28]);
   groups.forEach((fs, gi) => bands.forEach(([g, grey], r) => fs.forEach((fr, c) => paint(img, fr, gap + c * (row.w * k + gap), gi * bandH + gap + r * (row.h * k + gap), k, GR[g], grey))));
-  frames.forEach((fr, c) => { const x = gap + c * (row.w + 2); if (x + row.w < W) paint(img, fr, x, H - row.h - gap, 1, GR.floor, false); }); // 1x along the bottom
+  ['light', 'dark'].forEach((g, j) => frames.forEach((fr, c) => { const x = gap + c * (row.w + 2); if (x + row.w < W) paint(img, fr, x, H - (2 - j) * (row.h + gap), 1, GR[g], false); })); // 1x along the bottom, on straw and in shade
   return img.save(file);
 }
 function muzzleDirs(file) {
@@ -254,15 +278,130 @@ async function checkRealSim() {
   return `900 ticks of the real sim (${types.size} event types) consumed and drawn`;
 }
 
+
+// ------------------------------------------------------------------ round 2: the detonation and the grass fire, measured part by part
+const FLAME = R.flame;
+/** one blast, alone; cb(t, fx) after each consume */
+function blastRun(stk, r, depth, fault, cb, seed = 7 + stk * 3 + depth) {
+  const sim = fakeSim(), fx = createFx({ seed, fault });
+  for (let t = 0; t < 16; t++) {
+    if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+    if (t === 0) ev(sim, 'detonate', { x: 120, y: 100, n: stk, r, d: depth, id: -1 });
+    fx.consume(sim); cb(t, fx);
+  }
+}
+/** pixels of one draw part on a fresh layer centred on the blast */
+function blastPart(fx, part) { const O = new Overlay(200, 200); O.begin(20, 0); fx.drawBlasts(O, part); return O; }
+function flamePts(O, step0 = 0, step1 = 7) { const p = []; for (let i = 0; i < O.ramp.length; i++) if (O.ramp[i] === FLAME && O.step[i] >= step0 && O.step[i] <= step1) p.push([i % O.w, (i / O.w) | 0]); return p; }
+/** smallest enclosing circle of pixel centres (Welzl, iterative, on the convex hull) */
+function mec(pts) {
+  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const H = lo.slice(0, -1).concat(up.slice(0, -1)); if (H.length === 0) return 0;
+  const inC = (c, p) => (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 <= c[2] * c[2] + 1e-7;
+  const c2 = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1]) / 2];
+  const c3 = (a, b, c) => { const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1])); if (Math.abs(d) < 1e-9) { const q = [c2(a, b), c2(a, c), c2(b, c)]; return q.sort((x, y) => y[2] - x[2])[0]; } const A = a[0] ** 2 + a[1] ** 2, B = b[0] ** 2 + b[1] ** 2, C = c[0] ** 2 + c[1] ** 2, ux = (A * (b[1] - c[1]) + B * (c[1] - a[1]) + C * (a[1] - b[1])) / d, uy = (A * (c[0] - b[0]) + B * (a[0] - c[0]) + C * (b[0] - a[0])) / d; return [ux, uy, Math.hypot(a[0] - ux, a[1] - uy)]; };
+  let c = [H[0][0], H[0][1], 0];
+  for (let i = 1; i < H.length; i++) if (!inC(c, H[i])) { c = [H[i][0], H[i][1], 0]; for (let j = 0; j < i; j++) if (!inC(c, H[j])) { c = c2(H[i], H[j]); for (let k = 0; k < j; k++) if (!inC(c, H[k])) c = c3(H[i], H[j], H[k]); } }
+  return c[2] + 0.5;
+}
+const BLASTS = [[1, 32, 1], [3, 44, 1]], SEEDS = 40; // 40 seeds per stack: a blast is seeded, so one seed proves little
+function checkRound(fault) {
+  let worst = 0, at = '';
+  for (let seed = 1; seed <= SEEDS; seed++) for (const [stk, r, d] of BLASTS) blastRun(stk, r, d, fault, (t, fx) => {
+    if (t > 8) return; const p = flamePts(blastPart(fx, 1)); if (p.length < 4) return; const R = mec(p), q = p.length / (Math.PI * R * R);
+    if (q > worst) { worst = q; at = `${stk}-stack seed ${seed} t${t}`; }
+  }, seed);
+  if (worst >= 0.62) throw new Error(`the body fills ${worst.toFixed(2)} of its enclosing circle (${at}); must be under 0.62`);
+  return `worst fill of the enclosing circle ${worst.toFixed(2)} (${at}), under 0.62`;
+}
+function checkFlat(fault) {
+  let worst = 9, at = '';
+  for (let seed = 1; seed <= SEEDS; seed++) for (const [stk, r, d] of BLASTS) blastRun(stk, r, d, fault, (t, fx) => {
+    if (t < 2 || t > 4) return; const O = blastPart(fx, 1), n = new Array(8).fill(0); let all = 0; for (let i = 0; i < O.ramp.length; i++) if (O.ramp[i] === FLAME) { n[O.step[i]]++; all++; }
+    const big = n.filter((c) => c >= all * 0.12).length; if (big < worst || (big === worst && !at)) { worst = big; at = `${stk}-stack seed ${seed} t${t}: ` + n.map((c) => Math.round(100 * c / all)).join('/'); }
+  }, seed);
+  if (worst < 3) throw new Error(`only ${worst} flame steps cover 12% of the fireball (${at})`);
+  return `at least ${worst} flame steps each cover 12% of the fireball on ticks 2-4 (worst ${at}%)`;
+}
+function checkRing(fault) {
+  let worst = -1, at = '';
+  for (let seed = 1; seed <= 10; seed++) for (const [stk, r, d] of BLASTS.concat([[1, 32, 5]])) blastRun(stk, r, d, fault, (t, fx) => {
+    const O = blastPart(fx, 2), cx = 120 - 20, cy = 100; let rmax = 0; const ring = new Set();
+    for (let i = 0; i < O.ramp.length; i++) if (O.ramp[i]) { const x = i % O.w, y = (i / O.w) | 0; ring.add(i); rmax = Math.max(rmax, Math.hypot(x - cx, y - cy)); }
+    if (!ring.size) return; const ri = rmax - 2.5; if (ri < 1) return; let inside = 0, hit = 0;
+    for (let y = Math.floor(cy - ri); y <= cy + ri; y++) for (let x = Math.floor(cx - ri); x <= cx + ri; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= ri * ri) { inside++; if (ring.has(y * O.w + x)) hit++; }
+    const q = hit / inside; if (q > worst) { worst = q; at = `${stk}-stack depth ${d} seed ${seed} t${t}`; }
+  }, seed);
+  if (worst > 0.2) throw new Error(`the ring's inside is ${Math.round(worst * 100)}% ring pixels (${at})`);
+  return `the ring's inside is at most ${Math.round(worst * 100)}% ring pixels (${at}); 80% empty or more`;
+}
+/** a burning patch: rects of grass, every cell lit at once (burn 40..150, so some burn out and leave tails); cb(t, fx, sim) */
+// each patch burns three ways: every cell lit at once, and a front spreading from one corner, under fx seeds whose wind leans left (9), not at all (14) and right (11)
+const RUNS = [['all at once', 21, false], ['front, wind left', 9, true], ['front, no wind', 14, true], ['front, wind right', 11, true]];
+function patchRun(rects, fault, cb) {
+  for (const [how, seed, spread] of RUNS) {
+    const sim = fakeSim(), fx = createFx({ seed, fault }); field(sim, rects, 4, spread ? 90 : 40, 150); const cells = [];
+    if (spread) cells.push(rects[0][1] * 64 + rects[0][0]); else for (const [x0, y0, w, h] of rects) for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) cells.push(y * 64 + x);
+    for (let t = 0; t < (spread ? 300 : 150); t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+      if (t === 0) lightCells(sim, cells);
+      fx.consume(sim); if (t % 3 === 0) cb(t + ' (' + how + ')', fx, sim);
+    }
+  }
+}
+const PATCHES = [['12x8', [[20, 16, 12, 8]]], ['L', [[16, 12, 6, 14], [22, 20, 12, 6]]]];
+function fireLayers(fx, sim, tongues = true, ground = true) { const G = new Overlay(256, 192), F = new Overlay(256, 192); G.begin(0, 0); F.begin(0, 0); if (ground) fx.drawFireGround(G, sim); if (tongues) fx.drawFireTongues(F, sim); return [G, F]; }
+function checkFireEdge(fault) {
+  let worst = 0, at = '';
+  for (const [name, rects] of PATCHES) patchRun(rects, fault, (t, fx, sim) => {
+    const [G, F] = fireLayers(fx, sim), W = 256, H = 192, m = new Uint8Array(W * H); for (let i = 0; i < m.length; i++) m[i] = (G.ramp[i] === FLAME || F.ramp[i] === FLAME) ? 1 : 0;
+    const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[y * W + x];
+    for (const [dx, dy, nx, ny] of [[1, 0, 0, -1], [1, 0, 0, 1], [0, 1, -1, 0], [0, 1, 1, 0]]) { // runs along x with open air above / below; along y with air left / right
+      const L = dx ? H : W, M = dx ? W : H;
+      for (let a = 0; a < L; a++) { let run = 0; for (let b = 0; b <= M; b++) { const x = dx ? b : a, y = dx ? a : b; if (b < M && on(x, y) && !on(x + nx, y + ny)) { run++; if (run > worst) { worst = run; at = `${name} t${t} at ${x},${y}`; if (process.env.FXDBG) { let o = ''; for (let yy = y - 8; yy <= y + 3; yy++) { for (let xx = x - 14; xx <= x + 4; xx++) { const i = yy * W + xx; o += F.ramp[i] === FLAME ? F.step[i] : G.ramp[i] === FLAME ? 'g' : G.ramp[i] ? ',' : '.'; } o += '\n'; } console.log(o + ` dir ${dx},${dy},${nx},${ny} run ${run}`); } } } else run = 0; } }
+    }
+  });
+  if (worst > 6) throw new Error(`a straight run of ${worst} px on the fire's edge (${at}); 6 at most`);
+  return `longest straight edge run ${worst} px (${at}); 6 at most`;
+}
+function checkFireTone(fault) {
+  let worst = -1, at = '';
+  for (const [name, rects] of PATCHES) patchRun(rects, fault, (t, fx, sim) => {
+    const [G, F] = fireLayers(fx, sim); let all = 0, dark = 0; for (const O of [G, F]) for (let i = 0; i < O.ramp.length; i++) if (O.ramp[i] === FLAME) { all++; if (O.step[i] <= 1) dark++; }
+    if (all > 20 && dark / all > worst) { worst = dark / all; at = `${name} t${t}`; }
+  });
+  if (worst > 0.15) throw new Error(`dark red is ${Math.round(worst * 100)}% of the fire's pixels (${at}); 15% at most`);
+  return `dark red at most ${Math.round(worst * 100)}% of the fire's pixels (${at}); 15% at most`;
+}
+function checkFireHeight(fault) {
+  let worst = 0, at = '';
+  for (const [name, rects] of PATCHES) patchRun(rects, fault, (t, fx, sim) => {
+    const [, F] = fireLayers(fx, sim, true, false), g = sim.grid, feet = []; // feet: burning cells and live burnout tails
+    for (let i = 0; i < g.state.length; i++) if (g.state[i] >= 16) feet.push([(i % g.cw) * 4 + 2, ((i / g.cw) | 0) * 4 + 3]);
+    const T = fx.tails; for (let j = 0; j < T.n; j++) if (T.life[j] > 0) feet.push([T.x[j], T.y[j]]);
+    for (let i = 0; i < F.ramp.length; i++) {
+      if (F.ramp[i] !== FLAME) continue; const x = i % F.w, y = (i / F.w) | 0; let best = 1e9;
+      for (const [fx0, fy] of feet) if (Math.abs(fx0 - x) <= 6 && fy - y >= -1 && fy - y < best) best = fy - y;
+      if (best > worst) { worst = best; at = `${name} t${t} at ${x},${y}`; }
+    }
+  });
+  if (worst > 14) throw new Error(`a tongue pixel ${worst === 1e9 ? 'with no burning cell under it' : worst + ' px above its foot'} (${at}); 14 at most`);
+  return `highest tongue pixel ${worst} px above its cell's foot (${at}); 14 at most`;
+}
+
 async function main() {
   if (CHECK) {
-    const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind']];
+    const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
+      ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall']];
+    const only = argv.includes('--new') ? 4 : 0;
     let fail = 0;
-    for (const [name, f, fault] of tests) {
+    for (const [name, f, fault] of tests.slice(only)) {
       try { console.log('ok   ' + name + ': ' + f(null)); } catch (e) { fail++; console.log('FAIL ' + name + ': ' + e.message); }
       try { f(fault); fail++; console.log('FAIL ' + name + ': the planted fault "' + fault + '" was not caught'); } catch (e) { console.log('ok   ' + name + ' catches the planted fault "' + fault + '": ' + e.message.slice(0, 90)); }
     }
-    try { console.log('ok   real sim: ' + await checkRealSim()); } catch (e) { fail++; console.log('FAIL real sim: ' + e.stack); }
+    if (!only) try { console.log('ok   real sim: ' + await checkRealSim()); } catch (e) { fail++; console.log('FAIL real sim: ' + e.stack); }
     process.exit(fail ? 1 : 0);
   }
   if (!OUT) { console.log('usage: node tools/fx-sheet.mjs <outdir> [--only name] | --check'); process.exit(2); }
