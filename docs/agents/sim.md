@@ -530,3 +530,221 @@ Both controls were caught 10 of 10 times.
   `node tools/proof-combat.mjs --n 200 --seeds held --baseline <scratch>/r1-held.json`.
 - `r2-held-spread24.*`: the fire diagnostic.
 - `firefront.mjs`, `paired2.mjs`, `q3tune.mjs`, `survtune.mjs`: the scratch measures.
+
+# Round 3 (2026-12-06): the crowded Surveyor fires, a readable fire front, punishment for mashing, and the first minute's sim
+
+## What changed
+
+- **The crowded Surveyor** (`enemies.js`). In `move` it counts `e.crowd`: the move ticks in a row that Bram has been inside `keepMin`. The
+  count resets when he steps out, when the Surveyor plants, and on every entry to `move`, so it counts move ticks only (rest and stun do
+  not count). At `surveyor.crowd` (45) it plants where it stands, if it has a clear line, is on screen and can take the aim token. It then
+  runs the normal plant, aim and fire: the same tell, lock flash and three orbs. `e.crowded` is true for a plant that came from crowding.
+  While it waits, it backs away as before.
+- **The lens slides back at close range** (`surveyor.lensNear` 24). The orbs start at the lens (8 px along the aim), but never nearer
+  than 24 px to Bram's chest. Close in, the spawn point slides back along the aim, behind the body centre if need be. Further out than
+  32 px nothing changes. Why, and why 24, is under "The close-range parry" below.
+- **The token can outlive the rest.** It is now timed by `e.volT`: ticks since the volley (the volley tick is 1), counted in any state,
+  and released at `tokenHold`. Before, the end of `rest` always released it, which capped `tokenHold` at `fireTicks + rest` (58) without
+  saying so. Death and stun still release it. A Surveyor that holds a token cannot plant again (`!e.token`).
+- **Fire:** spread 4/8 -> 8/15. The wheel (16 slots) holds a delay of up to 15. `grid.maxDelay` (= 15) is the clamp in `schedule`, so a test
+  can lower it and plant the silent clamp.
+- **Interact** (`sim.js`). `input.interact` is handled before the freeze and slow-motion returns, so a press on a held world is not lost.
+  The nearest prop in `room.props` whose centre is within `sim.interactR` (34) px of Bram's feet emits `interact` (id = index into
+  `room.props`, k = type, x, y = the prop's centre). If that prop is the pitcher, it switches itself (`sim.pitcher.prop` is its index).
+- **Exits.** `sim.canLeave` (true by default). The glue may set it false for a fight room; the sim sets it true on `clear`. When Bram's
+  feet are in `room.exits[i]` while `canLeave` is true, `exit` fires once (id = i, k = `to`, x, y = feet), and again only after he
+  steps out. `sim.exitIn` holds the latch.
+- **The safe room.** `room.safe: true`. A hit on Bram plays out in full (the `player_hurt` event, the flash, the hurt freeze, the
+  immunity, trauma, and the stats count the hit), but it never takes his last pip: damage = min(n, hp - 1). At 1 health, `player_hurt`
+  carries n = 0. Bram has no hurt knockback in the sim (there was none before), so there is none to play.
+- **`powder_clear`** (id, x, y, n = stacks lost) is emitted when a body loses its powder to anything but a detonation:
+  - its death (die tick 1; until now the stacks were wiped silently);
+  - the room's clear (any live body still powdered, i.e. the dummy).
+  Each is preceded by `powder` with n = 0, d = -n. The fx and audio readers already ignore a `powder` event with d <= 0.
+- **`sim.alive`** was already a field and matches the definition: live hostile enemies, excluding the dummy and anything in `die`.
+  It is now tested.
+- **Hash** adds `canLeave`, `exitIn`, the pitcher's `on` and `t`, and each enemy's `crowd` and `volT`.
+- **Tools:**
+  - `test-sim.mjs` adds three groups: `close parry`, `yard` and `powder clear`.
+  - New faults in `surveyor`: crowd 0, crowd 30, lensNear 0, and a token released when the rest ends. New faults in `fire`: the
+    silent wheel clamp, a wheel too small (makeGrid refuses), and spread 7-15 / 8-14.
+  - `content shape` gains a guard that fire can hurt: grace below the longest burn.
+  - `fairness` now burns its cells longer than the grace, so the grace, not a cell's burn length, decides when fire hurts.
+  - Totals: 21 groups, 84 planted faults, all caught.
+  - `bots/index.mjs` adds `openYard()` and `closeVolley()` (the close-range drill). They are not in `BOTS`, so the seed salts and the
+    determinism group are unchanged.
+  - `proof-combat.mjs` adds section CP.
+
+## The close-range parry
+
+Bram's chest and hurt centre are both 10 px above his feet, as is the Surveyor's body centre. So feet-to-feet range = centre-to-centre
+range, and before this round the gold orb was born at range - 8 from his chest. It moves once in the step it is born in, before Bram's
+`parryScan` can first see it (the next step).
+
+- **range <= ~17.7 px:** the gold orb hits him on its birth step; nothing can strike it.
+- **range <= ~31.7 px:** when he can first meet it, the orb is already nearer than the band's inner edge (22 px). A perfect parry is
+  impossible whatever the timing; only a scuff. At 20 and 30 px, that is the case the brief named.
+
+**What I changed:** the spawn, not the band. With `lensNear` L the orb is born at least L from his chest and is scanned at L - 1.7 at
+the earliest. L = 24 is the smallest whole value that puts it inside the band (>= 22) on the first tick a swing can meet it.
+Drill (tune seeds, 40 per cell; perfect / scuffed / hit out of 40, the press N ticks after `enemy_lock`):
+
+| lensNear | 20 px: N where perfect | 20 px: N where met | 30 px: N where perfect | 30 px: N where met |
+|---|---|---|---|---|
+| 0 (old) | none | 10, 14, 16 (all scuffs; 12 and 18 mostly hit) | none | 10-22 (all scuffs) |
+| **24 (committed)** | 10, 16 | 10-24 | 10, 16 | 10-24 |
+| 26 | 10, 12, 16 | 10-24 | 10, 12, 16 | 10-24 |
+| 28 | 10-18 | 10-24 | 10-18 | 10-24 |
+| 30 | 10-18 | 10-24 | 10-18 | 10-24 |
+
+Why the perfect window is patchy at 24: Bram's own swing steps 6 px toward the Surveyor on active ticks 1-3, and that pushes a newborn
+orb back inside the band's inner edge. A perfect needs the orb's first scan before the step (a press 16 ticks after the lock catches it in
+late wind), or the step done before the orb is born (10). **L = 28 makes N 10-18 perfect at 20 and 30 px** (a 9-tick window, like the
+ranged parry). If the lead wants a perfect parry at point blank that a person can actually aim for, this is the number to change. I kept
+the smallest value, as the brief asked.
+
+**Hard orbs at close range.** Both hard orbs strike a Bram who stands still at 20 or 30 px (100% of volleys). At 45 px they miss
+(0%). With a 24 px start, their side spread passes 24 x sin 18 deg = 7.4 px from his line, inside the 8 px contact distance. A melee
+player who stands in the Surveyor's face and swings on the lock flash meets the gold orb but takes a pip from the hard ones. Rolling
+through is the out. I did not measure whether stepping back after the lock is enough. This is where the masher's hits come from (below).
+
+## Verdicts (held-out seeds, base 500000, 200 fights per bot per set; one run after tuning)
+
+Command: `node tools/proof-combat.mjs --n 200 --seeds held --json r3-held.json`. The round 2 tree (f9c36eb) was re-run on the same seeds
+for pairing (`r2-held.*`). Paired differences are bootstrapped over seeds (4000 resamples).
+
+| Q | measure | round 2 (same seeds) | round 3 | band | verdict |
+|---|---|---|---|---|---|
+| 1 | circuit / melee_only dummy DPS | 2.99 | **2.99** [2.99, 2.99] | 1.6-3 | pass |
+| 2 | melee_only clears three; ranged_only clears 1 / 2 / 3 | 100%; 0/0/0 | **100%** [97, 100]; **0 / 0 / 0%** [0, 2] | melee viable, ranged not | pass |
+| 3 | reader perfect, vs three, jitter 3 | 75% [71, 79] | **80%** [76, 84] (scuffed 14%, hit 6%) | 60-85% | pass |
+| 3 | perfect across jitter 0 / 3 / 6 / 9 | 78 / 75 / 66 / 60 | 82 / 80 / 71 / 64: **18 points** | fall >= 15 | pass |
+| 4 | circuit runs below one shell over 4 s: dummy; vs three | 0; 1 | **0** in 67 min; **2** in 25 min (below one 15%, full 18% vs three) | rarely | pass |
+| 5 | chains: deepest, most blasts a tick, dropped | 4, 4, 0 | **4, 4, 0**; fire queue cap hit on 12 ticks | no stall | pass |
+| 6 | hits/min vs three, masher | 9.7 [8.8, 10.7] | **9.6** [8.7, 10.4]; paired -0.55 [-1.50, +0.39] | 4-8 | **fail** |
+| 6 | hits/min vs three, reader | 1.1 [0.8, 1.5] | **1.0** [0.7, 1.3]; paired -0.13 [-0.53, +0.28] | < 1.5 | pass |
+| SV | a lone Surveyor fires >= 2 volleys: melee_only | 24% [19, 30] | **50%** [43, 57] | >= 90% | **fail** |
+| SV | the same, reader | 5% [2, 8] | **12%** [8, 17] | >= 90% | **fail** |
+| SV | reader - melee_only, median ticks to kill a lone one | -91 [-112, -73] | **-53** [-66, -42] (214 vs 267) | reader faster | pass |
+| CP | gold orb met (perfect or scuffed, not hit) at 20 / 30 / 45 px, swing N after the lock | (perfect impossible at 20, 30) | best **N 16**: **100%** [98, 100] at each range, all perfect; with jitter 3: 100 / 100 / 100% [98, 100]. N 10-24 all meet 90% | >= 90% each | pass |
+| FI | larger patch, first ignition to last cell (50 seeds) | 1.30 s | **2.50 s** (p10 2.45, p90 2.62) | 2.0-4.5 s | pass |
+| | unfair, trapped (all fights) | 0, 0 | **0, 0** | 0 | pass |
+
+Other figures, paired against round 2 (held, hits/min):
+- **masher vs three:** fire -1.76 [-2.35, -1.21], hard orbs +1.53 [+0.69, +2.33]. The hard orbs are 190 of its 251 hits.
+- **melee_only:** +2.34 [+1.42, +3.24] vs three, +3.51 [+2.76, +4.29] vs one (10.8 a minute against a lone Surveyor).
+- **circuit vs three:** +1.29 [+0.26, +2.30].
+
+The crowded volley is the cause: standing in melee range now costs a pip per volley.
+
+## Ruling 3: the levers, in order (tune seeds, three Surveyors; masher / reader hits per minute)
+
+The lever order and the result: **rest** made it worse, and it breaks the art contract. **tokenHold** helps but moves Q3 out of band
+past about 60. **playerGrace** helps until fire no longer hurts at all. No setting inside the allowed levers gets the masher under 8
+without breaking Q3 or making fire harmless. On held seeds it landed at 9.6. **I could not meet this mark.** The crowded volley (ruling 1)
+is why: hard orbs at point blank. I did not trade ruling 1 away.
+
+- rest x tokenHold, grace 45, 100 fights (crowd 45). Any rest above 50 also breaks the art's rest clip (50 ticks): `smoke-play` and
+  `content shape` would fail. So it was a probe only, with `clips.rest.ticks` set to match.
+
+  | rest \ tokenHold | 40 | 60 | 75 | 90 |
+  |---|---|---|---|---|
+  | 50 | 11.00 / 1.15 | 9.76 / 1.05 | 9.10 / 0.52 | 9.34 / 0.64 |
+  | 65 | 11.39 / 1.01 | 10.30 / 0.73 | 9.91 / 0.78 | 9.77 / 0.51 |
+  | 80 | 10.49 / 1.01 | 9.60 / 0.47 | 9.57 / 0.66 | 9.68 / 0.66 |
+
+  rest 65 and 80 also drop the SV volley mark to 21-24% (melee_only) and 1-2% (reader).
+- tokenHold x playerGrace, rest 50, 200 fights:
+
+  | tokenHold \ grace | 45 | 60 | 90 | 120 |
+  |---|---|---|---|---|
+  | 40 | 10.90 / 1.35 | | | |
+  | 60 | 9.80 / 1.09 | 9.21 / 1.09 | **8.61 / 1.09** (committed) | 8.41 / 1.09 |
+  | 75 | 9.60 / 0.61 | 9.18 / 0.61 | 8.37 / 0.61 | 8.30 / 0.61 |
+  | 90 | 9.21 / 0.62 | 8.72 / 0.62 | 8.02 / 0.59 | 7.83 / 0.59 |
+
+- Q3 (reader perfect, jitter 3, tune) by tokenHold at grace 90: 40 -> 79.1%, 60 -> 83.3%, 70 -> 85.4%, 80 -> 85.2%, 90 -> 86.6%. Spaced
+  volleys make the parry easier. With the crowding off (crowd 0, tokenHold 90): 83.6%.
+- **Grace above 90 is a trap.** Cells burn 90-150 ticks. With a grace of 120, a single burning cell under a still Bram usually burns out
+  before he is hurt, and fire stops being a hazard (the masher's fire hits go to 0). I kept grace <= burnMin, and `content shape` now
+  fails if the grace reaches the longest burn.
+- What I committed: tokenHold 60 (the largest that keeps Q3 <= 85% on tune) and grace 90. Tune: masher 8.6 [7.7, 9.5], reader 1.1,
+  Q3 83%. Held: masher 9.6.
+- If the lead prefers Q6's point estimate to Q3: tokenHold 90 gives masher 8.0 on tune, but Q3 87% (outside 60-85).
+
+`crowd` (the SV marks against the masher, tune seeds):
+- tokenHold 40, grace 45, 100 fights. melee_only / reader >= 2 volleys, then masher:
+  - crowd 45: 51 / 15%, 11.00;
+  - crowd 30: 58 / 33%, 11.13;
+  - crowd 15: 74 / 49%, 11.37;
+  - crowd 1: 76 / 50%, 11.75.
+- tokenHold 90, grace 120, 200 fights: crowd 45: 51 / 16%, 7.83; crowd 30, 20 and 10: 55 / 24%, then 8.42 / 8.70 / 9.02. A long token hold
+  caps the second volley.
+
+Even crowd 1 cannot reach 90%: the Surveyor dies first.
+- melee_only kills a lone one in a median 267 ticks.
+- A second volley needs about plant + aim + fire + rest + crowd = 109 + crowd ticks after the first.
+- The reader's perfect parry plus the 60-tick stun ends the fight before a second cycle.
+
+Surveyor hp, stun and slug damage are the lead's numbers, and the bots are off limits. So I kept the lead's crowd 45, and the SV marks fail.
+
+## Every number changed in round 3
+
+| number | before | after | why |
+|---|---|---|---|
+| `surveyor.crowd` | (none) | 45 | ruling 1 (the lead's start value). Lower raises SV a little (above) and costs the masher |
+| `surveyor.lensNear` | (none) | 24 | the smallest start distance that lets the close gold orb meet the band (above) |
+| `surveyor.tokenHold` | 40 | 60 | Q6. Now able to outlive the rest |
+| `fire.spreadMin` / `spreadMax` | 4 / 8 | 8 / 15 | ruling 2. Tune 2.50 s, held 2.50 s |
+| `fire.playerGrace` | 45 | 90 | Q6, the last lever. Kept <= burnMin |
+| `sim.interactR` | (none) | 34 | ruling 5 |
+| `grid.maxDelay` | (literal W - 1) | 15 on the grid | the wheel clamp as data, for the planted fault |
+
+Unchanged: `surveyor.rest` 50 (the art contract), orb speed, the bots, Bram's health, the sweet band.
+
+## combat.md edits these numbers need (the lead owns combat.md)
+
+- **Surveyor:** "It keeps 90-130 px from Bram with a clear line, then:" add: "If Bram has stayed inside 90 px for 45 of its move ticks in
+  a row, it plants where it stands (it still needs the line and the token). Until then it backs away." Add: "A volley never starts nearer
+  than 24 px to Bram's chest: close in, the lens slides back along the aim."
+- **Tokens:** "the token stays taken 40 ticks after the volley" -> "60 ticks after the volley (it can outlive the rest)".
+- **Floor:** "after 4-8 ticks" -> "after 8-15 ticks".
+- **Bram in fire:** "nothing for his first 45 ticks in fire" -> "90 ticks". Also note that the grace must stay under a cell's burn time.
+- **Practice yard:** "E within 34 px of a prop's centre interacts with the nearest; the pitcher switches on and off on E." Add: "The yard is a
+  safe room: a hit plays out but never takes the last pip."
+- **Rooms:** exits fire when Bram's feet enter while the room lets him leave. A fight room opens on clear.
+- **Question 6:** the masher's band (4-8) is not met with the crowded volley in play (9.6 held). The lead must decide whether the
+  band, the crowded rule or the hard orbs' spread at close range gives.
+- Carried over from round 2: the sweet band, Surveyor 96 hp, slug 48, the burn-spark reconciliation, 22 -> 20 per stack.
+
+## Weak spots
+
+- The close-range drill is one bot standing still. It does not dodge after the lock, so its hard-orb figures are a worst case. They are
+  also the masher's reality.
+- CP at the best N is 100% by construction: a fixed press against a fixed geometry. The jitter-3 column is the honest one (N 14-20 keep
+  >= 93%).
+- The SV mark is measured with bots that rush; a person who waits at range would see more volleys.
+- Q6 tune (8.6) and held (9.6) differ by a whole hit a minute: the masher figure is noisy at 200 fights. Round 2's held masher was 9.7.
+  The paired change (-0.55 [-1.50, +0.39]) cannot be told from zero.
+- The heap group failed once before any change, at 2618 B/tick against its 2600 bound. The load average was 120; the clean child gives
+  2030-2300 on that tree. After this round it reads 1260-1290 B/tick. The slower fire spread probably means fewer ignitions in the
+  probe's window (unmeasured).
+- Perf, back to back with the round 2 tree (load average 57): p50 2.2 / 2.2 us, p95 24.5 / 24.6, p99 69 / 77 and 61 / 57, max 7-11 ms on
+  both. No change I can see; the max is the machine.
+
+## NOT WIRED / notes for the lead
+
+- **`src/play/lesson.js:37` still switches the pitcher on E.** The sim now does it too, so in the live game E is a no-op (two switches)
+  until that line goes. The `yard` group plants exactly this fault and catches it.
+- `exit` is emitted; nothing in the glue changes rooms on it yet. A fight room must set `sim.canLeave = false` at its start. The sim
+  opens it on clear.
+- `room.safe` must be set on the Hollow (`src/world/rooms/hollow.js`); it is not mine.
+- Audio reads `sim.alive`; it already had the right meaning.
+- `interact` answers for every prop type (barrel, crate, oak...). Only the pitcher does anything with it in the sim.
+- `smoke-play` passes: 4 hits taken, hp 2 at the end. The round 2 tree on the same script took 6 hits and ended at hp 0.
+
+## Files (scratch: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-84caa98c-ccc6a079814c51d6/b2e1924a-876a-498f-9a5b-d0a0e27d0e13/scratchpad/`)
+
+- `r2/`: the round 2 tree (f9c36eb) exported. `r2-tune.*` and `r2-held.*`: that tree on tune and held seeds.
+- `r3-tune.txt` (tokenHold 90, grace 90, first CP) and `r3-tune2.*` (as committed): tune runs. `r3-held.*`: the held run above.
+- `marks.mjs` (SV and Q6 on a seed set with an override), `q3.mjs` (Q3 at jitter 3), `pair.mjs` (paired by seed against round 2).
