@@ -721,7 +721,7 @@ function eventsCheck(fault) {
   return `${Object.keys(EVENTS).length} types` + (DOC_PENDING.length ? `; not yet in docs/agents/sim.md (the lead's file): ${DOC_PENDING.join(', ')}` : '');
 }
 // the loop pass (7 December) added these events; docs/agents/sim.md is the lead's, so they wait here, named, until its table lists them
-const DOC_PENDING = ['notice_torn', 'fight_start', 'prop_leave'];
+const DOC_PENDING = [];
 import { emit as emitRaw } from '../src/game/events.js';
 function await_emit(sim) { emitRaw(sim, 'no_such_event', 0, 0); }
 group('events', eventsCheck, [

@@ -102,6 +102,9 @@ emitted.
 | `player_hurt` | Bram was hit. x,y, dir = from, n = pips lost (0 in a safe room at 1 health), d = health left, k = shot/fire/slam/blast (round 4: slam = the Bulwark, blast = an Intern's tank), r = warning ticks (fairness) |
 | `interact` | (round 3) E pressed near a prop: the nearest whose centre is within `sim.interactR` (34) px of Bram's feet. id = index into `room.props`, k = prop type, x,y = prop centre. The pitcher switches itself on it |
 | `exit` | (round 3) Bram's feet entered an exit rect while `sim.canLeave`. Once on the step it becomes true, again only after he leaves it. id = index into `room.exits`, k = `to`, x,y = feet |
+| `notice_torn` | (the loop) E at the `barricade` prop tore the Authority's notice down. x,y = the prop, id = its index into `room.props`. `fight_start` follows on the same tick |
+| `fight_start` | (the loop) the fight is on: `room.safe` is false, `sim.fight = { on: true, tick }`, the dummy and the pitcher leave and the crew in `room.crew` arrives one at a time, 40 ticks apart. n = crew members due, x,y = the barricade. `sim.startFight()` does the same without the key |
+| `prop_leave` | (the loop) a yard prop is out of the fight: no kill and none of a kill's effects. k = dummy/pitcher, x,y = where it stood, id = its index into `room.props` |
 | `player_die` | Bram reached 0 health. x,y |
 | `cloud` | a smoke cloud appeared. id = zone index, x,y, r = radius now, n = life, k = blunderbuss/surveyor |
 | `cloud_end` | a smoke cloud faded without being blasted. id = zone index, x,y |
