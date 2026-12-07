@@ -37,7 +37,7 @@ function drawArm(t, a) {
     const [ax, ay] = a.sh, dx = a.el[0] - ax, dy = a.el[1] - ay, l2 = dx * dx + dy * dy || 1;
     for (let i = 0; i < t.ramp.length; i++) {
       if (t.part[i] !== part) continue; const x = (i % t.w) - K.OX + 0.5, y = ((i / t.w) | 0) - K.OY + 0.5, u = ((x - ax) * dx + (y - ay) * dy) / l2;
-      if (u >= 0.4 && u <= 0.75) put(K, t, t.step[i] >= 5 ? 'A' : 'a', x, y, P.band);
+      if (u >= 0.42 && u <= 0.68) put(K, t, t.step[i] >= 5 ? 'A' : 'a', x, y, P.band);
     }
   }
   if (a.gun) a.muzzle = drawPistol(t, a.paw || a.wr, a.gun, far);
@@ -70,7 +70,8 @@ export function drawBody(p) {
   // the skirt: its typed map, with the hem of each half (left and right of the anchor column) carried by p.hem = [[dx, dy], [dx, dy]]:
   // the bottom three rows go the whole way, the three above them half (rounded towards zero), the top stays on the belt
   const skirt = () => p.skirt && part((t) => {
-    const m = pick(SKIRT, v, p.skirt[3])[p.skirt[2] || 'rest'], rows = m.m.length, hem = p.hem || [[0, 0], [0, 0]];
+    const st = p.skirt[2] || 'rest', m = pick(SKIRT, v, p.skirt[3])[st] || SKIRT[v[0]][st], rows = m.m.length, hem = p.hem || [[0, 0], [0, 0]];
+    if (hem.some((h) => Math.abs(h[0]) > 2 || h[1] > 0)) throw new Error(`bailiff: a hem swings ${JSON.stringify(hem)}: more than 2 px is a typed skirt (flare), and a hem never drops`);
     m.m.forEach((row, j) => [...row].forEach((g, i) => {
       if (g === '.') return; const h = hem[i < m.ax ? 0 : 1], k = j >= rows - 3 ? 1 : j >= rows - 6 ? 0.5 : 0;
       put(K, t, g, p.skirt[0] - m.ax + i + Math.trunc(h[0] * k), p.skirt[1] + j + Math.trunc(h[1] * k), P.skirt);
@@ -93,7 +94,7 @@ export function drawBody(p) {
   if (!back && p.armsFront) arms(false);
   if (back) { if (p.collar) map(COLLAR, p.collar, P.collar); }
   ears(false);
-  if (back) { whistle(); arms(false); }
+  if (back) { arms(false); whistle(); }
 
   trim(b, new Set([P.legF, P.legN, P.tail])); islands(b, 4); declutter(K, b, { max: 2, keep: KEEP });
   if (p.flash) for (let i = 0; i < b.ramp.length; i++) { // the hurt's first cel: every tone to the lightest its material allows

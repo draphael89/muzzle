@@ -1,5 +1,9 @@
 // Checks for the foes' art modules. Node only, no DOM.   node src/art/enemies/check.mjs
 // For each module: every clip, cel and facing 0..7 bakes without throwing; baking twice (fresh module instances) gives identical bytes;
+// for the Bailiff (bailiffGates below): colours <= 16, lone px on the body (the pistols, eyes, nose, brass and whistle are thin detail
+// and left out) under 2.5 % standing and 4 % posed, brass <= a third, nothing above L .78, no gold anywhere, danger only on the whistle
+// in whistle cels 1 and 2 and there in every authored view, fade-into-ground <= 10 %, idle feet still, the hurt's first cel a flash,
+// the death's last cel lower and flatter than he stood, and the vault's apex off the ground with its shadow on the ground and smaller.
 // for the Surveyor: colours <= 16, lone pixels < 2.5 % (thin-bone allowance: up to 4 % on cels where all three legs show),
 // brass <= a third of opaque pixels, danger only in aim cels 2 and 3, nothing above L .78, fade-into-ground <= 10 % on all three grounds
 // in every authored view of every cel. Planted faults (a danger pixel in idle, a white pixel, a brass flood) must each make a check fail.
@@ -19,7 +23,7 @@ import { R, RAMP_LCH } from '../palette.js';
 import { flatten, groundLoss } from '../tools/sheet.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const MODS = { surveyor: 'surveyor/index.js', intern: 'intern/index.js', dummy: 'dummy.js', pitcher: 'pitcher.js' };
+const MODS = { surveyor: 'surveyor/index.js', intern: 'intern/index.js', bailiff: 'bailiff/index.js', dummy: 'dummy.js', pitcher: 'pitcher.js' };
 const fresh = (rel, n) => import(pathToFileURL(path.join(here, rel)).href + `?bake=${n}`);
 let failed = 0; const fail = (m) => { failed++; console.log('FAIL', m); };
 
@@ -43,6 +47,45 @@ export function colourGates(b, { dangerOk = false, brassMax = 1 / 3, lmax = 0.78
   return { out, px, brass, danger };
 }
 
+/** the Bailiff's gates over a module (or a module with a planted fault); returns { fails, stats } */
+export function bailiffGates(M) {
+  const fails = [], st = { cols: 0, orphanStand: 0, orphanPosed: 0, brass: 0, loss: 0, lossAt: '' }, danger = new Set();
+  const THIN = new Set([16, 30, 31, 32, 34]); // gun, eye, nose, brass, whistle (bailiff/kit.js P)
+  const bodyOrphan = (b) => { let n = 0, px = 0; const W = b.w; for (let i = 0; i < b.ramp.length; i++) { if (!b.ramp[i]) continue; px++; if (THIN.has(b.part[i])) continue; const k = b.ramp[i] * 8 + b.step[i]; if (![1, -1, W, -W].some((d) => b.ramp[i + d] && b.ramp[i + d] * 8 + b.step[i + d] === k)) n++; } return (100 * n) / (px || 1); };
+  for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) for (let f = 0; f < 5; f++) {
+    const b = flatten(M.frame(c, i, f)), L = lint(b), g = groundLoss(b), cg = colourGates(b, { dangerOk: c === 'whistle' && i >= 1 });
+    let gold = 0; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.gold) gold++;
+    if (gold) cg.out.push(`gold ${gold} px`);
+    if (cg.out.length) fails.push(`bailiff ${c}:${i}:${f}: ${cg.out.join(', ')}`);
+    if (cg.danger) danger.add(`${c}:${i}:${f}`);
+    if (L.colours > 16) fails.push(`bailiff ${c}:${i}:${f}: ${L.colours} colours`);
+    const o = bodyOrphan(b), standing = c === 'idle' || c === 'walk';
+    if (standing) st.orphanStand = Math.max(st.orphanStand, o); else if (c !== 'die') st.orphanPosed = Math.max(st.orphanPosed, o);
+    if (standing && o >= 2.5) fails.push(`bailiff ${c}:${i}:${f}: body lone px ${o.toFixed(2)} %`);
+    if (!standing && c !== 'die' && o >= 4) fails.push(`bailiff ${c}:${i}:${f}: body lone px ${o.toFixed(2)} %`);
+    const lmax = Math.max(g.floor, g.dark, g.light); if (lmax > st.loss) { st.loss = lmax; st.lossAt = `${c}:${i}:${f}`; }
+    if (lmax > 10) fails.push(`bailiff ${c}:${i}:${f}: fades ${lmax} % into a ground`);
+    st.cols = Math.max(st.cols, L.colours); st.brass = Math.max(st.brass, cg.brass / cg.px);
+  }
+  for (const i of [1, 2]) for (let f = 0; f < 5; f++) if (!danger.has(`whistle:${i}:${f}`)) fails.push(`bailiff: no hot whistle on whistle:${i}:${f}`);
+  for (let f = 0; f < 8; f++) { const k = (i) => JSON.stringify(M.sockets('idle', i, f).feet); if ([1, 2, 3].some((i) => k(i) !== k(0))) fails.push(`bailiff idle facing ${f}: feet move`); }
+  const meanL = (b) => { let s = 0, n = 0; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j]) { s += RAMP_LCH[b.ramp[j]][b.step[j]][0]; n++; } return s / (n || 1); };
+  const box = (b) => b.bounds();
+  for (let f = 0; f < 5; f++) {
+    const stand = flatten(M.frame('idle', 0, f)), last = flatten(M.frame('die', M.clips.die.cels.length - 1, f)), hit = flatten(M.frame('hurt', 0, f));
+    if (!(M.clips.hurt.cels[0].flash && meanL(hit) > meanL(stand) + 0.06)) fails.push(`bailiff hurt:0:${f}: not a flash`);
+    const a = box(stand), z = box(last);
+    if (!(z.h * 2 < a.h && z.w > z.h && z.y + z.h - last.oy >= -1)) fails.push(`bailiff die facing ${f}: does not end lower and flatter than he stood (${z.w}x${z.h} vs ${a.w}x${a.h})`);
+    const lift = -1 - Math.max(...M.sockets('vault', 2, f).feet.map((q) => q[1]));
+    if (lift < 8) fails.push(`bailiff vault:2:${f}: feet only ${lift} px off the ground`);
+    const sh = (i) => { const b = M.shadow('vault', i, f), q = b.bounds(); return { w: q.w, top: q.y - b.oy, bot: q.y + q.h - b.oy }; };
+    const s0 = sh(0), s2 = sh(2);
+    if (s2.top < -3 || s2.bot > 1 || s0.top < -3) fails.push(`bailiff vault facing ${f}: the shadow leaves the ground`);
+    if (!(s2.w < s0.w)) fails.push(`bailiff vault facing ${f}: the shadow does not shrink at the apex`);
+  }
+  return { fails, st, danger: [...new Set([...danger].map((s) => s.split(':').slice(0, 2).join(':')))] };
+}
+
 // ---- planted faults: each must trip a gate, or the gates prove nothing ------------------------------------------------------------
 {
   const S = await fresh(MODS.surveyor, 'plant');
@@ -56,6 +99,27 @@ export function colourGates(b, { dangerOk = false, brassMax = 1 / 3, lmax = 0.78
     if (!(groundLoss(b).floor > 10)) fail('planted floor-coloured figure not caught by the fade gate'); }
   let threw = false; try { S.frame('idle', 9, 0); } catch { threw = true; } if (!threw) fail('a cel past the end did not throw');
 }
+{ // the Bailiff's own gates, each with a planted fault
+  const B = await fresh(MODS.bailiff, 'plant');
+  const wrap = (frameFn, extra = {}) => ({ ...B, frame: frameFn, ...extra });
+  const paint = (fn) => (c, i, f) => { const b = flatten(B.frame(c, i, f)).clone(); fn(b, c, i); return [b]; };
+  const firstPx = (b) => b.ramp.findIndex((r) => r);
+  const trips = (M, what) => { if (!bailiffGates(M).fails.length) fail(`bailiff: planted ${what} not caught`); };
+  trips(wrap(paint((b, c, i) => { if (c === 'idle' && i === 0) { b.ramp[firstPx(b)] = R.danger; b.step[firstPx(b)] = 4; } })), 'danger pixel in idle');
+  trips(wrap(paint((b, c, i) => { if (c === 'rest') { b.ramp[firstPx(b)] = R.gold; b.step[firstPx(b)] = 2; } })), 'gold pixel');
+  trips(wrap(paint((b, c) => { if (c === 'stun') { b.ramp[firstPx(b)] = R.fawn; b.step[firstPx(b)] = 7; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.fawn && b.step[j] === 6) b.step[j] = 7; b.ramp[firstPx(b)] = R.blaze; } })), 'white / too light');
+  trips(wrap(paint((b, c) => { if (c === 'walk') for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j]) b.ramp[j] = R.brass; })), 'brass flood');
+  trips(wrap((c, i, f) => (c === 'whistle' ? B.frame('idle', 0, f) : B.frame(c, i, f))), 'whistle with no hot whistle');
+  trips(wrap((c, i, f) => (c === 'hurt' && i === 0 ? B.frame('idle', 0, f) : B.frame(c, i, f))), 'hurt with no flash');
+  trips(wrap((c, i, f) => (c === 'die' ? B.frame('idle', 0, f) : B.frame(c, i, f))), 'death that ends standing');
+  trips({ ...B, shadow: (c, i, f) => { const s = B.shadow(c, i, f); if (c !== 'vault' || i !== 2) return s; const o = s.clone(); o.ramp.fill(0); o.rect(o.ox - 6, o.oy - 12, 12, 3); return o; } }, 'shadow lifted with him');
+  trips({ ...B, sockets: (c, i, f) => (c === 'vault' ? B.sockets('idle', 0, f) : B.sockets(c, i, f)) }, 'vault that never leaves the ground');
+  trips({ ...B, sockets: (c, i, f) => { const s = B.sockets(c, i, f); return c === 'idle' && i === 2 ? { ...s, feet: s.feet.map((q) => [q[0] + 1, q[1]]) } : s; } }, 'idle feet that move');
+  { // the hold table is checked at load: doctor one hold in the shared clip table and a fresh load must throw
+    const { CLIPS } = await import('./bailiff/clips.js'), keep = CLIPS.fire.cels[1].hold; CLIPS.fire.cels[1].hold = 6;
+    let threw = false; try { await fresh(MODS.bailiff, 'doctored'); } catch { threw = true; }
+    CLIPS.fire.cels[1].hold = keep; if (!threw) fail('bailiff: a hold that disagrees with the sim did not throw at load'); }
+}
 
 for (const [name, rel] of Object.entries(MODS)) {
   let M; try { M = await fresh(rel, 1); } catch (e) { fail(`${name}: import ${e.message}`); continue; }
@@ -65,6 +129,12 @@ for (const [name, rel] of Object.entries(MODS)) {
   if (h1 !== h2) fail(`${name}: two bakes differ`);
   console.log(`${name}: ${n} frames baked, two bakes ${h1 === h2 ? 'identical' : 'DIFFER'} (${h1.slice(0, 12)})`);
   if (name === 'intern') { internGates(M); continue; }
+  if (name === 'bailiff') {
+    const { fails, st, danger } = bailiffGates(M); for (const m of fails) fail(m);
+    console.log(`bailiff: worst colours ${st.cols}; body lone px: standing ${st.orphanStand.toFixed(2)} %, posed ${st.orphanPosed.toFixed(2)} %; brass ${(100 * st.brass).toFixed(1)} %;`
+      + ` fade-into-ground worst ${st.loss} % (${st.lossAt}); danger only in: ${danger.join(' ')}`);
+    continue;
+  }
   if (name !== 'surveyor') {
     let worst = { orphan: 0, loss: 0, cols: 0 };
     for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) {

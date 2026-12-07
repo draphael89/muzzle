@@ -247,7 +247,16 @@ export const COLLAR = {
 // ---- the skirt, from under the belt to the hem. Open at the front (S) over the legs, a long back line in profile (E), the back vent
 // (N) the whip tail comes out of. The hem is stepped by hand and never level.
 export const SKIRT = {
-  S: { rest: { ax: 7, m: [
+  S: { flare: { ax: 9, m: [
+    '....cccccccccccp...',
+    '...cCccccccccpppp..',
+    '..ccCcccccccppppp..',
+    '.ccCcccccpcpppppp..',
+    'cCCcccccp..pppppppp',
+    'cCcccpp.....ppppcpp',
+    'Cccpp.........ppppc',
+    'cpp............ppp.',
+  ] }, rest: { ax: 7, m: [
     '..ccccccccccp..',
     '..cCccccccpppp.',
     '.ccCccccccpppp.',
@@ -284,7 +293,16 @@ export const SKIRT = {
     'cccp.....pcpp..',
     '.cc.......pp...',
   ] } },
-  E: { rest: { ax: 7, m: [
+  E: { flare: { ax: 10, m: [
+    '......pccccccc.',
+    '.....ppcccccCc.',
+    '....ppccccCccc.',
+    '..pppcccCccccc.',
+    'ppppccCcccccc..',
+    'pppccCcccc.....',
+    'ppcCcc.........',
+    'pcc............',
+  ] }, rest: { ax: 7, m: [
     '...pccccccc.',
     '...pccccccc.',
     '..ppcccccCc.',
@@ -297,7 +315,16 @@ export const SKIRT = {
     'pccCcccc.pc.',
     'ppcc........',
   ] } },
-  N: { rest: { ax: 7, m: [
+  N: { flare: { ax: 9, m: [
+    '....cccccccccccp...',
+    '...cCccccpcccpppp..',
+    '..ccCcccp.pccpppp..',
+    '.ccCcccp...pcpppp..',
+    'cCCcccp.....pppppp.',
+    'cCccpp.......pppcpp',
+    'Cccp...........pppc',
+    'cpp.............pp.',
+  ] }, rest: { ax: 7, m: [
     '..ccccccccccp..',
     '..cCcccccccppp.',
     '.ccCcccpcccppp.',
@@ -386,7 +413,7 @@ export const FOOT = {
   side: ['.HHh.', 'HHHhh'],
 };
 /** the paw closed on a pistol grip, before the pistol: two rows, lit knuckle top left */
-export const PAW = { near: ['Ff', 'ft'], far: ['ft', 'tt'] };
+export const PAW = { near: ['ff', 'ff'], far: ['tt', 'tt'] };
 
 // ---- the spark-pistols, closed in the paw: one map per clean angle class, re-drawn, never rotated. a = the paw's top-left pixel, m = the
 // muzzle. Keys are the direction [dx, dy] the barrel points (y down); the west-facing ones are these mirrored (figure.js). A short iron
@@ -394,34 +421,34 @@ export const PAW = { near: ['Ff', 'ft'], far: ['ft', 'tt'] };
 export const GUN = {
   '1,0': { a: [0, 1], m: [6, 0], g: [
     '.iIIIII',
-    'Ffiiiii',
-    'ft.....',
+    'ffiiiii',
+    'ff.....',
     'h......',
   ] },
   '2,1': { a: [0, 1], m: [6, 3], g: [
     '.iII...',
-    'FfiIII.',
-    'ft.iiII',
+    'ffiIII.',
+    'ff.iiII',
     'h....iI',
   ] },
   '1,1': { a: [0, 1], m: [5, 4], g: [
     '.iI...',
-    'FfiI..',
-    'ft.iI.',
+    'ffiI..',
+    'ff.iI.',
     'h...iI',
     '.....i',
   ] },
   '1,2': { a: [0, 1], m: [3, 5], g: [
     '.iI.',
-    'FfI.',
-    'ftiI',
+    'ffI.',
+    'ffiI',
     'h.iI',
     '...I',
     '...i',
   ] },
   '0,1': { a: [0, 0], m: [0, 4], g: [
-    'Ff',
-    'ft',
+    'ff',
+    'ff',
     'Ii',
     'Ii',
     'I.',
@@ -430,22 +457,22 @@ export const GUN = {
     '.....I',
     '....Ii',
     '...Ii.',
-    'FfIi..',
-    'fth...',
+    'ffIi..',
+    'ffh...',
   ] },
   '1,-2': { a: [0, 3], m: [3, 0], g: [
     '...I',
     '..Ii',
     '..Ii',
-    'FfI.',
-    'fth.',
+    'ffI.',
+    'ffh.',
   ] },
   '0,-1': { a: [0, 3], m: [0, 0], g: [
     'I.',
     'Ii',
     'Ii',
-    'Ff',
-    'ft',
+    'ff',
+    'ff',
     '.h',
   ] },
 };

@@ -19,10 +19,13 @@ export const K = makeKit({
     A: ['patina', 6, 'u'], a: ['patina', 4, 'f'],
     // iron: the pistols' barrels and locks (the grip is hide 2)
     I: ['iron', 7, 'u'], i: ['iron', 5, 'r'],
-    // the hot whistle (the tell), reached only by swap
-    X: ['danger', 5, 'f'], x: ['danger', 3, 'f'],
+    // the hot whistle (the tell), reached only by swap: one tone, so the tell stays inside 16 colours
+    X: ['danger', 5, 'f'],
+    // the hurt's flash, reached only by the flash pass: the fur to a pale paper (fawn's own light step melts into sunlit grass), the coat
+    // to its top step. Both stay under L .78
+    Q: ['paper', 6, 'u'], K: ['plum', 7, 'u'],
   },
-  shade: ['Fft', 'Hhe', 'Ccp', 'Bb', 'Ww', 'Aa', 'Ii', 'Xx'],
+  shade: ['Fft', 'Hhe', 'Ccp', 'Bb', 'Ww', 'Aa', 'Ii'],
   far: { F: 'f', f: 't', H: 'h', C: 'c', c: 'p', I: 'i' },
   size: [88, 88, 44, 66],
 });
@@ -34,6 +37,6 @@ export const KEEP = new Set([P.eye, P.nose, P.brass, P.band, P.whistle, P.gun, P
 /** glyphs that carry their own part id wherever they are stamped */
 export const GP = { e: P.eye, n: P.nose, B: P.brass, b: P.brass, A: P.band, a: P.band, W: P.whistle, w: P.whistle };
 /** the whistle when it is blown: hot */
-export const HOT = { W: 'X', w: 'x' };
+export const HOT = { W: 'X', w: 'X' };
 /** the hurt's first cel: every tone to the lightest its ramp allows under L .78 */
-export const FLASH = { f: 'F', t: 'F', H: 'F', h: 'H', e: 'H', n: 'H', c: 'C', p: 'C', b: 'B', w: 'W', a: 'A', i: 'I' };
+export const FLASH = { F: 'Q', f: 'Q', t: 'Q', C: 'K', h: 'H', e: 'H', n: 'H', c: 'K', p: 'K', b: 'B', w: 'W', a: 'A', i: 'I' };
