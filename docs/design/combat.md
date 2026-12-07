@@ -398,8 +398,8 @@ measured on seeds the duel pass never saw (it tuned on 1-200).
 - **A struck rat stays close.** A blow or a shot mid-whistle knocks the Intern 24 px, not 48 (`intern.knockMid`). At 48 the blow
   carried him and his blast clear of whoever struck him, so mashing him was safe. At 24 the striker is still inside the blast and
   has the rest of the whistle to roll out. 16 was measured too: the masher dies more, but the rush walking straight wins 13%.
-- **Immunity stays at 12 ticks.** With both changes in, longer immunity still hands the rush the fight (walking straight it wins
-  34% at 24 ticks, 41% at 30, 48% at 45). The cost is real and stays: a Bram who stands through the hound's volley takes all three.
+- **Immunity stays at 12 ticks.** With the parry rule in, longer immunity still hands the rush the fight (walking straight it wins
+  34% at 24 ticks, 41% at 30, 48% at 45; measured with the knock at 16). The cost is real and stays: a Bram who stands through the hound's volley takes all three.
 
 | bar | seeds 1-200 (in `test-sim`) | fresh seeds 201-400 | fresh seeds 401-600 |
 |---|---|---|---|
