@@ -173,8 +173,8 @@ class Fx {
         this.kick(dcos(d), dsin(d), 2.5, 5); this.flashT = this.flashL = 1; this.flashV = 0.12; break; // one tick, barely: a veil over the whole screen hid the shots beside him (outside read, juice pass)
       }
       case 'swing_hit': {
-        const big = e.k === 'third'; this.star(big ? SK.HITBIG : SK.HIT, x, y);
-        for (let k = 0; k < (big ? 11 : 7); k++) this.spark(x, y + LIFT, LIFT, d + this.r(-0.7, 0.7), this.r(2.2, big ? 5.4 : 4.4), (this.r(6, 12)) | 0, k < (big ? 3 : 1) ? 1 : 0);
+        const big = e.k === 'third', cx = x + dcos(d) * 7, cy = y + dsin(d) * 5; this.star(big ? SK.HITBIG : SK.HIT, cx, cy); // where the blow leaves the body, half over the ground: on the body itself the burst was white on a white flash
+        for (let k = 0; k < (big ? 12 : 8); k++) this.spark(cx, cy + LIFT, LIFT, d + this.r(-0.75, 0.75), this.r(2.4, big ? 5.6 : 4.6), (this.r(7, 13)) | 0, k < (big ? 6 : 4) ? 1 : 0);
         this.puffAt(PK.DUST, 0, x - dcos(d) * 3, y + LIFT + 2, dcos(d) * 0.5, 0, 1); if (big) this.puffAt(PK.DUST, 0, x + dcos(d) * 7, y + LIFT + 3, dcos(d) * 0.7, 0, 3); // his feet scrape as the blow moves him
         if (big) this.kick(dcos(d), dsin(d), 1.5, 4);
         break;
@@ -578,10 +578,10 @@ class Fx {
   drawSparks(F) {
     const S = this.sparks;
     for (let i = 0; i < S.n; i++) {
-      if (S.life[i] <= 0) continue; const u = S.t[i] / S.life[i], x = S.x[i], y = S.y[i] - S.z[i], tx = x - S.vx[i] * 1.6, ty = y - (S.vy[i] - S.vz[i]) * 1.6, big = S.big[i];
+      if (S.life[i] <= 0) continue; const u = S.t[i] / S.life[i], big = S.big[i], tl = big === 1 ? 2.4 : 1.6, x = S.x[i], y = S.y[i] - S.z[i], tx = x - S.vx[i] * tl, ty = y - (S.vy[i] - S.vz[i]) * tl;
       const ramp = big === 2 ? 'flame' : 'glim', em = big === 2 ? 200 : 220;
-      if (u < 0.6) F.set(ramp, big === 2 ? 4 : 5, em >> 1).line(tx, ty, x, y);
-      F.set(ramp, u < 0.5 ? 7 : u < 0.8 ? 6 : 4, em).px(x, y); if (big === 1 && u < 0.4) F.px(x + 1, y);
+      if (u < 0.6) F.set(ramp, big === 2 ? 4 : big === 1 ? 6 : 5, em >> 1).line(tx, ty, x, y);
+      F.set(ramp, u < 0.5 ? 7 : u < 0.8 ? 6 : 4, em); if (big === 1 && u < 0.5) F.rect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); else F.px(x, y); // a big spark is a 2x2 head on a long tail: one pixel on a hairline did not read at 1x
     }
   }
 
@@ -592,6 +592,7 @@ class Fx {
       if (k === SK.FLECK) { if (t === 0) bars(F, x, y, 2, 'glim', 7, 255); else F.set('glim', 6, 180).px(x, y); continue; }
       const set = SCELS[k], c = Math.min(set.length - 1, (t / SHOLD[k]) | 0);
       if (k === SK.PARRY) { parryStar(F, x, y, c, t); continue; }
+      if ((k === SK.HIT || k === SK.HITBIG) && t < 2) bars(F, x, y, (k === SK.HITBIG ? 9 : 7) - t * 3, 'glim', 7, 255); // the contact: a 15 px (19 for the third) four-point burst for two ticks, over the typed star
       F.cel(set[c], x, y);
       if (this.fault === 'ramp' && k === SK.HIT) F.set('gold', 6, 0).px(x, y - 5);
     }
