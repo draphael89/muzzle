@@ -34,12 +34,19 @@ was the method, not the drawing. The second pass types a whole pose per cel per 
 - **The swings.** The sim's arc has no direction, so the art picks one that can be read: 1 chops down and ends low in front, 2 is the
   backhand up, 3 comes from high on the far side and ends low on the near side. West-side views are true mirrors (they used to turn
   the same way round on screen, which made the chop a chop up behind his head).
-- **Measured** (silhouette change per cel, body only; `node src/art/tools/bram.mjs motion`): run S 34, SE 36, E 39, NE 36, N 36
-  (were 17-24); first swing 32, 41, 49, 44, 38. FARSICK's run facing the camera measures 35.
-- **Who typed what.** E and S run and first swing: the lead. SE, NE, N: one Opus worker each, from a brief with the two finished
-  views as examples, marks set first, at least six look-and-fix passes. Their sheets were read by the lead only.
-- **Still to do after this entry:** idle and the roll's dive and rise are generic; nobody outside has scored the folded-in Bram
-  against FARSICK.
+- **Measured** (silhouette change per cel, body only, S SE E NE N; `node src/art/tools/bram.mjs motion`): run 34, 36, 39, 36, 36
+  (were 17-24; FARSICK's run facing the camera measures 35); swing one 32, 41, 49, 44, 38; swing two 37, 46, 44, 39, 43; swing three
+  42, 50, 56, 52, 45; hurt 50, 47, 63, 55, 53; shove 47, 50, 62, 52, 43. The offset-table fallback gave 20-35 on the same clips. The
+  number does not separate a good swing from a bad one (an arm alone moves it 20-40), so every sheet was also looked at.
+- **Who typed what.** E and S run and first swing: the lead. Everything else: one Opus worker per view per round (round one SE, NE,
+  N; round two all five), from a brief with finished views as examples, marks set first, at least six look-and-fix passes, one file
+  each (`views/<view>.js`). Their sheets were read by the lead only.
+- **Rules the workers' notes led to** (`index.js`, `clips.js`): the last flecks of a spent arc are dropped where they touch him (one
+  sat on his heel); seen from behind the arc is drawn under him (over him it hid his head); a cel may name its swing arm's layer; the
+  death opens on the view's own two hurt cels.
+- **Still to do after this entry:** idle is still the offset-table breath; the roll's dive and rise are generic; the lying death is
+  one drawing for every view; the shove's barge is the weakest pose in each view (it reads as a duck or a raised arm before a
+  shoulder); nobody outside has scored the folded-in Bram against FARSICK.
 
 ## Decisions taken as lead
 

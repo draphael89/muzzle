@@ -108,6 +108,11 @@ Counts in the concept are ceilings. Nothing ships standing in.
   travel is 30% of his height against a 35% mark taken from FARSICK, whose art carries the root travel the sim
   carries here (6 px). The roll is a 19 x 17 wheel with the cleaver whirling; the death is six cels and his weapons
   end on the ground. Look-and-measure tool: `node src/art/tools/bram.mjs sheet|motion`.
+- 2026-12-06 (late night): **every fighting clip is typed in all five views**: run, the three swings, hurt and shove
+  (one worker per view per round; marks set first; sheets read by the lead only). Silhouette change per cel now runs
+  32-49% for swing one, 37-46% for two, 42-56% for three (the fallback gave 20-35%). The three swings are three
+  silhouettes: a chop down, a backhand up onto the toes, a high wind-up into his deepest crouch. West-side swings are
+  true mirrors. Seen from behind the arc is drawn under him; its last flecks never touch him.
 
 ## Contracts added at the browser integration (lead)
 
@@ -125,12 +130,12 @@ Counts in the concept are ceilings. Nothing ships standing in.
 
 - **The gate has not run.** It waits on Bram's re-posing (see the timeline). Fight frames exist to look at
   (`node tools/gate.mjs <dir outside the repo> --n 2`), read by the lead only.
-- **Bram's animation is part way.** Typed whole poses exist for run and first swing only; idle, the second and third
-  swings, shove and hurt still slide the standing pose by offset tables (on the new 33 px stand). The roll's dive
-  and rise are generic crouches, not typed per view. No blind read has scored the folded-in Bram against FARSICK:
-  the 62-69 was against the old Bram, which that same judge scored 4-10 points lower than beside FARSICK.
-- The Surveyor's animation is untouched: a small tell, legs frozen through `aim`, legs gone on its last death cel,
-  tilted head maps that read as jagged.
+- **Bram's animation: the fighting clips are typed, three things are not.** Idle is still the standing pose breathed
+  by offset tables; the roll's dive and rise are generic crouches; the lying death is one drawing for every view. The
+  shove's barge is the weakest typed pose. No blind read has scored the folded-in Bram against FARSICK: the 62-69 was
+  against the old Bram, which that same judge scored 4-10 points lower than beside FARSICK.
+- The Surveyor's animation is untouched: a small tell (the aim line carries it), feet planted through `aim`, tilted
+  head maps that read as jagged. Its legs go on the last death cel, but it is dissolving by then (ticks 18-30).
 - Proof (a) (three sizes) was not run. Proof (b) (outline three-way) is folded into the gate's captures.
 - Combat, round 3, held-out: the masher still takes 9.6 hits a minute (band 4-8), and a lone Surveyor fires twice in
   only 50% (melee) and 12% (reader) of fights against a 90% mark: it dies first. Hp, stun, slug damage and the bots
