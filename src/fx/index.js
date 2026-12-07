@@ -13,7 +13,7 @@ import { TAU, PI, dcos, dsin, datan2 } from '../core/math.js';
 import { Pool } from './pool.js';
 import { BURR, BURR_POP, BALL, BALL_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT, PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, WISP } from './cels.js';
 import { FLASH, dirIndex, celAt, LIFE as MUZZLE_LIFE } from './muzzle.js';
-import { brokenRing, bars } from './paint.js';
+import { brokenRing, bars, hitStar, dir16, HIT_LIFE } from './paint.js';
 import { tileAtPx, blocksShot } from '../game/grid.js';
 import { Overlay } from './overlay.js';
 import { blastBody, blastRing, hr } from './blast.js';
@@ -66,7 +66,7 @@ class Fx {
     this.embers = new Pool(CAP.embers, 'x y z vx vz');
     this.bits = new Pool(CAP.bits, 'kind x y z vx vy vz g drag ph spin rest flip');
     this.puffs = new Pool(CAP.puffs, 'kind x y vx vy layer delay c0 flip');
-    this.stars = new Pool(CAP.stars, 'kind x y seed');
+    this.stars = new Pool(CAP.stars, 'kind x y seed d');
     this.rings = new Pool(CAP.rings, 'kind x y r0 r1 seed');
     this.blasts = new Pool(CAP.blasts, 'x y r stk d seed');
     this.decals = new Pool(CAP.decals, 'x y k flip seed');
@@ -140,7 +140,8 @@ class Fx {
   r(a, b) { return a + (b - a) * this.rand(); }
 
   kick(dx, dy, mag, life) { const i = this.kicks.take(life); this.kicks.dx[i] = dx; this.kicks.dy[i] = dy; this.kicks.mag[i] = mag; }
-  star(kind, x, y) { const i = this.stars.take(SCELS[kind] ? SCELS[kind].length * SHOLD[kind] : 2); this.stars.kind[i] = kind; this.stars.x[i] = x; this.stars.y[i] = y; this.stars.seed[i] = (this.rand() * 65536) | 0; return i; }
+  /** d: the blow's heading, for the stars that are thrown along it (a hit) */
+  star(kind, x, y, d = 0) { const hit = kind === SK.HIT || kind === SK.HITBIG, i = this.stars.take(hit ? HIT_LIFE : SCELS[kind] ? SCELS[kind].length * SHOLD[kind] : 2); this.stars.kind[i] = kind; this.stars.x[i] = x; this.stars.y[i] = y; this.stars.seed[i] = (this.rand() * 65536) | 0; this.stars.d[i] = dir16(d); return i; }
   spark(x, y, z, a, sp, life, big = 0) {
     const P = this.sparks, i = P.take(life); P.x[i] = x; P.y[i] = y; P.z[i] = z; P.vx[i] = dcos(a) * sp; P.vy[i] = dsin(a) * sp * 0.8; P.vz[i] = this.r(0, 0.6); P.g[i] = 0.12; P.drag[i] = 0.86; P.big[i] = big;
     if (this.fault === 'grow') this.grow.push({ x, y });
@@ -183,7 +184,7 @@ class Fx {
         this.kick(dcos(d), dsin(d), 3.5, 6); this.flashT = this.flashL = 1; this.flashV = 0.12; break; // one tick, barely: a veil over the whole screen hid the shots beside him (outside read, juice pass)
       }
       case 'swing_hit': {
-        const big = e.k === 'third', cx = x + dcos(d) * 7, cy = y + dsin(d) * 5; this.star(big ? SK.HITBIG : SK.HIT, cx, cy); // where the blow leaves the body, half over the ground: on the body itself the burst was white on a white flash
+        const big = e.k === 'third', cx = x + dcos(d) * 7, cy = y + dsin(d) * 5; this.star(big ? SK.HITBIG : SK.HIT, cx, cy, d); // where the blow leaves the body, half over the ground: on the body itself the burst was white on a white flash
         for (let k = 0; k < (big ? 12 : 8); k++) this.spark(cx, cy + LIFT, LIFT, d + this.r(-0.75, 0.75), this.r(2.4, big ? 5.6 : 4.6), (this.r(7, 13)) | 0, k < (big ? 6 : 4) ? 1 : 0);
         this.puffAt(PK.DUST, 0, x - dcos(d) * 3, y + LIFT + 2, dcos(d) * 0.5, 0, 1); if (big) this.puffAt(PK.DUST, 0, x + dcos(d) * 7, y + LIFT + 3, dcos(d) * 0.7, 0, 3); // his feet scrape as the blow moves him
         this.kick(dcos(d), dsin(d), big ? 3 : 1, big ? 5 : 3); // every blow moves the camera a little along the cut; the third moves it 3 px
@@ -199,7 +200,7 @@ class Fx {
       case 'powder': if (e.d > 0 && e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; this.puffAt(PK.S, 1, x + this.r(-3, 3), y - LIFT, 0, 0, 0, 1); } break;
       case 'shove': { const a = d + PI; this.puffAt(PK.KICK, 0, x + dcos(a) * 4, y + 1, dcos(a) * 0.5, 0, 0, 0, dcos(a) > 0); break; } // KICK is thrown left: mirrored when it goes right
       case 'shove_hit': {
-        const wall = e.d === 1, n = wall ? 8 : 5; this.star(wall ? SK.HITBIG : SK.HIT, x, y);
+        const wall = e.d === 1, n = wall ? 8 : 5; this.star(wall ? SK.HITBIG : SK.HIT, x, y, d);
         for (let k = 0; k < (wall ? 2 : 1); k++) { const a = this.r(0, TAU); this.puffAt(PK.DUST, 0, x + dcos(a) * 4, y + LIFT + dsin(a) * 2, dcos(a) * 0.4, 0, k * 2); }
         const g = this.rings.take(wall ? 10 : 7); this.rings.kind[g] = RK.DUST; this.rings.x[g] = x; this.rings.y[g] = y + LIFT; this.rings.r0[g] = 3; this.rings.r1[g] = wall ? 18 : 12; this.rings.seed[g] = (this.rand() * 65536) | 0;
         this.kick(dcos(d), dsin(d), wall ? 4 : 3, wall ? 8 : 5); break;
@@ -352,7 +353,8 @@ class Fx {
       if (S.life[i] <= 0) continue; const k = S.kind[i], f = 1 - S.t[i] / S.life[i];
       if (k === SK.PARRY) this.cand(110, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 60, 'gold', 6, 1.8 * f, 0);
       else if (k === SK.LENS) this.cand(70, 'shot', S.x[i], S.y[i] + LIFT, LIFT, 30, 'danger', 6, 0.9 * f, 0);
-      else if (k === SK.HIT || k === SK.HITBIG || k === SK.FLECK) this.cand(40, 'spark', S.x[i], S.y[i] + LIFT, LIFT, k === SK.FLECK ? 12 : 20, 'glim', 6, 0.5 * f, 0);
+      /* a blow of steel casts no light (fx-language: only fire and powder light the ground): its lamp drew a pale bubble round the contact */
+      else if (k === SK.FLECK) this.cand(40, 'spark', S.x[i], S.y[i] + LIFT, LIFT, 12, 'glim', 6, 0.5 * f, 0);
       else if (k === SK.LICK) this.cand(45, 'flame', S.x[i], S.y[i], 4, 24, 'flame', 6, 0.6 * f, 0.5);
     }
     for (let c = 0; c < this.clusterN; c++) { const n = this.clN[c]; this.cand(60 + Math.min(20, n), 'fire', this.clX[c], this.clY[c], 6, 26 + Math.min(44, n * 1.6), 'flame', 5, 0.55 + Math.min(1, n / 18) * 0.8, 1); }
@@ -544,6 +546,7 @@ class Fx {
     const S = this.sparks;
     for (let i = 0; i < S.n; i++) {
       if (S.life[i] <= 0) continue; const u = S.t[i] / S.life[i], big = S.big[i], tl = big === 1 ? 2.4 : 1.6, x = S.x[i], y = S.y[i] - S.z[i], tx = x - S.vx[i] * tl, ty = y - (S.vy[i] - S.vz[i]) * tl;
+      if (this.boom.covers(x, y)) continue;
       const ramp = big === 2 ? 'flame' : 'glim', em = big === 2 ? 200 : 220;
       if (u < 0.6) F.set(ramp, big === 2 ? 4 : big === 1 ? 6 : 5, em >> 1).line(tx, ty, x, y);
       F.set(ramp, u < 0.5 ? 7 : u < 0.8 ? 6 : 4, em); if (big === 1 && u < 0.5) F.rect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); else F.px(x, y); // a big spark is a 2x2 head on a long tail: one pixel on a hairline did not read at 1x
@@ -554,10 +557,11 @@ class Fx {
     const S = this.stars;
     for (let i = 0; i < S.n; i++) {
       if (S.life[i] <= 0) continue; const k = S.kind[i], t = S.t[i] | 0, x = S.x[i], y = S.y[i];
+      if ((k === SK.FLECK || k === SK.HIT || k === SK.HITBIG) && this.boom.covers(x, y)) continue;
       if (k === SK.FLECK) { if (t === 0) bars(F, x, y, 2, 'glim', 7, 255); else F.set('glim', 6, 180).px(x, y); continue; }
       const set = SCELS[k], c = Math.min(set.length - 1, (t / SHOLD[k]) | 0);
       if (k === SK.PARRY) { parryStar(F, x, y, c, t); continue; }
-      if ((k === SK.HIT || k === SK.HITBIG) && t < 2) bars(F, x, y, (k === SK.HITBIG ? 9 : 7) - t * 3, 'glim', 7, 255); // the contact: a 15 px (19 for the third) four-point burst for two ticks, over the typed star
+      if (k === SK.HIT || k === SK.HITBIG) { hitStar(F, x, y, k === SK.HITBIG, S.d[i] | 0, t, this.fault); if (this.fault === 'ramp' && k === SK.HIT) F.set('gold', 6, 0).px(x, y - 5); continue; } /* the contact: one mass thrown along the cut (paint.js) */
       F.cel(set[c], x, y);
       if (this.fault === 'ramp' && k === SK.HIT) F.set('gold', 6, 0).px(x, y - 5);
     }
@@ -591,13 +595,22 @@ class Fx {
     }
   }
 
+  /**
+   * the dummy's number: paper digits on a plate of ink one pixel wider all round, so it reads over a white mask stripe or a flashing
+   * body (a drop shadow alone left it as black and white specks on Bram's head). It goes whole: two ticks dimmer, then not drawn.
+   * It used to end by losing pixels at random, which is noise, not an ending (fx-language: a thing ends by parting or by going)
+   */
   drawNumber(F, v, x, y, t) {
-    const s = String(v | 0), w = s.length * 4 - 1; x = Math.round(x - w / 2); y = Math.round(y);
-    const brk = t > 40 ? (t - 40) / 8 : 0;
+    const s = String(v | 0), w = s.length * 4 - 1; x = Math.round(x - w / 2); y = Math.round(y); if (t > 44) return;
+    F.set('soot', 0, 0);
     for (let i = 0; i < s.length; i++) {
       const g = s.charCodeAt(i) - 48; if (g < 0 || g > 9) continue; const bits = DIG[g];
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) { if (!bits[r * 3 + c]) continue; const px = x + i * 4 + c, py = y + r; if (brk > 0 && rnd(px, py, t >> 1) < brk) continue; F.set('soot', 0, 0).px(px + 1, py + 1); }
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) { if (!bits[r * 3 + c]) continue; const px = x + i * 4 + c, py = y + r; if (brk > 0 && rnd(px, py, t >> 1) < brk) continue; F.set('paper', 7, 60).px(px, py); }
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (bits[r * 3 + c]) F.rect(x + i * 4 + c - 1, y + r - 1, 3, 3);
+    }
+    F.set('paper', t > 42 ? 5 : 7, 60);
+    for (let i = 0; i < s.length; i++) {
+      const g = s.charCodeAt(i) - 48; if (g < 0 || g > 9) continue; const bits = DIG[g];
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (bits[r * 3 + c]) F.px(x + i * 4 + c, y + r);
     }
   }
 

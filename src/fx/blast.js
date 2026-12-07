@@ -1,19 +1,21 @@
-// The blast, round 5: typed cels on ticks (cels-boom.js), the way Enter the Gungeon and Nuclear Throne do it: the first frame is the
-// biggest and whitest thing on screen, every shape is hard-edged and chunky, it is over in a few ticks, and the floor keeps the mark.
-//   t 0-1  CORE: a cluster of four overlapping discs, about 1.1 r across, glim 7 white (t 1: a crescent of each disc cools to flame 7)
-//   t 2    BODY: the same mass, flame 6 with a hot upper-left, a flame 5 band and a flame 4 underside
-//   t 3-11 it tears into 4-6 fireballs (BALL), hot towards the heart and dark on the far side, that fly out, shrink and drop out in
-//          3 px pieces (BALL_END)
-//   ring   3 px at birth, thinning to 1 px and breaking into dashes; it ends exactly at the blast's real reach (the sim's splash radius)
-//          because it tells the player how far it hurt
-//   embers 8-12 streaks thrown 40-55 px that land, lie a few ticks and go out whole
-//   scorch a burnt patch on the ground layer from tick 4 that stays: the last 24 are kept, an older one breaks up from its edge in
+// The blast: typed cels on ticks (cels-boom.js MASS), drawn to the effects language (docs/design/fx-language.md): one mass, three flat
+// tones, no hairlines. The first frame is the biggest and whitest thing on screen, it is over in thirteen ticks, and the floor keeps
+// the mark.
+//   t 0-1   the core: one white mass (glim 7) inside a rim of its own fire, so it never fuses with another white
+//   t 2-4   the body: the same mass in three flat tones, the hot inside and up-left, the shade on the edges that face down-right
+//   t 5-12  it opens from underneath into an arch, the arch parts, and the pieces go, each cel a step cooler and a little higher.
+//           Nothing flies out of it as a ball and nothing ends by getting thin
+//   ring    a stroke of the brush on the ground, under everything that stands: five or six strokes, each thick in its middle and
+//           pointed at its ends, 3 px then 2. It ends exactly at the blast's real reach (the sim's splash radius), because it tells
+//           the player how far it hurt, and it goes by its strokes getting shorter and dropping out, never by thinning to a line
+//   embers  8-12 streaks thrown 40-55 px that land, lie a few ticks and go out whole
+//   scorch  a burnt patch on the ground layer from tick 4 that stays: the last 24 are kept, an older one breaks up from its edge in
 // What lands inside Bram's guard (smoke.js) or, from tick 2, inside a body box of anything standing in the blast goes to the ground
 // layer, under the actors: nobody is lost in the fire for more than the two core ticks. Pure functions of (blast, t) when drawing;
 // randomness only at spawn from the fx's own stream. Fixed pools, nothing allocated per tick.
 import { TAU, PI, dcos, dsin } from '../core/math.js';
 import { Pool } from './pool.js';
-import { CORE, BODY, BALL, BALL_END, STREAK, LANDED, SCORCH_BIG, heading } from './cels-boom.js';
+import { MASS, STREAK, LANDED, SCORCH_BIG, heading } from './cels-boom.js';
 import { SCORCH, FLECK } from './cels.js';
 import { GUARD, GLOW, guarded } from './smoke.js';
 
@@ -27,9 +29,12 @@ const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) * (1 - u));
 export const BOOM = { blasts: 16, embers: 96, marks: 32, keep: 24, boxes: 16 };
 /** size class of the typed cels: S up to r 27, M to 39, L from 40 */
 export const sizeOf = (r) => (r < 28 ? 0 : r < 40 ? 1 : 2);
-const DIA = [26, 38, 50]; // the cluster's width per size class
-export const ballCount = (stk, sd) => Math.min(6, 4 + (stk > 1 ? 1 : 0) + (sd & 1));
+/** the mass's cel on each tick of a blast, how far its origin sits above the blast's ground point per size, and how far a cel has risen */
+export const MASS_CEL = [0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7], MASS_UP = [6, 10, 14], MASS_RISE = [0, 0, 0, 1, 2, 3, 5, 6];
+export const BLAST_LIFE = MASS_CEL.length;
 const RING_END = 11, EMBER_FLY = 26, BREAK = 60;
+/** the most a mass glows on the overlay (where emissive is only the halo; that layer is drawn unlit): too little to raise one. A mass ends at its own rim: the halo round the white core read as a soft engine glow and took the edge off it (gate 2) */
+export const HARD = 40;
 /** px from an enemy's feet to the top of its head, for the body boxes the fire must not cover (the foes art exports no socket yet) */
 const TALL = { surveyor: 44, bulwark: 34, bailiff: 36, intern: 30, dummy: 32, pitcher: 28 };
 
@@ -45,7 +50,7 @@ export class Boom {
 
   /** a blast at (x, y): r drawn size, reach the sim's splash radius, stk powder stacks, depth in the chain. fx gives the seeded stream */
   add(fx, x, y, r, reach, stk, depth) {
-    const B = this.blasts, i = B.take(RING_END + 1), sd = (fx.rand() * 65536) | 0;
+    const B = this.blasts, i = B.take(BLAST_LIFE), sd = (fx.rand() * 65536) | 0;
     B.x[i] = x; B.y[i] = y; B.r[i] = r; B.reach[i] = reach; B.stk[i] = stk; B.d[i] = depth; B.seed[i] = sd;
     const ne = Math.min(12, 8 + (sd % 3) + (stk > 1 ? stk - 1 : 0));
     for (let q = 0; q < ne; q++) {
@@ -84,20 +89,26 @@ export class Boom {
   }
   inBox(x, y) { for (let i = 0; i < this.bn; i++) if (x >= this.bx0[i] && x <= this.bx1[i] && y >= this.by0[i] && y <= this.by1[i]) return true; return false; }
 
-  /** part 1 the body, 2 the ring, 3 both plus the embers. S is a scratch Overlay (144 square) the body is composed in */
+  /**
+   * part 1 the body, 2 the ring, 3 both plus the embers. S is a scratch Overlay (144 square) each is composed in. In the game (the
+   * guard is on) the ring lies on the ground layer, under the actors and under the fire; a check that asks for one part gets it on F
+   */
   draw(S, F, part, fault) {
-    const B = this.blasts, G = GUARD.G;
+    const B = this.blasts, G = GUARD.G, route = G && F === GUARD.F, w = S.w;
     for (let i = 0; i < B.n; i++) {
       if (B.life[i] <= 0) continue; const t = B.t[i] | 0, x = Math.round(B.x[i]), y = Math.round(B.y[i]), sd = B.seed[i] | 0;
-      S.begin(x - (S.w >> 1), y - (S.h >> 1)); S.cap = F.cap;
-      if (part & 2) blastRing(S, x, y, B.reach[i], sd, t, fault);
-      if (part & 1) blastBody(S, x, y, B.r[i], B.stk[i] | 0, sd, t, fault);
+      if (part & 2) {
+        S.begin(x - (S.w >> 1), y - (S.h >> 1)); S.cap = F.cap; blastRing(S, x, y, B.reach[i], sd, t, fault); const O = route ? G : F;
+        for (let q = 0; q < S.ramp.length; q++) if (S.ramp[q]) O.set(S.ramp[q], S.step[q], S.em[q]).px(S.cx + (q % w), S.cy + ((q / w) | 0));
+      }
+      if (!(part & 1)) continue;
+      S.begin(x - (S.w >> 1), y - (S.h >> 1)); S.cap = F.cap; blastBody(S, x, y, B.r[i], B.stk[i] | 0, sd, t, fault);
       // copy onto F; what falls in Bram's guard, or (from tick 2) in a body box, lies on the ground layer under the actors instead
-      const route = G && F === GUARD.F, cut = route && t >= 2 && this.bn > 0, w = S.w;
+      const cut = route && t >= 2 && this.bn > 0;
       for (let q = 0; q < S.ramp.length; q++) {
         if (!S.ramp[q]) continue; const px = S.cx + (q % w), py = S.cy + ((q / w) | 0);
         if (route && (guarded(px, py) || (cut && this.inBox(px, py)))) G.set(S.ramp[q], S.step[q], S.em[q] > GLOW ? S.em[q] : GLOW).px(px, py);
-        else F.set(S.ramp[q], S.step[q], S.em[q]).px(px, py);
+        else F.set(S.ramp[q], S.step[q], S.em[q] > HARD ? HARD : S.em[q]).px(px, py);
       }
     }
     if (part === 3) this.drawEmbers(F, G);
@@ -108,9 +119,10 @@ export class Boom {
     for (let i = 0; i < E.n; i++) {
       if (E.life[i] <= 0) continue; const x = E.x[i], y = E.y[i];
       if (E.down[i] >= 0) { const a = E.t[i] - E.down[i], c = LANDED[a < 5 ? 0 : 1]; (G || F).cel(c, x - 1, y); continue; }
-      if (E.t[i] < 2) continue; // thrown out of the core: not drawn over the white
+      if (E.t[i] < 6) continue; // thrown out of the mass: not drawn over it (a streak across the fire is a scratch on it)
       const t = E.t[i], vx = E.vx[i], vy = E.vy[i] - E.vz[i], l = Math.sqrt(vx * vx + vy * vy) || 1, h = heading(vx / l, vy / l), len = t < 6 ? 0 : t < 12 ? 1 : 2;
       F.cel(STREAK[len][h[0]], x, y - E.z[i], h[1]);
+      if (len < 2) F.set('flame', 7, 230).rect(Math.floor(x) - (vx > 0 ? 1 : 0), Math.floor(y - E.z[i]) - (vy > 0 ? 1 : 0), 2, 2); /* a 2 x 2 head while it is hot: one pixel on a hairline does not read at 1x */
     }
   }
 
@@ -136,10 +148,17 @@ export class Boom {
     }
   }
 
-  /** the blast's lamp: radius at most 1.3 r, gone by tick 6 */
+  /** the blast's lamp: radius at most 1.3 r, gone by tick 6. Its power stops short of bleaching the ground: at 2.2 the turf under a blast went as pale as the core and the white mass lost its edge */
+  /** is (x, y) under the body of a blast in its strong ticks? What is small (a spark, a fleck, the star of a blow) is not drawn over a mass */
+  covers(x, y) {
+    const B = this.blasts;
+    for (let i = 0; i < B.n; i++) { if (B.life[i] <= 0 || B.t[i] > 6) continue; const r = B.r[i], dx = (x - B.x[i]) / (r * 0.62), dy = (y - (B.y[i] - MASS_UP[sizeOf(r)])) / (r * 0.46); if (dx * dx + dy * dy < 1) return true; }
+    return false;
+  }
+
   lights(fx) {
     const B = this.blasts;
-    for (let i = 0; i < B.n; i++) { if (B.life[i] <= 0) continue; const t = B.t[i]; if (t >= (fx.fault === 'lamp' ? 12 : 6)) continue; const f = 1 - t / (fx.fault === 'lamp' ? 12 : 6); fx.cand(90 + B.stk[i], 'blast', B.x[i], B.y[i] - 6, 12, B.reach[i] * (fx.fault === 'lamp' ? 2.4 : 1.3), 'flame', 6, (2.2 + 0.3 * B.stk[i]) * f * f, 0); }
+    for (let i = 0; i < B.n; i++) { if (B.life[i] <= 0) continue; const t = B.t[i]; if (t >= (fx.fault === 'lamp' ? 12 : 6)) continue; const f = 1 - t / (fx.fault === 'lamp' ? 12 : 6); fx.cand(90 + B.stk[i], 'blast', B.x[i], B.y[i] - 6, 12, B.reach[i] * (fx.fault === 'lamp' ? 2.4 : 1.3), 'flame', 6, (0.6 + 0.1 * B.stk[i]) * f, 0); }
   }
 }
 
@@ -154,40 +173,38 @@ export function blastBody(S, x, y, r, stk, sd, t, fault) {
     else if (t <= 4) { S.set('flame', 6, 230).disc(x, y, Math.round(r * 0.9)); S.set('flame', 5, 230).disc(x, y, Math.round(r * 0.6)); S.set('flame', 7, 230).disc(x, y, Math.round(r * 0.3)); }
     return;
   }
-  const z = sizeOf(r), D = DIA[z], cy = y - Math.round(D * 0.4), flip = (sd & 4) !== 0;
-  if (t <= 1 || (fault === 'whitelong' && t <= 4)) { put(S, CORE[z][t > 1 ? 1 : t], x, cy, flip, fault); return; }
-  if (t === 2) { put(S, BODY[z], x, cy - 1, flip, fault); return; }
-  const n = ballCount(stk, sd), a0 = hr(sd, 5, 5) * TAU, Rb = D * 0.5;
-  for (let k = 0; k < n; k++) {
-    const life = z === 2 ? 11 : z === 1 ? 10 : 9, end = life - (hr(sd, k, 9) < 0.4 ? 1 : 0); if (t > end) continue;
-    const a = a0 + (k / n) * TAU + (hr(sd, k, 2) - 0.5) * (TAU / n) * 0.7, ux = dcos(a), uy = dsin(a);
-    const u = (t - 3) / (end - 3), d = Rb * (0.68 + 0.6 * ease(u)) * (0.85 + 0.3 * hr(sd, k, 3)), lift = (t - 3) * (0.15 + 0.35 * hr(sd, k, 4));
-    const bx = Math.round(x + ux * d), by = Math.round(cy + uy * d * 0.8 - lift);
-    if (t >= end - 1) { put(S, BALL_END[(k + t) & 1], bx, by, (k & 1) === 1, fault); continue; }
-    // its size steps down: L starts at 13 px, M at 13 for one tick, S at 9
-    const age = t - 3, span = end - 4, s0 = z === 0 ? 1 : 0, sz = Math.min(2, s0 + ((age * (3 - s0)) / span | 0)), h = heading(ux, uy);
-    put(S, BALL[sz][h[0]], bx, by, h[1], fault);
-  }
+  if (t >= BLAST_LIFE) return; const z = sizeOf(r), flip = (sd & 4) !== 0, c = fault === 'whitelong' && t >= 2 && t <= 4 ? 1 : MASS_CEL[t];
+  put(S, MASS[(sd >> 3) & 1][z][c], x, y - MASS_UP[z] - MASS_RISE[c], flip, fault);
 }
 
-const SEG0 = new Float64Array(16), SEG1 = new Float64Array(16);
-/** the shock ring: 3 px at birth, 2, then 1, broken into dashes it loses; it ends exactly at reach */
+const SEG0 = new Float64Array(8), SEG1 = new Float64Array(8);
+/**
+ * the shock ring, a stroke of the brush: five or six strokes round the circle, each thick in its middle and pointed at its ends. 3 px
+ * thick while it is fire, 2 px as blown dust; its outer edge ends exactly at reach. From tick 9 the strokes shorten and drop out one by
+ * one. A stroke is never 1 px thick along its length (fault 'hairline' draws the ring it replaced, for the check)
+ */
 export function blastRing(S, x, y, reach, sd, t, fault) {
   if (t < 1 || t > RING_END) return; const u = ease(Math.min(1, (t - 1) / 7)), rr = reach * (0.55 + 0.45 * u) * (fault === 'ringshort' ? 0.8 : 1);
   if (fault === 'ringfill') { S.set('flame', 6, 200).disc(x, y, Math.round(rr)); return; }
-  const th = t <= 2 ? 3 : t <= 4 ? 2 : 1, late = t <= 8 ? 0 : (t - 8) / (RING_END - 8);
-  if (t <= 2) S.set('flame', 6, 230); else if (t <= 4) S.set('flame', 5, 190); else S.set('smoke', t <= 8 ? 7 : 6, 0);
-  // dashes: segments with gaps that open as it thins, and drop out late; every dash at least 3 px of arc
-  const segs = 8 + (sd & 3); let a = hr(sd, 6, 6) * TAU, m = 0; const gapF = t <= 2 ? 0.08 : t <= 4 ? 0.2 : t <= 8 ? 0.35 : 0.5;
+  const cx = Math.round(x), cyy = Math.round(y), R1 = rr + 0.5, n = Math.ceil(R1);
+  if (fault === 'hairline') { S.set('smoke', 7, 0); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const d2 = i * i + j * j; if (d2 <= R1 * R1 && d2 > (R1 - 1) * (R1 - 1)) S.px(cx + i, cyy + j); } return; }
+  const th = t <= 4 ? 3 : 2, late = t <= 8 ? 0 : (t - 8) / (RING_END - 8), segs = 5 + (sd & 1), long = t <= 2 ? 0.86 : t <= 5 ? 0.74 : t <= 8 ? 0.6 : 0.6 - 0.3 * late;
+  let a = hr(sd, 6, 6) * TAU, m = 0;
   for (let k = 0; k < segs; k++) {
-    const span = (TAU / segs) * (0.7 + 0.6 * hr(sd, k, 41)), on = Math.max(3.5 / rr, span * (1 - gapF * (0.6 + 0.8 * hr(sd, k, 42))));
-    if (hr(sd, k, 43) >= late * 1.1) { SEG0[m] = a; SEG1[m] = on; m++; } a += span;
+    const span = (TAU / segs) * (0.8 + 0.4 * hr(sd, k, 41)), on = Math.max(5 / rr, span * long * (0.85 + 0.3 * hr(sd, k, 42)));
+    if (late === 0 || hr(sd, k, 43) >= late * 0.75) { SEG0[m] = a + (span - on) * 0.5; SEG1[m] = on; m++; } a += span;
   }
-  const R0 = rr - th + 0.5, R1 = rr + 0.5, n = Math.ceil(R1), cx = Math.round(x), cyy = Math.round(y);
+  const fire = t <= 8, hot = t <= 2 ? 6 : t <= 5 ? 5 : 4, ramp = fire ? 'flame' : 'loam', so = fire ? hot : 6, si = fire ? hot - 2 : 6, em = t <= 2 ? 230 : t <= 5 ? 160 : fire ? 90 : 0;
   for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-    const d2 = i * i + j * j; if (d2 > R1 * R1 || d2 <= R0 * R0) continue;
+    const d2 = i * i + j * j; if (d2 > R1 * R1) continue; const d = Math.sqrt(d2), in0 = R1 - d; if (in0 >= th) continue; // in0: px inside the outer edge
     let ang = Math.atan2(j, i); if (ang < 0) ang += TAU;
-    for (let k = 0; k < m; k++) { let da = ang - SEG0[k]; da -= Math.floor(da / TAU) * TAU; if (da <= SEG1[k]) { S.px(cx + i, cyy + j); break; } }
+    for (let k = 0; k < m; k++) {
+      let da = ang - SEG0[k]; da -= Math.floor(da / TAU) * TAU; if (da > SEG1[k]) continue;
+      // the stroke's own thickness here: full over its middle, 2 px near its ends, and its last 2 px of arc a point 1 px thick
+      const end = Math.min(da, SEG1[k] - da) * rr, w = end < 2 ? 1 : end < 5 ? Math.min(th, 2) : th, off = (th - w) * 0.5;
+      if (in0 >= off && in0 < off + w) { S.set(ramp, in0 < off + w * 0.5 ? so : si, em).px(cx + i, cyy + j); }
+      break;
+    }
   }
 }
 

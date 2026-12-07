@@ -2,7 +2,7 @@
 // Pure functions of their arguments (variety comes from rnd(seed, ...)), so drawing never touches an rng and frame rate changes nothing.
 import { R } from '../art/palette.js';
 import { rnd } from '../core/rng.js';
-import { TAU } from '../core/math.js';
+import { TAU, dcos, dsin } from '../core/math.js';
 
 /** a thick ring broken into `segs` arcs, `fill` (0..1) of each arc drawn: outer half `so`, inner half `si` */
 export function brokenRing(ov, x, y, r, th, segs, fill, seed, ramp, so, si, em) {
@@ -22,4 +22,48 @@ export function bars(ov, x, y, len, ramp, step, em) {
   ov.hline(x - len, x + len, y).vline(x, y - len, y + len);
   if (len >= 4) { const k = len >> 1; ov.hline(x - k, x + k, y - 1).hline(x - k, x + k, y + 1).vline(x - 1, y - k, y + k).vline(x + 1, y - k, y + k); }
 }
+// ---------------------------------------------------------------- the contact of a blow (docs/design/fx-language.md)
+// A hit is one mass thrown out of the body along the cut, not a four-point twinkle laid on it. Typed as rays [k, r0, r1, w]: k =
+// sixteenths of a turn from the blow's heading, r0..r1 px from the contact, w px wide at its root. A ray ends blunt, 2 px wide: a
+// ray that ended in a point was a hairline for half its length and the burst read as a crackle. No ray goes back along the blow:
+// that side is the body, which is flashing white. Three cels:
+//   burst   2 ticks (the freeze): a white heart inside a body of glim 5 inside an edge of glim 1. The edge is the dark of Bram's
+//           steel, so the burst keeps its shape on a body flashed white and on turf alike (a pale edge fused with the flash)
+//   thrown  3 ticks: the middle is empty and the rays have left it; the edge stays on their down-right side only
+//   broken  3 ticks: what is left of the rays, short and 2 px thick, further out
+// It glows too little to raise a halo (emissive 40): the halo round it read as a pale bubble on the turf.
+const HIT_RAYS = [
+  [ // a blow
+    { core: 2, rays: [[0, 0, 12, 5], [2, 0, 7, 3], [14, 0, 7, 3], [5, 0, 5, 3], [11, 0, 5, 3]] },
+    { rays: [[0, 6, 15, 4], [2, 5, 10, 2], [14, 5, 10, 2], [5, 4, 7, 2], [11, 4, 7, 2]] },
+    { rays: [[0, 12, 16, 2], [2, 9, 12, 2], [14, 9, 12, 2]] }],
+  [ // the third blow of the string, and a body thrown into a wall
+    { core: 3, rays: [[0, 0, 17, 7], [2, 0, 10, 4], [14, 0, 10, 4], [4, 0, 8, 3], [12, 0, 8, 3], [7, 0, 5, 3], [9, 0, 5, 3]] },
+    { rays: [[0, 8, 21, 5], [2, 7, 14, 3], [14, 7, 14, 3], [4, 6, 11, 2], [12, 6, 11, 2], [8, 4, 7, 2]] },
+    { rays: [[0, 16, 22, 2], [2, 12, 16, 2], [14, 12, 16, 2], [4, 10, 13, 2], [12, 10, 13, 2]] }],
+];
+export const HIT_HOLD = [2, 3, 3], HIT_LIFE = 8;
+const D16X = new Float64Array(16), D16Y = new Float64Array(16); for (let k = 0; k < 16; k++) { D16X[k] = dcos((k / 16) * TAU); D16Y[k] = dsin((k / 16) * TAU); }
+/** the nearest of sixteen headings to an angle */
+export const dir16 = (a) => ((Math.round((a / TAU) * 16) % 16) + 16) % 16;
+/** every ray of a cel, dw px wider and dr px longer than typed, moved by (ox, oy); it ends tip px wide */
+function hitRays(ov, x, y, c, d, dw, dr, tip, ox = 0, oy = 0) {
+  for (let i = 0; i < c.rays.length; i++) { const q = c.rays[i], k = (d + q[0]) & 15, r0 = Math.max(0, q[1] - (q[1] > 0 ? dr : 0)), L = q[2] + dr; if (L > r0) ov.wedge(x + ox + D16X[k] * r0, y + oy + D16Y[k] * r0, x + ox + D16X[k] * L, y + oy + D16Y[k] * L, Math.max(2, q[3] + dw), tip); }
+}
+/** the contact at (x, y), heading d (0..15), tick t of HIT_LIFE. big: the third blow. fault 'bare': the white with no rim (the check's planted fault) */
+export function hitStar(ov, x, y, big, d, t, fault) {
+  x = Math.round(x); y = Math.round(y); const ci = t < HIT_HOLD[0] ? 0 : t < HIT_HOLD[0] + HIT_HOLD[1] ? 1 : 2, c = HIT_RAYS[big ? 1 : 0][ci];
+  if (ci === 0) {
+    if (fault === 'bare') { ov.set('glim', 7, 40); hitRays(ov, x, y, c, d, 0, 0, 2); ov.disc(x, y, c.core + 1); return; }
+    ov.set('glim', 1, 0); hitRays(ov, x, y, c, d, 2, 1, 4); ov.disc(x, y, c.core + 2);
+    ov.set('glim', 5, 40); hitRays(ov, x, y, c, d, 0, 0, 2); ov.disc(x, y, c.core + 1);
+    ov.set('glim', 7, 40); ov.disc(x, y, c.core - 1);
+    for (let i = 0; i < c.rays.length; i++) { const q = c.rays[i], k = (d + q[0]) & 15; if (q[3] >= 5) ov.wedge(x, y, x + D16X[k] * (q[2] - 4), y + D16Y[k] * (q[2] - 4), q[3] - 2, 2); }
+  } else if (ci === 1) {
+    ov.set('glim', 1, 0); hitRays(ov, x, y, c, d, 0, 0, 2, 1, 1);
+    ov.set('glim', 5, 40); hitRays(ov, x, y, c, d, 0, 0, 2);
+    ov.set('glim', 7, 40); for (let i = 0; i < c.rays.length; i++) { const q = c.rays[i], k = (d + q[0]) & 15, m = q[1] + (q[2] - q[1]) * 0.55; if (q[3] >= 4) ov.wedge(x + D16X[k] * (q[1] + 1), y + D16Y[k] * (q[1] + 1), x + D16X[k] * m, y + D16Y[k] * m, q[3] - 2, 2); }
+  } else { ov.set('glim', t < HIT_LIFE - 1 ? 4 : 2, 40); for (let i = 0; i < c.rays.length; i++) { if (t >= HIT_LIFE - 1 && (i & 1)) continue; const q = c.rays[i], k = (d + q[0]) & 15; ov.wedge(x + D16X[k] * q[1], y + D16Y[k] * q[1], x + D16X[k] * q[2], y + D16Y[k] * q[2], q[3], q[3]); } }
+}
+
 export { R };

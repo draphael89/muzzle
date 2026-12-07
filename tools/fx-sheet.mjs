@@ -450,12 +450,13 @@ function checkNumber(fault) {
       if (t === 4) ev(sim, 'detonate', { x: 128 + k * 3, y: 112, n: 2, r: 38, d: 1, id: -1 });
       fx.consume(sim); G.begin(0, 0); F.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1); Rg.begin(0, 0); fx.drawBlasts(Rg, 2); // the blast's shock ring ends in smoke tones: it is the blast's, not smoke
       for (let i = 0; i < F.ramp.length; i++) { if (F.ramp[i] !== R.paper) continue; seen++; const x = i % 256, y = (i / 256) | 0;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (F.ramp[(y + dy) * 256 + x + dx] === R.smoke && !Rg.ramp[(y + dy) * 256 + x + dx]) { hits++; at = `seed ${20 + k} t${t}`; } }
+        /* two px out: the digits sit on a plate of ink one px wider all round, and smoke must not touch the plate either */
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (F.ramp[(y + dy) * 256 + x + dx] === R.smoke && !Rg.ramp[(y + dy) * 256 + x + dx]) { hits++; at = `seed ${20 + k} t${t}`; } }
     }
   }
   if (!seen) throw new Error('the number never showed');
   if (hits) throw new Error(`smoke touches the dummy's number ${hits} times (${at}); never`);
-  return `the number's ${seen} px never touch smoke`;
+  return `the number's ${seen} px and its plate never touch smoke`;
 }
 
 let realCover = 0;
