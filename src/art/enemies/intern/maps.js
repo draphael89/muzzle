@@ -53,78 +53,72 @@ export const STARS = {
 };
 for (const set of [VALVE, NOZZLE, STARS, GAUGE.side, GAUGE.edge]) for (const [k, q] of Object.entries(set)) checkMap(K, k, q.m);
 
-// The fallen intern (die): whole-body maps, typed, shared by the views that lie him across the screen. Round 2: no global soot (round 1's
-// two-steps-down soot turned him into a grey smear); his own fur, the pink ear, snout, feet and tail stay, with two typed soot patches
-// (S). The tail is drawn apart, per cel.
+// The fallen intern (die): whole-body maps, typed, shared by the views. Round 4 (the third blind read: the body on his back was "a long
+// thin bar... a twig or a dead worm", the tumble "a ball-blob", the tin halves "bread"): he now ends on his SIDE, a pear of a body, the
+// haunch high and round at the tail end, the shoulder lower, the head a wedge with its one round ear up and the nose at the ground, the eye
+// a shut dash, the grey apron over his belly, one hind foot and one fore paw pink on the ground. The tail is drawn apart, per cel. Anchor
+// = the bottom middle (the row he lies on). Lit from the upper left: the haunch's top is the light mass, the belly row the shade.
 export const DOWN = {
-  // tumbling, curled: the apron wrapped round him, the paws tucked, the head out to the right with its round ear up and the snout and nose
-  // out, so the ball reads as a rat at 1x and not a ball of fur (round 3)
-  ball: { a: [7, 8], m: [
-    '....ffff...pp...',
-    '..ffFFFFf.pPPp..',
-    '.fFFFFFFFfpPPp..',
-    'fFAAAAFFFFFppf..',
-    'fAAaAAAFFFFeFF..',
-    'fAAAAAAfFFFFFFP.',
-    'kfAAAAffkffff...',
-    '.kfffffpp.pp....',
-    '..kkkk..........',
+  // turning over in the air (cel 1): on his back for a moment, the four pink feet up, the grey apron to the sky, the head thrown back to
+  // the right with the nose up and the round ear hanging under it, so the head and ear read in every view
+  turn: { a: [8, 8], m: [
+    '.pPp.....pPp......',
+    '..fk.....fk...PP..',
+    '..fFAAAAAAAffFFFP.',
+    '.fFFAAaAAAAAFFFFf.',
+    'fFFFFFFFFFFFFFeFFf',
+    'fFFFFFFFFFFFFFFFff',
+    '.kffffffffffffppf.',
+    '..kkkkkkkkk.fpPPpf',
+    '.............fppf.',
   ] },
-  // a quarter turn on: upside down, the feet up, the head down at the right with the ear under it
-  ball2: { a: [7, 8], m: [
-    '..pp.pp.........',
-    '.fFFFFFff.......',
-    'fFAAAAFFFFFff...',
-    'fAAaAAAFFFFFFFP.',
-    'fAAAAAAfFFFeFf..',
-    'kfAAAAfffffppf..',
-    '.kffffffkfpPPp..',
-    '..kkkkkk..pPPp..',
-    '..........pp....',
+  // landed on his side (cel 2): the squash, a pixel lower and two longer than at rest, the ear knocked flat back along the skull
+  land: { a: [10, 9], m: [
+    '.....fFFFFf...........',
+    '...fFFFFFFFFf.........',
+    '.fFFFFFFFFFFFFf..ffff.',
+    'fFFFFFFFFFFFFFFffpPPpf',
+    'fFFFFFFFFFFFFFFFFfppff',
+    'fFFFFFFFFFFFFFFFFFeeFf',
+    'kfffffAAAAAAAfffffffpP',
+    '.kffAAAAaAAAAAffffffpP',
+    '..kpPPpaaaaaakpPPpkkk.',
+    '...pp............pp...',
   ] },
-  // landed: on his back, head to the right, the belly up under the grey apron; the hind legs bent up at the tail end with the big pink
-  // feet at the top, the fore paws curled at the chest, the round ear up behind the skull, the eye shut (kk), the snout tapering to the
-  // nose. Round 3: the outside read called round 2 'a slab with pegs', so the belly domes, the legs bend and the head tapers.
-  flat: { a: [12, 8], m: [
-    'pPPp...pPp.................',
-    '.PPp...PPp........fpPf.....',
-    '..fFk..fk....Pp..fpPPp.....',
-    '...fFk.fFAAAAfk..fpPPpf....',
-    '...ffFAAAAAAaAAFFfFFFFF....',
-    '..fFAAAAaAAAAAAFFFFFFFkkF..',
-    '.fFFAAAAAAAAFFFFFFFFFFFFFFP',
-    '.kfffSSffffffffffffffffkk..',
-    '..kkkk..kkkkkkkkkkkkkkk....',
-  ] },
-  // the twitch: the fore paws have dropped onto the belly, the hind feet sag, the ear flopped forward over the eye
-  flat2: { a: [12, 8], m: [
-    '...........................',
-    'pPPp.......................',
-    '.PPp...pPp.................',
-    '..fFk..PPp.................',
-    '...ffFAAAAAAafpFFfFfpPPf...',
-    '..fFAAAAaAAAAAAFFFFFfpPPpF.',
-    '.fFFAAAAAAAAFFFFFFFFFFFFFFP',
-    '.kfffSSffffffffffffffffkk..',
-    '..kkkk..kkkkkkkkkkkkkkk....',
+  // at rest on his side (cels 3 and 4): 11 px high at the haunch, 20 long, curled a little (the nose tucked towards the paws)
+  side: { a: [10, 10], m: [
+    '...fFFFf............',
+    '.fFFFFFFFf..........',
+    'fFFFFFFFFFf...fff...',
+    'fFFFFFFFFFFf.fpPPf..',
+    'fFFFFFFFFFFFffpPPpf.',
+    'fFFFFFFFFFFFFfpPpf..',
+    'fFFFFFFFFFFFFFfppfF.',
+    'kfFFFFFFFFFFFFFFFFFf',
+    'kfffffAAAAAfffFeeFFf',
+    '.kffAAAAaAAAffffffpP',
+    '..pPPpaaaaakkpPpkkpP',
   ] },
 };
 for (const [k, q] of Object.entries(DOWN)) checkMap(K, 'down ' + k, q.m);
-// The burst tin: two halves, torn round the band (jagged edge), thrown clear and lying beside him. lid: the top half with the valve stub,
-// on its side; cup: the base, open end up, its dark inside showing. Anchor = the bottom middle.
+// The burst tin: two halves, torn round the band, thrown clear and lying beside him on their sides. Each is a hard open cylinder seen from
+// the side: the cream body (lit top g, side h, under q), a brass band round it, and at the torn end the rim seen end-on as a ring of cream
+// round the dark hollow (o), the rim's edge ragged (a tooth gone). lid: the top half, open to the left, the valve's stub out of its closed
+// end; cup: the base, open to the right. Anchor = the bottom middle.
 export const HALF = {
-  lid: { a: [3, 4], m: [
-    '..bB...',
-    '.gggghq',
-    'ggggghq',
-    'tttttq.',
-    'gg.tt..',
+  lid: { a: [5, 4], m: [
+    '.gg.gBggq..',
+    'googqbhhhq.',
+    'googqbhhhqB',
+    'googqbhhhqb',
+    '.g.gqbqqq..',
   ] },
-  cup: { a: [3, 3], m: [
-    'gg.ttqq',
-    'gooooqq',
-    'gggghhq',
-    '.qqqqq.',
+  cup: { a: [4, 4], m: [
+    '.qgBgg.gg.',
+    'qhhbhgoogg',
+    'qhhbhgooog',
+    'qhhbhgoog.',
+    '.qqbqqggg.',
   ] },
 };
 for (const [k, q] of Object.entries(HALF)) checkMap(K, 'half ' + k, q.m);
