@@ -490,15 +490,19 @@ Object.assign(COAT, {
     '......ppcccJcccccpptt.',
     '........pppbpppppp....',
   ] },
+  // on his side, settled (round 4: the blind read called the old one "a coat with a head"): the back (lit) up, the belt across the waist,
+  // the collar at the neck end; the skirt spread under him and out behind to the left as one dark shape with one fold (the p crease),
+  // stopping at the collar so the head lies clear of it
   'E.lie': { ax: 0, m: [
-    '....cCCCCCCJCCCCCCJJ..',
-    '..ccCCccccCJcCCCCCcJJ.',
-    '.ccccccccccJcccccccjJt',
-    'pccccCcccccJccccccccft',
-    'ppcccccCcccJcccccccfft',
-    '.ppcccCccccJccccccpftt',
-    '..pppcpppppbppppppptt.',
-    '...p..pp.....pppp.....',
+    '.....cCCCCCJCCCCCCJJ.',
+    '...cCCCcccCJcCCCCcJJj',
+    '..cCcccccccJcccccccjJ',
+    '.cCccccpcccJcccccccjJ',
+    'cCcccccpcccJccccccpjj',
+    'ccccccpccccbcccccpp..',
+    'pcccccpccppppppppp...',
+    '.ppcccpcpp...........',
+    '...pppp..............',
   ] },
 });
 // the skirt bunched over thighs bent forward (the knees folding): short, spread to the right over the knees, hanging behind
@@ -523,16 +527,14 @@ Object.assign(HEAD, {
     '....ttffffnn',
     '......tttnn.',
   ] },
-  'E.dead': { ax: 3, ay: 8, m: [
-    '..fFFf.......',
-    '.fFFFFFf.....',
-    'ffFFFFFFFFf..',
-    'ffftttFFFFFFf',
-    'fffffffffffnn',
-    'tffffffffffnn',
-    '.ttfffttttt..',
-    '..tfft.......',
-    '...tt........',
+  'E.dead': { ax: 1, ay: 4, m: [
+    '.fFFf...........',
+    'fFFFFFf.........',
+    'fFFFFFFFFFf.....',
+    'ffFFeeFFFFFFFf..',
+    'tfffffffffffffnn',
+    '.ttffffffttttnn.',
+    '...ttt..........',
   ] },
 });
 
@@ -706,6 +708,16 @@ export const LOOSE = {
     'ggg',
   ] },
 };
+// ---- a pistol lying flat on the ground (die cels 4 and 5): an L, the brass barrel 8 px (lit top, dark under) with its flared mouth, the dark
+// grip turned down 4 px under the hammer, the lock where barrel and grip meet, the trigger guard a dark tooth under it. Points right; a left-pointing one is this mirrored. a = the grip's
+// heel (the bottom-left pixel), where it is placed.
+export const LIE = { a: [0, 4], g: [
+  '.h.......G',
+  'hhGGGGGGGG',
+  'hhhggggggg',
+  'hh.h.....g',
+  'hh........',
+] };
 /** the brass whistle with its cord torn loose (pieces): a loop of dark cord ending in the whistle, lit top left */
 export const WHISTLE = [
   '.hhh...',
@@ -716,4 +728,4 @@ export const WHISTLE = [
 ];
 
 const all = (o, name) => { for (const [k, v] of Object.entries(o)) { if (v.m) checkMap(K, `${name}.${k}`, v.m); else if (Array.isArray(v)) checkMap(K, `${name}.${k}`, v); else all(v, `${name}.${k}`); } };
-all(HEAD, 'HEAD'); all(COAT, 'COAT'); all(EAR, 'EAR'); all(COLLAR, 'COLLAR'); all(SKIRT, 'SKIRT'); all(FOOT, 'FOOT'); all(PAW, 'PAW'); for (const [k, v] of Object.entries(GUN)) checkMap(K, `GUN.${k}`, v.g); for (const [k, v] of Object.entries(LOOSE)) checkMap(K, `LOOSE.${k}`, v.g); checkMap(K, 'WHISTLE', WHISTLE);
+all(HEAD, 'HEAD'); all(COAT, 'COAT'); all(EAR, 'EAR'); all(COLLAR, 'COLLAR'); all(SKIRT, 'SKIRT'); all(FOOT, 'FOOT'); all(PAW, 'PAW'); for (const [k, v] of Object.entries(GUN)) checkMap(K, `GUN.${k}`, v.g); for (const [k, v] of Object.entries(LOOSE)) checkMap(K, `LOOSE.${k}`, v.g); checkMap(K, 'WHISTLE', WHISTLE); checkMap(K, 'LIE', LIE.g);

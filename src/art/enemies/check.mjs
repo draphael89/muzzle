@@ -3,7 +3,7 @@
 // for the Bailiff (bailiffGates below): colours <= 16, lone px on the body (the pistols, eyes, nose, brass and whistle are thin detail
 // and left out) under 2.5 % standing and 4 % posed, brass <= a third, nothing above L .78, no gold anywhere, danger only on the whistle
 // in whistle cels 1 and 2 and there in every authored view, fade-into-ground <= 10 % (on the three grounds and the shaded oak floor), idle feet still, the hurt's first cel a flash,
-// the death's last cel lower and flatter than he stood, and the vault's apex off the ground with its shadow on the ground and smaller.
+// the death's last cel lower and flatter than he stood (his body: the pistols and badge lying by him are left out of the box), and the vault's apex off the ground with its shadow on the ground and smaller.
 // for the Surveyor: colours <= 16, lone pixels < 2.5 % (thin-bone allowance: up to 4 % on cels where all three legs show),
 // brass <= a third of opaque pixels, danger only in aim cels 2 and 3, nothing above L .78, fade-into-ground <= 10 % on all three grounds
 // in every authored view of every cel. Planted faults (a danger pixel in idle, a white pixel, a brass flood) must each make a check fail.
@@ -94,10 +94,14 @@ export function bailiffGates(M) {
   for (let f = 0; f < 8; f++) { const k = (i) => JSON.stringify(M.sockets('idle', i, f).feet); if ([1, 2, 3].some((i) => k(i) !== k(0))) fails.push(`bailiff idle facing ${f}: feet move`); }
   const meanL = (b) => { let s = 0, n = 0; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j]) { s += RAMP_LCH[b.ramp[j]][b.step[j]][0]; n++; } return s / (n || 1); };
   const box = (b) => b.bounds();
+  const bodyBox = (b) => { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let j = 0; j < b.ramp.length; j++) { if (!b.ramp[j] || b.part[j] === 16 || b.part[j] === 32) continue; const x = j % b.w, y = (j / b.w) | 0;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; };
   for (let f = 0; f < 5; f++) {
     const stand = flatten(M.frame('idle', 0, f)), last = flatten(M.frame('die', M.clips.die.cels.length - 1, f)), hit = flatten(M.frame('hurt', 0, f));
     if (!(M.clips.hurt.cels[0].flash && meanL(hit) > meanL(stand) + 0.06)) fails.push(`bailiff hurt:0:${f}: not a flash`);
-    const a = box(stand), z = box(last);
+    // the body's own box: what he dropped (the pistols lying flat in front of him and the badge, parts gun 16 and brass 32) is left out,
+    // since round 4 lays them on the ground below him, where they are not the body ending flat
+    const a = box(stand), z = bodyBox(last);
     if (!(z.h * 2 < a.h && z.w > z.h && z.y + z.h - last.oy >= -1)) fails.push(`bailiff die facing ${f}: does not end lower and flatter than he stood (${z.w}x${z.h} vs ${a.w}x${a.h})`);
     const lift = -1 - Math.max(...M.sockets('vault', 2, f).feet.map((q) => q[1]));
     if (lift < 8) fails.push(`bailiff vault:2:${f}: feet only ${lift} px off the ground`);

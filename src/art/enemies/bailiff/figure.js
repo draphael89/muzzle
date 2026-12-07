@@ -2,7 +2,7 @@
 // then the clean-up passes. The order depends on the view: from the front the collar is behind the head; from behind it is over it.
 import { layer, stamp, over, cast, limb, put, turnEdge, trim, islands, declutter } from '../../rig/index.js';
 import { K, P, KEEP, GP, HOT, FLASH } from './kit.js';
-import { HEAD, COAT, COLLAR, SKIRT, FOOT, PAW, GUN, EAR, LOOSE } from './maps.js';
+import { HEAD, COAT, COLLAR, SKIRT, FOOT, PAW, GUN, EAR, LOOSE, LIE } from './maps.js';
 
 export const BACK = new Set(['N', 'NE']);
 const LIMBS = new Set([P.legF, P.legN, P.armF, P.armN, P.tail, P.earF, P.earN]);
@@ -96,8 +96,9 @@ export function drawBody(p) {
   const tail = () => p.tail && part((t) => drawTail(t, p.tail));
   const whistle = () => p.whistle && part((t) => drawWhistle(t, p.whistle, p.hot), { seam: false });
 
-  // what he dropped, lying on the ground behind everything (the death's last cels): p.drop = [{ gun: [dx, dy], at }, { badge: at }]
-  for (const q of p.drop || []) part((t) => { if (q.gun) drawLoose(t, q.at, q.gun); else stamp(K, t, ['Bb', 'bb'], q.badge[0], q.badge[1], { part: P.brass, parts: GP }); }, { seam: false });
+  // what he dropped, lying on the ground behind everything (the death's last cels): p.drop = [{ gun: [dx, dy], at } (falling), { lie: +1 | -1, at }
+  // (a pistol lying flat, pointing right or left, at = its grip's heel), { badge: at }]
+  for (const q of p.drop || []) part((t) => { if (q.lie) { const mir = q.lie < 0, w = LIE.g[0].length; stamp(K, t, LIE.g, q.at[0] - (mir ? w - 1 - LIE.a[0] : LIE.a[0]), q.at[1] - LIE.a[1], { mirror: mir, part: P.gun }); } else if (q.gun) drawLoose(t, q.at, q.gun); else stamp(K, t, ['Bb', 'bb'], q.badge[0], q.badge[1], { part: P.brass, parts: GP }); }, { seam: false });
   if (!back) tail();
   ears(true);
   arms(true);
