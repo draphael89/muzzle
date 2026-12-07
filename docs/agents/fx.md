@@ -51,7 +51,7 @@ fx.reset();                            // on room change or restart
 
 | layer | what goes there |
 |---|---|
-| ground | decals (scorch) → shot shadows (y+10) → the zone cloud (drawn rim and wisps, round 4) → ground puffs (dust) → bits → fire bed and coals |
+| ground | decals (scorch) → the zone cloud (drawn rim, flat body and wisps, round 4) → shot shadows (y+10), on top of the zone → ground puffs (dust) → bits → fire bed and coals |
 | fx | cloud wisps → flame cels → embers → fx puffs → blasts → rings → sparks → marks (powder specks and pips, stun stars, the dummy number) → friendly shots (pellets, slugs and their trails) → muzzle flashes → stars (hit and parry) → tells → **hostile shots last**, so nothing covers them |
 
 ### Colour discipline (checked per row by `--check`)
@@ -352,7 +352,7 @@ computed blob and got stones, then cotton, then pebbles. The machine itself was 
 | blast cloud | `CLOUD`, 7 cels, 18 → 24 → 27 px across, 35 ticks, a third tone (`smoke` 5) for the top edge of each front lobe where it lies over the lobe behind. One per blast, sitting on its own ground and rising 0.2 px a tick; a 3-stack adds one `PUFF_L` off a shoulder. It used to be a puff per fireball chunk plus one. |
 | per source | muzzle: one `PUFF_M` (was three). dry click, scuff, powder off a foe, an enemy volley: one `PUFF_S`. Pellet hit: none. Foe down: one `L` and one `S`. Shove: one `KICK`. Roll: a `KICK` and a `DUST`. Shove hit: one or two `DUST`. Dirt footfall, pellet on dirt: one `DUST` from its second cel. |
 | dust | `DUST` and `KICK` (thrown left, mirrored right): three cels each in `loam` 6/5, 10–11 ticks, on the ground layer. |
-| zone cloud | Computed, because the sim's radius is continuous (16 → 22 px over 30 ticks, 12 for a Surveyor) and no fixed cel can match it. The extent is exactly the sim radius: a scalloped rim whose scallops creep round and swell or settle one at a time every 20 ticks, lit (`smoke` 6/5) on top and shaded (3/4) at the foot. Inside, one flat body step (`smoke` 3, `ZFILL`) a little lighter than the turf, crossed by typed open wisp strokes (`WISP`, three curves in two shapes each) on a jittered grid that drift sideways. In its last 30 ticks the wisps thin out and the rim goes in pieces. Flat tones only, all on the lit ground layer with `GLOW`. |
+| zone cloud | Computed (a flat body and drawn rim, not cels), because the sim's radius is continuous (16 → 22 px over 30 ticks, 12 for a Surveyor) and no fixed cel can match it. The extent is exactly the sim radius: a scalloped rim whose scallops creep round and swell or settle one at a time every 20 ticks, lit (`smoke` 6/5) on top and shaded (3/4) at the foot. Inside, one flat body step (`smoke` 3, `ZFILL`) a little lighter than the turf, crossed by typed open wisp strokes (`WISP`, three curves in two shapes each) on a jittered grid that drift sideways. In its last 30 ticks the wisps thin out, the rim goes in pieces and the body goes in 3 px blocks from the edge in. Shot shadows draw on top of it. Flat tones only, all on the lit ground layer with `GLOW`. |
 | scorch | Three typed patches (16, 18 and 23 px wide) in `ash` 4–6 with turf showing through gaps, mirrored by seed, plus three or four typed 3 px flecks. It breaks from the edge in, in four whole stages computed once from the typed shape (distance to the edge plus a 2 px hash); after each stage any piece under 3 px is dropped, so no stage ever shows a stray pixel. The flecks go with the first stage. 300 ticks; it breaks from 40%. |
 | number | `clearNumbers` puts a box round the dummy's damage number (and its shadow, plus 2 px) into `CLEAR` before anything draws; `smokeCel` skips those pixels. The number sits in a clean gap in the smoke. |
 
@@ -389,10 +389,11 @@ computed blob and got stones, then cotton, then pebbles. The machine itself was 
 16. Scorch break-up staged from the typed shape (no stray pixel at any tick); late puff cels retyped as 2–3 px commas, not single pixels.
 17. Zone at 1x: with the turf showing inside, the rim read as a chalk ring. Tried a flat body at smoke 2 (a dark slab, near rock), 3 and 4 (pale, the lightest thing round it). Kept 3: at 1x it reads as a grey drift lying on the grass, and two overlapping zones merge into one cloud instead of a tangle of rims.
 18. The open cel of `PUFF_M` and `PUFF_L` was a 1 px wire ring straight after the full body (pass 1's fault come back). Retyped as a thick wall round one off-centre hole; the thin broken ring is now the curl that follows.
+19. Counted 8-connected pieces in every typed cel: the curl and arc cels of S, M, L and `CLOUD` had singles and 2 px pieces. Retyped so every piece outside a final cel is 3 px or more; only the last speck cels (and the last cel of `DUST` and `KICK`) keep single pixels. The zone body was cut in one tick at the end: it now goes in 3 px blocks from the edge in over the last 30 ticks, with the rim. The opaque body hid hostile-shot shadows, so the shadows now draw after the zone, on top of it.
 
 ### Weak spots (honest)
 
-- **The zone cloud** now reads at 1x as a grey drift (seeds 1–13, frame 01). Its body is one flat tone, so up close it is a plain disc with a scalloped rim; the wisps inside barely show against step 3.
+- **The zone cloud** reads at 1x as a grey drift (seeds 1–13, frame 01). At 3x it is close to the "grey stone coin" of pass 5: one flat body tone in a scalloped rim, with the wisps barely showing against step 3. Its body hides the scorch under it. Its break-up is in square 3 px blocks, which look a little blocky.
 - **The blast cloud, full, reads as a pale stacked pillow or mushroom cap** in real frames (seed 3 shows two at 1x). The lobes are there at 3x, but its light tone and flat base make it look solid rather than billowing. It goes fast, so it is a still-frame problem more than a play problem.
 - The cloud's ring stage (cel 4) is a cluster of hollow rings for a few ticks. It reads as smoke curls in motion but is busy in a still.
 - `PUFF_S` is so small that its cels are hard to tell apart. It works as a flick, not as a drawing.

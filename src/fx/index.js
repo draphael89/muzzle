@@ -363,8 +363,8 @@ class Fx {
     const pl = sim && sim.player; GUARD.on = pl && this.fault !== 'cover' ? 1 : 0; GUARD.G = G; GUARD.F = F; if (pl) { GUARD.x = pl.x; GUARD.y = pl.y; }
     this.clearNumbers(sim);
     this.drawDecals(G);
-    this.drawShadows(G, sim, alpha);
     this.drawClouds(G, F, sim);
+    this.drawShadows(G, sim, alpha); // after the zone, so a shot's shadow falls on the smoke lying there
     this.drawPuffs(G, F, 0);
     this.drawBits(P, F);
     this.drawFireGround(G, sim);
@@ -448,7 +448,10 @@ class Fx {
       for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
         const q = (y + ext) * w + x + ext; if (!M[q]) continue; const X = cx + x, Y = cy + y;
         const o1 = !M[q - w] || !M[q + w] || !M[q - 1] || !M[q + 1], o2 = !o1 && (!M[q - 2 * w] || !M[q - 2] || !M[q + 2] || !M[q + 2 * w] || (y > 0 && !M[q + 3 * w]));
-        if (!o1 && !o2) { G.set(sm, ZFILL, GLOW).px(X, Y); continue; } // the body: one flat step, so the extent reads as smoke lying there
+        if (!o1 && !o2) { // the body: one flat step, so the extent reads as smoke lying there. Near the end it goes in 3 px blocks from the edge in
+          if (end < 1) { const bx = (x + 66) / 3 | 0, by = (y + 66) / 3 | 0, ex = bx * 3 - 65 , ey = by * 3 - 65; if (Math.sqrt(ex * ex + ey * ey) / r * 0.7 + hr(bx, by, gen) * 0.3 > end) continue; }
+          G.set(sm, ZFILL, GLOW).px(X, Y); continue;
+        }
         if (end < 1 && hr(Math.round(datan2(y, x) * 4), 0, gen) > end * 1.2) continue;
         const foot = y > r * 0.35; G.set(sm, foot ? (o1 ? 3 : 4) : y < -r * 0.35 ? (o1 ? 6 : 5) : (o1 ? 5 : 4), GLOW).px(X, Y);
       }
