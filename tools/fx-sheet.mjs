@@ -8,6 +8,7 @@ import { RAMP_RGB, R, GROUNDS, oklch } from '../src/art/palette.js';
 import { Overlay } from '../src/fx/overlay.js';
 import { createFx, LIGHT_KINDS, CAP } from '../src/fx/index.js';
 import { FLASH } from '../src/fx/muzzle.js';
+import { PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, SCORCH, FLECK } from '../src/fx/cels.js';
 import { makeShot, makeZone } from '../src/game/shots.js';
 import { makeEnemy } from '../src/game/enemies.js';
 import { Rng } from '../src/core/rng.js';
@@ -284,7 +285,19 @@ function checkOutputs(fault) {
     for (const f of out.flash) if (!(f >= 0 && f <= 1)) throw new Error('flash out of range');
   });
   return 'lights, post, shake and flash keep the renderer\'s shapes over 400 busy ticks';
+}/** every typed smoke, dust and scorch cel side by side, at 3x on the three grounds and at 1x: does each cel differ from the one before it? */
+function smokeCels(file) {
+  const sets = [['s', PUFF_S], ['m', PUFF_M], ['l', PUFF_L], ['cloud', CLOUD], ['dust', DUST], ['kick', KICK], ['scorch', SCORCH], ['fleck', FLECK]], k = 3, cell = 30, gap = 2, gs = ['floor', 'dark', 'light'];
+  const cols = Math.max(...sets.map(([, c]) => c.length)), rowH = gs.length * (cell * k + gap) + cell + gap * 3, W = cols * (cell * k + gap) + gap, H = sets.length * rowH + gap;
+  const img = new Img(W, H, [24, 22, 28]);
+  sets.forEach(([, cs], r) => cs.forEach((c, i) => {
+    const ov = new Overlay(cell, cell); ov.begin(-cell / 2, -cell / 2); ov.cel(c, 0, 0); const fr = { g: { w: cell, h: cell, ramp: new Uint8Array(cell * cell) }, f: snap(ov), p: { n: 0 }, cx: 0, cy: 0 };
+    gs.forEach((g, j) => paint(img, fr, gap + i * (cell * k + gap), gap + r * rowH + j * (cell * k + gap), k, GR[g], false));
+    paint(img, fr, gap + i * (cell * k + gap), gap + r * rowH + gs.length * (cell * k + gap), 1, GR.floor, false);
+  }));
+  return img.save(file);
 }
+
 // ------------------------------------------------------------------ round 3: rule C, Bram is never hidden by smoke
 const COVER = new Set([R.smoke, R.loam, R.ash, R.soot]);
 /** share of Bram's body box (x-10..x+9, y-33..y) covered by smoke-family pixels on the layer above actors */
@@ -303,25 +316,69 @@ function checkCover(fault) {
       const c = cover(F, sim.player); if (c > worst) { worst = c; at = `${name} t${t}`; }
     }
   }
-  if (worst > 0.15) throw new Error(`smoke covers ${Math.round(worst * 100)}% of Bram's body box on the fx layer (${at}); 15% at most`);
-  return `smoke covers at most ${(worst * 100).toFixed(1)}% of Bram's body box on the fx layer (${at}); 15% at most`;
+  if (worst > 0.02) throw new Error(`smoke covers ${Math.round(worst * 100)}% of Bram's body box on the fx layer (${at}); 2% at most`);
+  return `smoke covers at most ${(worst * 100).toFixed(1)}% of Bram's body box on the fx layer (${at || 'never'}); 2% at most`;
 }
-// ------------------------------------------------------------------ round 3: the scorch is burnt ground, not noise
+// ------------------------------------------------------------------ round 4: the scorch is quiet burnt ground: small, no spikes, mid tones
 function checkScorch(fault) {
-  let worst = 99, at = '', px = 0;
+  let worst = 99, at = '', px = 0, reach = 0;
   for (let seed = 1; seed <= 12; seed++) for (const [n, r] of [[1, 32], [3, 44]]) {
     const sim = fakeSim(), fx = createFx({ seed, fault });
-    for (let t = 0; t < 330; t++) {
+    for (let t = 0; t < 300; t++) {
       if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; } if (t === 0) ev(sim, 'detonate', { x: 128, y: 100, n, r, d: 1, id: -1 });
       fx.consume(sim); if (t % 10) continue; const G = new Overlay(256, 200); G.begin(0, 0); fx.drawDecals(G);
       const seen = new Uint8Array(G.ramp.length); let mean = 0, all = 0;
-      for (let i = 0; i < G.ramp.length; i++) { if (!G.ramp[i] || seen[i]) continue; const st = [i]; seen[i] = 1; let c = 0; while (st.length) { const j = st.pop(); c++; mean += G.step[j]; all++; const x = j % 256, y = (j / 256) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (y + dy) * 256 + x + dx; if ((dx || dy) && x + dx >= 0 && x + dx < 256 && y + dy >= 0 && y + dy < 200 && G.ramp[k] && !seen[k]) { seen[k] = 1; st.push(k); } } } if (c < worst) { worst = c; at = `${n}-stack seed ${seed} t${t}`; } }
-      if (all && mean / all < 3.5) throw new Error(`the scorch is near-black: mean ash step ${(mean / all).toFixed(1)} (${n}-stack seed ${seed} t${t}); 3.5 at least`);
+      for (let i = 0; i < G.ramp.length; i++) {
+        if (!G.ramp[i]) continue; const x = i % 256, y = (i / 256) | 0, d = Math.hypot(x - 128, (y - 100) / 0.6); if (d > reach) reach = d;
+        if (d > r * 0.6) throw new Error(`a scorch pixel ${d.toFixed(0)} px out (${n}-stack seed ${seed} t${t}); the scorch reaches 0.6 r at most: no spikes, no ring`);
+        if (G.step[i] < 4) throw new Error(`a scorch pixel at ash step ${G.step[i]} (${n}-stack seed ${seed} t${t}); 4 at least: burnt grass, never near-black`);
+        mean += G.step[i]; all++;
+        if (t >= 110 || seen[i]) continue; const st = [i]; seen[i] = 1; let c = 0; // while it is whole, every piece is a cluster of three or more
+        while (st.length) { const j = st.pop(); c++; const X = j % 256, Y = (j / 256) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (Y + dy) * 256 + X + dx; if ((dx || dy) && X + dx >= 0 && X + dx < 256 && Y + dy >= 0 && Y + dy < 200 && G.ramp[k] && !seen[k]) { seen[k] = 1; st.push(k); } } }
+        if (c < worst) { worst = c; at = `${n}-stack seed ${seed} t${t}`; }
+      }
+      if (t < 110 && all && mean / all < 4.6) throw new Error(`the scorch is too dark: mean ash step ${(mean / all).toFixed(1)} (${n}-stack seed ${seed} t${t}); 4.6 at least while whole`);
       px = Math.max(px, all);
     }
   }
-  if (worst < 3) throw new Error(`a scorch cluster of ${worst} px (${at}); 3 at least, no single-pixel scatter`);
-  return `smallest scorch cluster ${worst === 99 ? 'none' : worst} px (${at}); mean ash step 3.5 or more; largest patch ${px} px`;
+  if (worst < 3) throw new Error(`a scorch cluster of ${worst} px while it is whole (${at}); 3 at least, no single-pixel scatter`);
+  return `scorch reaches ${reach.toFixed(0)} px (0.6 r at most), ash steps 4+ averaging 4.6+ while whole, smallest whole cluster ${worst} px, largest patch ${px} px`;
+}
+// ------------------------------------------------------------------ round 4: a shot's smoke is one small cloud, gone in well under a second
+function checkSmokeBudget(fault) {
+  let peak = 0, last = 0, at = '';
+  for (let a = 0; a < 8; a++) {
+    const sim = fakeSim(), fx = createFx({ seed: 3 + a, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200);
+    for (let t = 0; t < 70; t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+      if (t === 1) ev(sim, 'fire', { x: 128, y: 100, dir: a * PI / 4, n: 3, d: 7 }); // the event alone: no zone, which is the sim's and lives on its own
+      fx.consume(sim); G.begin(0, 0); F.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1);
+      let n = 0; for (const O of [G, F]) for (let i = 0; i < O.ramp.length; i++) if (O.ramp[i] === R.smoke) n++;
+      if (n > peak) { peak = n; at = `dir ${a * 45} t${t}`; } if (n) last = Math.max(last, t);
+    }
+  }
+  if (peak > 110) throw new Error(`one shot's smoke peaks at ${peak} px (${at}); 110 at most`);
+  if (last > 40) throw new Error(`one shot's smoke is still there at tick ${last}; gone by 40 (two thirds of a second)`);
+  return `one shot's smoke peaks at ${peak} px (${at}) and is gone by tick ${last}`;
+}
+// ------------------------------------------------------------------ round 4: the dummy's number is never under smoke
+function checkNumber(fault) {
+  let hits = 0, seen = 0, at = '';
+  for (let k = 0; k < 6; k++) {
+    const sim = fakeSim(), fx = createFx({ seed: 20 + k, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200), Rg = new Overlay(256, 200), d = enemy(sim, 'dummy', 128, 120);
+    for (let t = 0; t < 50; t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+      if (t === 1) ev(sim, 'prop_hit', { x: 128, y: 120, id: d, n: 12, r: 128 });
+      if (t === 2 + k) ev(sim, 'fire', { x: 128 - 20, y: 92, dir: 0, n: 3, d: 7 });
+      if (t === 4) ev(sim, 'detonate', { x: 128 + k * 3, y: 112, n: 2, r: 38, d: 1, id: -1 });
+      fx.consume(sim); G.begin(0, 0); F.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1); Rg.begin(0, 0); fx.drawBlasts(Rg, 2); // the blast's shock ring ends in smoke tones: it is the blast's, not smoke
+      for (let i = 0; i < F.ramp.length; i++) { if (F.ramp[i] !== R.paper) continue; seen++; const x = i % 256, y = (i / 256) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (F.ramp[(y + dy) * 256 + x + dx] === R.smoke && !Rg.ramp[(y + dy) * 256 + x + dx]) { hits++; at = `seed ${20 + k} t${t}`; } }
+    }
+  }
+  if (!seen) throw new Error('the number never showed');
+  if (hits) throw new Error(`smoke touches the dummy's number ${hits} times (${at}); never`);
+  return `the number's ${seen} px never touch smoke`;
 }
 
 let realCover = 0;
@@ -335,7 +392,7 @@ async function checkRealSim() {
     if (t === 99) before = census(fx); realCover = Math.max(realCover, cover(F, p));
   }
   const bad = grown(before, census(fx)); if (bad.length) throw new Error('the real sim run grew: ' + bad.slice(0, 4).join(', '));
-  if (realCover > 0.15) throw new Error(`in the real sim smoke covered ${Math.round(realCover * 100)}% of Bram's body box`);
+  if (realCover > 0.02) throw new Error(`in the real sim smoke covered ${Math.round(realCover * 100)}% of Bram's body box`);
   return `900 ticks of the real sim (${types.size} event types) consumed and drawn; smoke covers at most ${(realCover * 100).toFixed(1)}% of Bram's body box`;
 }
 
@@ -456,7 +513,7 @@ async function main() {
   if (CHECK) {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
       ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'],
-      ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter']];
+      ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog']];
     const only = argv.includes('--new') ? 10 : 0;
     let fail = 0;
     for (const [name, f, fault] of tests.slice(only)) {
@@ -469,6 +526,7 @@ async function main() {
   if (!OUT) { console.log('usage: node tools/fx-sheet.mjs <outdir> [--only name] | --check'); process.exit(2); }
   for (const row of ROWS) { if (ONLY && row.name !== ONLY) continue; console.log(sheet(row, runRow(row), path.join(OUT, row.name + '.png'))); }
   if (!ONLY || ONLY === 'muzzle-dirs') console.log(muzzleDirs(path.join(OUT, 'muzzle-dirs.png')));
+  if (!ONLY || ONLY === 'smoke-cels') console.log(smokeCels(path.join(OUT, 'smoke-cels.png')));
 }
 main();
 export { oklch, TAU };

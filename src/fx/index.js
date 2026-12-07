@@ -11,14 +11,14 @@ import { Rng, rnd } from '../core/rng.js';
 import { R } from '../art/palette.js';
 import { TAU, PI, dcos, dsin, datan2 } from '../core/math.js';
 import { Pool } from './pool.js';
-import { BURR, BURR_POP, BALL, BALL_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT } from './cels.js';
+import { BURR, BURR_POP, BALL, BALL_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT, PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, WISP } from './cels.js';
 import { FLASH, dirIndex, celAt, LIFE as MUZZLE_LIFE } from './muzzle.js';
-import { puff, brokenRing, celBroken, bars } from './paint.js';
+import { brokenRing, bars } from './paint.js';
 import { tileAtPx, blocksShot } from '../game/grid.js';
 import { Overlay } from './overlay.js';
-import { blastBody, blastRing, smokeCluster, chunkAt, chunkCount, chunkDeath, hr } from './blast.js';
+import { blastBody, blastRing, hr } from './blast.js';
 import { TONGUE } from './tongues.js';
-import { GUARD, GLOW, lobes, lobe, billow, put, scorchMask, scorchDraw, SW, SH, hold, pass } from './smoke.js';
+import { GUARD, GLOW, CLEAR, smokeCel, scorchKind, scorchDraw, hold, pass } from './smoke.js';
 
 export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
@@ -35,14 +35,18 @@ const BCELS = [PAPER, CLIP, LEAF, PETAL, ASHBIT, CASING, null];
 const SK = { PARRY: 0, HIT: 1, HITBIG: 2, LENS: 3, LICK: 4, ORBPOP: 5, DIAPOP: 6, FLECK: 7, HURT: 8 };
 const SCELS = [PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, BURR_POP, BALL_POP, null, HIT_STAR_BIG];
 const SHOLD = [3, 1, 2, 1, 2, 1, 2, 1, 2]; // ticks per cel
-// puff tones: [ramp, lo, mid, hi]
-const PT = [[RID('smoke'), 4, 5, 6], [RID('loam'), 5, 6, 7], [RID('smoke'), 3, 4, 6], [RID('smoke'), 5, 6, 7], [RID('smoke'), 4, 5, 7]]; // round 3: no near-dark steps, so no puff reads as a stone
-const PRISE = [4, 1, 3, 5, 0]; // px the top lobe climbs over a puff's life: dust stays low, powder smoke rises
-const PK = { SMOKE: 0, DUST: 1, SOOT: 2, PALE: 3, BLAST: 4 }; // BLAST: drawn by smokeCluster (blast.js)
+// puff kinds (round 4): typed cel sequences (cels.js), each cel held for so many ticks (60 a second). Smoke rises a little; dust stays down
+const PK = { S: 0, M: 1, L: 2, CLOUD: 3, DUST: 4, KICK: 5 };
+const PCELS = [PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK];
+const PHOLD = [[3, 4, 4, 4, 3], [3, 4, 5, 5, 4, 4], [4, 5, 6, 6, 5, 5], [3, 4, 5, 6, 6, 6, 5], [3, 4, 3], [3, 4, 4]];
+const PLIFE = PHOLD.map((h) => h.reduce((a, b) => a + b, 0));
+const PRISE = [0.12, 0.12, 0.12, 0.2, 0, 0]; // px a tick it climbs
 const GRASS = 1, ASH = 2, BURN = 16; // grid: MAT.GRASS, CS.ASH, first burning state (src/game/grid.js)
 // ring kinds
 const RK = { PARRY: 0, DUST: 1 };
 const LIGHT_KINDS = new Set(['campfire', 'fire', 'flame', 'lamp', 'ember', 'glow', 'water', 'muzzle', 'shot', 'spark', 'bloom']);
+
+const ZM = new Uint8Array(64 * 64), ZB = new Float64Array(24 * 3); // the zone cloud's mask and rim scallops, reused
 
 export function createFx({ seed = 1, fault = null } = {}) { return new Fx(seed, fault); }
 
@@ -55,17 +59,16 @@ class Fx {
     this.sparks = new Pool(CAP.sparks, 'x y z vx vy vz g drag big');
     this.embers = new Pool(CAP.embers, 'x y z vx vz');
     this.bits = new Pool(CAP.bits, 'kind x y z vx vy vz g drag ph spin rest flip');
-    this.puffs = new Pool(CAP.puffs, 'kind x y z r0 r1 vx vy layer seed delay');
+    this.puffs = new Pool(CAP.puffs, 'kind x y vx vy layer delay c0 flip');
     this.stars = new Pool(CAP.stars, 'kind x y seed');
     this.rings = new Pool(CAP.rings, 'kind x y r0 r1 seed');
     this.blasts = new Pool(CAP.blasts, 'x y r stk d seed');
-    this.decals = new Pool(CAP.decals, 'x y r seed');
+    this.decals = new Pool(CAP.decals, 'x y k flip seed');
     this.muzzles = new Pool(CAP.muzzles, 'x y d');
     this.kicks = new Pool(CAP.kicks, 'dx dy mag');
     this.tails = new Pool(CAP.tails, 'x y sz seed');
     this.pools = [this.sparks, this.embers, this.bits, this.puffs, this.stars, this.rings, this.blasts, this.decals, this.muzzles, this.kicks, this.tails];
-    this.scTone = []; this.scOrder = []; for (let i = 0; i < CAP.decals; i++) { this.scTone.push(new Uint8Array(SW * SH)); this.scOrder.push(new Uint8Array(SW * SH)); } // scorch masks, laid out once per blast
-    this.scratch = new Overlay(144, 144); this.cv = new Float64Array(3); // the fireball is composed here, so hollowing it never cuts other effects
+    this.scratch = new Overlay(144, 144); // the fireball is composed here, so hollowing it never cuts other effects
     this.ne = 0; this.ns = 0; this.gridN = 0; this.grow = [];
     // light candidates (struct of arrays) and the output records
     const C = CAP.cand; this.cn = 0; this.cPri = new Float32Array(C); this.cX = new Float32Array(C); this.cY = new Float32Array(C); this.cZ = new Float32Array(C); this.cR = new Float32Array(C);
@@ -137,8 +140,11 @@ class Fx {
     const light = kind === BK.PAPER || kind === BK.LEAF || kind === BK.PETAL || kind === BK.CLIP; P.g[i] = light ? 0.07 : 0.22; P.drag[i] = light ? 0.93 : 0.97;
     P.ph[i] = (this.rand() * 4) | 0; P.spin[i] = this.r(0.18, 0.4); P.flip[i] = this.rand() < 0.5 ? 1 : 0; return i;
   }
-  puffAt(kind, layer, x, y, z, r0, r1, vx, vy, life, delay = 0) {
-    const P = this.puffs, i = P.take(life + delay); P.kind[i] = kind; P.layer[i] = layer; P.x[i] = x; P.y[i] = y; P.z[i] = z; P.r0[i] = r0; P.r1[i] = r1; P.vx[i] = vx; P.vy[i] = vy; P.seed[i] = (this.rand() * 65536) | 0; P.delay[i] = delay; return i;
+  /** a typed puff: kind (PK), layer 0 ground / 1 above actors, drift (vx, vy) that dies away, from cel c0, mirrored or not */
+  puffAt(kind, layer, x, y, vx, vy, delay = 0, c0 = 0, flip = this.rand() < 0.5) {
+    let skip = 0; for (let c = 0; c < c0; c++) skip += PHOLD[kind][c];
+    if (this.fault === 'linger') delay += 40; // the planted fault for the smoke budget check
+    const P = this.puffs, i = P.take(PLIFE[kind] - skip + delay); P.kind[i] = kind; P.layer[i] = layer; P.x[i] = x; P.y[i] = y; P.vx[i] = vx; P.vy[i] = vy; P.delay[i] = delay; P.c0[i] = c0; P.flip[i] = flip ? 1 : 0; return i;
   }
 
   // ------------------------------------------------------------------------ events
@@ -149,16 +155,16 @@ class Fx {
         const m = this.muzzles.take(MUZZLE_LIFE + 3); this.muzzles.x[m] = x; this.muzzles.y[m] = y; this.muzzles.d[m] = dirIndex(d);
         this.kick(-dcos(d), -dsin(d), 2.4, 6);
         const ea = d + PI / 2 + this.r(-0.35, 0.35); this.bit(BK.CASING, x - dcos(d) * 7, y + LIFT - dsin(d) * 4, LIFT, ea, this.r(0.9, 1.4), this.r(1.6, 2.1), 70);
-        for (let k = 0; k < 3; k++) this.puffAt(PK.PALE, 1, x + dcos(d) * (6 + k * 5), y + dsin(d) * (6 + k * 5), 0, 1 + k * 0.4, 3 + k, dcos(d) * 0.25 + this.r(-0.1, 0.1), dsin(d) * 0.25 - 0.08, 16 + k * 4, 2 + k);
+        this.puffAt(PK.M, 1, x + dcos(d) * 11, y + dsin(d) * 8, dcos(d) * 0.6, dsin(d) * 0.4, 1, 0, dcos(d) < 0); // one cloud, gone in under half a second
         break;
       }
-      case 'dry': this.puffAt(PK.PALE, 1, x + this.r(-1, 1), y, 0, 1, 2, 0, -0.1, 10); this.star(SK.FLECK, x, y); break;
+      case 'dry': this.puffAt(PK.S, 1, x, y, 0, 0, 0, 1); this.star(SK.FLECK, x, y); break;
       case 'scuff': { // blocked too near the chest: the ball goes out with a dull pop. No ring, no flash, no bell: it must not pass for a parry
-        this.star(SK.DIAPOP, x, y); this.puffAt(PK.PALE, 1, x, y, 0, 1, 3, 0, -0.06, 12);
+        this.star(SK.DIAPOP, x, y); this.puffAt(PK.S, 1, x, y, 0, 0);
         for (let k = 0; k < 3; k++) this.spark(x, y + LIFT, LIFT, d + this.r(-1.2, 1.2), this.r(0.8, 1.8), (this.r(5, 9)) | 0);
         this.kick(-dcos(d), -dsin(d), 1, 3); break;
       }
-      case 'powder_clear': if (e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; const n = Math.min(3, e.n | 0); for (let k = 0; k < n; k++) this.puffAt(PK.SOOT, 1, x + this.r(-4, 4), y - this.r(2, LIFT), 0, 1, 2.5, this.r(-0.1, 0.1), 0.12, 16, k * 2); } break; // the powder falls off him
+      case 'powder_clear': if (e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; if (e.n > 0) this.puffAt(PK.S, 1, x, y - LIFT * 0.6, 0, 0.1, 0, 1); } break; // the powder falls off him
       case 'parry': {
         this.star(SK.PARRY, x, y);
         const g = this.rings.take(10); this.rings.kind[g] = RK.PARRY; this.rings.x[g] = x; this.rings.y[g] = y; this.rings.r0[g] = 12; this.rings.r1[g] = 22; this.rings.seed[g] = (this.rand() * 65536) | 0;
@@ -177,18 +183,18 @@ class Fx {
         for (let k = 0; k < n; k++) this.spark(x, y + LIFT, LIFT, this.r(0, TAU), this.r(1, 2.6), (this.r(5, 10)) | 0);
         break;
       }
-      case 'pellet_hit': this.star(SK.FLECK, x, y); this.puffAt(PK.SOOT, 1, x, y, 0, 1, 3, 0, -0.05, 12); break;
-      case 'powder': if (e.d > 0 && e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; this.puffAt(PK.SOOT, 1, x + this.r(-3, 3), y - LIFT, 0, 1, 3, 0, -0.08, 14); } break;
-      case 'shove': for (let k = 0; k < 6; k++) { const a = d + PI + this.r(-0.7, 0.7); this.puffAt(PK.DUST, 0, x + dcos(a) * 3, y + dsin(a) * 2, 0, 1, this.r(2.5, 4), dcos(a) * this.r(0.4, 0.9), dsin(a) * this.r(0.3, 0.6), (this.r(14, 22)) | 0, k >> 1); } break;
+      case 'pellet_hit': this.star(SK.FLECK, x, y); break;
+      case 'powder': if (e.d > 0 && e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; this.puffAt(PK.S, 1, x + this.r(-3, 3), y - LIFT, 0, 0, 0, 1); } break;
+      case 'shove': { const a = d + PI; this.puffAt(PK.KICK, 0, x + dcos(a) * 4, y + 1, dcos(a) * 0.5, 0, 0, 0, dcos(a) > 0); break; } // KICK is thrown left: mirrored when it goes right
       case 'shove_hit': {
         const wall = e.d === 1, n = wall ? 8 : 5; this.star(wall ? SK.HITBIG : SK.HIT, x, y);
-        for (let k = 0; k < n; k++) { const a = (k / n) * TAU + this.r(-0.3, 0.3); this.puffAt(PK.DUST, 1, x + dcos(a) * 3, y + dsin(a) * 2, 0, 1, wall ? 4 : 3, dcos(a) * 0.7, dsin(a) * 0.5, wall ? 20 : 15); }
+        for (let k = 0; k < (wall ? 2 : 1); k++) { const a = this.r(0, TAU); this.puffAt(PK.DUST, 0, x + dcos(a) * 4, y + LIFT + dsin(a) * 2, dcos(a) * 0.4, 0, k * 2); }
         const g = this.rings.take(wall ? 10 : 7); this.rings.kind[g] = RK.DUST; this.rings.x[g] = x; this.rings.y[g] = y + LIFT; this.rings.r0[g] = 3; this.rings.r1[g] = wall ? 18 : 12; this.rings.seed[g] = (this.rand() * 65536) | 0;
         this.kick(dcos(d), dsin(d), wall ? 3 : 2, wall ? 8 : 5); break;
       }
       case 'step': this.stepFleck(x, y, e.k, e.n); break;
       case 'roll': {
-        for (let k = 0; k < 5; k++) { const a = d + PI + this.r(-1, 1); this.puffAt(PK.DUST, 0, x + dcos(a) * 2, y + 1, 0, 1, this.r(2, 3.5), dcos(a) * this.r(0.3, 0.8), dsin(a) * 0.3, (this.r(12, 20)) | 0, k); }
+        { const a = d + PI; this.puffAt(PK.KICK, 0, x + dcos(a) * 3, y + 1, dcos(a) * 0.4, 0, 0, 0, dcos(a) > 0); this.puffAt(PK.DUST, 0, x + dcos(a) * 8, y + 1, 0, 0, 5); }
         for (let k = 0; k < 3; k++) this.bit(BK.LEAF, x, y, 2, d + PI + this.r(-1.2, 1.2), this.r(0.6, 1.4), this.r(0.8, 1.4), (this.r(40, 60)) | 0);
         break;
       }
@@ -201,19 +207,19 @@ class Fx {
       case 'shot_end': {
         if (e.n !== 0 && e.n !== 1) break;
         if (e.k === 'hard') this.star(SK.ORBPOP, x, y); else if (e.k === 'gold') this.star(SK.DIAPOP, x, y);
-        else if (e.k === 'pellet' && e.n === 1) { this.spark(x, y + LIFT, LIFT, this.r(0, TAU), 1, 5); this.puffAt(PK.DUST, 1, x, y, 0, 1, 2, 0, -0.05, 9); }
+        else if (e.k === 'pellet' && e.n === 1) { this.spark(x, y + LIFT, LIFT, this.r(0, TAU), 1, 5); this.puffAt(PK.DUST, 0, x, y + LIFT, 0, 0, 0, 1); }
         break;
       }
       case 'enemy_tell': if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 1; this.tellStart[e.id] = e.tick; this.tellLock[e.id] = e.d; this.tellDir[e.id] = d; this.lockT[e.id] = 0; } break;
       case 'enemy_lock': if (e.id >= 0 && e.id < this.ne) { this.lockT[e.id] = 2; this.tellDir[e.id] = d; } break;
-      case 'enemy_fire': if (e.id >= 0 && e.id < this.ne) this.tellOn[e.id] = 0; this.star(SK.LENS, x, y); for (let k = 0; k < 2; k++) this.puffAt(PK.PALE, 1, x + dcos(d) * (3 + k * 4), y + dsin(d) * (3 + k * 4), 0, 1, 3, dcos(d) * 0.2, -0.1, 14 + k * 4, k); break;
+      case 'enemy_fire': if (e.id >= 0 && e.id < this.ne) this.tellOn[e.id] = 0; this.star(SK.LENS, x, y); this.puffAt(PK.S, 1, x + dcos(d) * 6, y + dsin(d) * 5, dcos(d) * 0.3, 0, 1); break;
       case 'enemy_state': if (e.id >= 0 && e.id < this.ne && e.k !== 'aim') this.tellOn[e.id] = 0; break;
       case 'enemy_hurt': if (e.id >= 0 && e.id < this.ne) { const f = FLASH_T[e.k] || 2; if (f > this.eFlash[e.id]) this.eFlash[e.id] = f; } break;
       case 'enemy_stun': if (e.id >= 0 && e.id < this.ne) this.stunT[e.id] = e.n; break;
       case 'enemy_die': {
         if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 0; this.stunT[e.id] = 0; }
         for (let k = 0; k < 12; k++) this.bit(BK.PAPER, x + this.r(-4, 4), y, this.r(12, 26), d + this.r(-1.4, 1.4), this.r(0.8, 2.6), this.r(0.4, 1.6), (this.r(80, 120)) | 0);
-        for (let k = 0; k < 4; k++) { const a = this.r(0, TAU); this.puffAt(PK.SMOKE, k & 1, x + dcos(a) * 5, y - 8 + dsin(a) * 4, 0, 2, this.r(4, 6), dcos(a) * 0.3, -0.15, (this.r(18, 26)) | 0, k); }
+        this.puffAt(PK.L, 1, x, y - 10, 0, 0); this.puffAt(PK.S, 1, x + (this.rand() < 0.5 ? -8 : 8), y - 18, 0, 0, 4);
         this.kick(dcos(d), dsin(d), 2, 6); break;
       }
       case 'prop_hit': if (e.id >= 0 && e.id < this.ne) { this.numT[e.id] = 0; this.numV[e.id] = Math.round(e.r); } break;
@@ -225,7 +231,7 @@ class Fx {
   stepFleck(x, y, mat, foot) {
     const s = foot ? 1 : -1;
     if (mat === 'grass') { this.bit(BK.CLIP, x + s * 2, y, 1, -PI / 2 + s * 0.6, this.r(0.3, 0.7), this.r(0.6, 1), 26); return; }
-    if (mat === 'dirt') { this.puffAt(PK.DUST, 0, x + s * 2, y, 0, 1, 2, -s * 0.1, -0.05, 12); return; }
+    if (mat === 'dirt') { this.puffAt(PK.DUST, 0, x + s * 2, y, 0, 0, 0, 1, s < 0); return; }
     if (mat === 'water') { for (let k = 0; k < 2; k++) { const i = this.bit(BK.DOT, x + s * 2, y, 1, -PI / 2 + this.r(-1, 1), this.r(0.3, 0.6), this.r(0.8, 1.2), 14); this.bits.flip[i] = RID('creek'); this.bits.ph[i] = 7; this.bits.spin[i] = 0; } return; }
     if (mat === 'stone') return;
     const i = this.bit(BK.DOT, x + s * 2, y, 1, -PI / 2 + s * 0.7, this.r(0.2, 0.5), this.r(0.5, 0.9), 16); this.bits.flip[i] = RID('turf'); this.bits.ph[i] = 6; this.bits.spin[i] = 0;
@@ -234,13 +240,12 @@ class Fx {
   blast(x, y, r, n, depth) {
     const B = this.blasts, i = B.take(14), k = Math.max(0.7, 1 - 0.07 * (depth > 0 ? depth - 1 : 0));
     B.x[i] = x; B.y[i] = y; B.r[i] = Math.max(8, r * k); B.stk[i] = n; B.d[i] = depth; B.seed[i] = (this.rand() * 65536) | 0;
-    const D = this.decals, j = D.take(320); D.x[j] = x; D.y[j] = y; D.r[j] = B.r[i]; D.seed[j] = B.seed[i]; scorchMask(this.scTone[j], this.scOrder[j], Math.min(44, B.r[i]), B.seed[i] | 0);
+    const D = this.decals, j = D.take(300); D.x[j] = x; D.y[j] = y; D.seed[j] = B.seed[i]; D.k[j] = scorchKind(B.r[i], B.seed[i] | 0); D.flip[j] = (B.seed[i] | 0) & 2 ? 1 : 0;
     for (let q = 0; q < 10; q++) { const a = this.r(0, TAU); this.bit(BK.ASH, x + dcos(a) * 4, y + dsin(a) * 3, 2, a, this.r(1.2, 3.2), this.r(1, 2.4), (this.r(30, 50)) | 0); }
     for (let q = 0; q < 3; q++) { const a = this.r(0, TAU); this.spark(x, y, 6, a, this.r(2.5, 4.5), (this.r(8, 14)) | 0, 2); }
-    // smoke clusters born where the chunks die (blast.js draws the chunks from the same seed)
-    const sd = B.seed[i] | 0, rr = B.r[i], nc = chunkCount(n, sd), cv = this.cv;
-    for (let q = 0; q < nc; q++) { const td = chunkDeath(sd, q); chunkAt(cv, x, y, rr, n, sd, q, td); this.puffAt(PK.BLAST, 1, cv[0], cv[1], 0, 4.5 + n * 0.7, 0, this.r(-0.15, 0.15), -0.12, (this.r(26, 36)) | 0, td); }
-    this.puffAt(PK.BLAST, 1, x + this.r(-3, 3), y - rr * 0.3, 0, 5 + n * 0.8, 0, this.r(-0.1, 0.1), -0.15, 34, 7);
+    // one cloud, born as the fireball hollows, sitting on the blast's ground; a big stack adds one large puff off a shoulder, later
+    const sd = B.seed[i] | 0; this.puffAt(PK.CLOUD, 1, x, y + 3, this.r(-0.2, 0.2), 0, 5, 0, (sd & 4) !== 0); // on its own ground, over the scorch, rising
+    if (n >= 3) { const s = sd & 8 ? 1 : -1; this.puffAt(PK.L, 1, x + s * B.r[i] * 0.5, y - 14, s * 0.2, 0, 12, 1); }
     for (let q = 0; q < 4; q++) this.ember(x + this.r(-r * 0.5, r * 0.5), y + this.r(-r * 0.3, r * 0.3), this.r(4, 12));
     const a = this.r(0, TAU); this.kick(dcos(a), dsin(a), Math.min(5, 1.5 + n * 0.9) * k, 9);
   }
@@ -355,6 +360,7 @@ class Fx {
     const G = ov.ground, F = ov.fx, P = this.out.particles; P.n = 0;
     // rule C: what the smoke painters put above the actors inside Bram's body box goes under him instead (smoke.js guard)
     const pl = sim && sim.player; GUARD.on = pl && this.fault !== 'cover' ? 1 : 0; GUARD.G = G; GUARD.F = F; if (pl) { GUARD.x = pl.x; GUARD.y = pl.y; }
+    this.clearNumbers(sim);
     this.drawDecals(G);
     this.drawShadows(G, sim, alpha);
     this.drawClouds(G, F, sim);
@@ -378,6 +384,16 @@ class Fx {
     return this.out;
   }
 
+  /** the dummy's damage number is never under smoke: a box round it (and its shadow, plus a px of air) where no smoke is drawn */
+  clearNumbers(sim) {
+    CLEAR.n = 0; const E = sim && sim.enemies; if (!E || this.fault === 'numfog') return;
+    for (let i = 0; i < this.ne && CLEAR.n < 8; i++) {
+      const e = E[i]; if (!e.alive || this.numT[i] < 0) continue; let v = Math.abs(this.numV[i] | 0), nd = 1; while (v >= 10) { v = (v / 10) | 0; nd++; } const w = nd * 4 - 1;
+      const head = e.y - (HEAD[e.kind] || 32), x = Math.round(e.x - w / 2), y = Math.round(head - 4 - Math.min(10, this.numT[i] * 0.4)), k = CLEAR.n++;
+      CLEAR.x0[k] = x - 2; CLEAR.y0[k] = y - 2; CLEAR.x1[k] = x + w + 2; CLEAR.y1[k] = y + 7;
+    }
+  }
+
   /** a lit one-pixel particle at ground (x, y), height z */
   pt(P, x, y, z, ramp, step, em = 0) { const i = P.n; if (i >= P.cap) return; P.n = i + 1; P.x[i] = Math.floor(x); P.y[i] = Math.floor(y); P.z[i] = z < 0 ? 0 : Math.round(z); P.size[i] = 1; P.ramp[i] = ramp; P.step[i] = step > 7 ? 7 : step; P.em[i] = em; }
 
@@ -386,11 +402,11 @@ class Fx {
     for (let i = 0; i < D.n; i++) {
       if (D.life[i] <= 0) continue; const u = D.t[i] / D.life[i];
       if (this.fault === 'scatter') { // round 1's scorch, kept as the planted fault for the scorch check: one-pixel noise in a ring
-        const keep = u < 0.6 ? 0.55 : 0.55 * (1 - (u - 0.6) / 0.4), r = D.r[i], x = Math.round(D.x[i]), y = Math.round(D.y[i]), sd = D.seed[i] | 0, n = Math.round(r * 7);
+        const keep = u < 0.6 ? 0.55 : 0.55 * (1 - (u - 0.6) / 0.4), r = 32, x = Math.round(D.x[i]), y = Math.round(D.y[i]), sd = D.seed[i] | 0, n = Math.round(r * 7);
         for (let k = 0; k < n; k++) { if (rnd(sd, k, 1) >= keep) continue; const a = rnd(sd, k, 2) * TAU, rr = r * (0.62 + 0.34 * Math.sqrt(rnd(sd, k, 3))); G.set(ash, rr > r * 0.8 ? 2 : 1, 0).px(Math.round(x + dcos(a) * rr), Math.round(y + dsin(a) * rr * 0.9)); }
         continue;
       }
-      scorchDraw(G, ash, this.scTone[i], this.scOrder[i], D.x[i], D.y[i], u < 0.55 ? 0 : (u - 0.55) / 0.45);
+      scorchDraw(G, D.k[i] | 0, D.x[i], D.y[i], D.flip[i] > 0, u < 0.4 ? 0 : (u - 0.4) / 0.6, D.seed[i] | 0);
     }
   }
 
@@ -404,24 +420,49 @@ class Fx {
     }
   }
 
+  /**
+   * the powder cloud on the ground (the sim's zone: where a spark sets off a blast). A low flat drift filled to exactly the sim's radius, its
+   * rim a ring of scallops that creep round it and swell or settle one at a time on slow staggered ticks, so the edge churns; lit along its
+   * top, shaded along its foot; inside, the ground shows through a loose scatter of small typed curls that drift, and a small typed wisp
+   * leaves its top now and then. In the last half second the curls thin out and the rim goes in pieces. Computed, not typed: its radius is the sim's and grows smoothly (16 to 22 px), which no fixed cel can match.
+   * Flat tones only, a step under the passing puffs, so it reads as smoke lying on the ground and not as one more puff.
+   */
   drawClouds(G, F, sim) {
-    const Z = sim.zones; if (!Z) return; const sm = RID('smoke');
+    const Z = sim.zones; if (!Z) return; const sm = RID('smoke'), M = ZM;
     for (let i = 0; i < Z.length; i++) {
-      const z = Z[i]; if (!z.alive) continue; const gen = (z.gen | 0) * 31 + i, r = z.r, t = z.t, life = z.life, end = life < 30 ? life / 30 : 1, cx = z.x, cy = z.y + 4;
-      const n = r > 14 ? 9 : 6;
-      // one billow of lobes on the ground layer, inside about the zone's radius (it is a place the player aims at): bigger lobes behind
-      lobes();
-      for (let k = 0; k < n; k++) {
-        const a = rnd(gen, k, 1) * TAU, dist = (0.15 + 0.6 * rnd(gen, k, 2)) * r * (1 + (1 - end) * 0.5), born = Math.min(1, Math.max(0, (t - k) / 6));
-        const lr = r * (0.3 + 0.2 * rnd(gen, k, 3)) * born * (0.85 + 0.15 * dsin(t * 0.03 + k)); if (lr < 1) continue;
-        const dx = (rnd(gen, k, 4) - 0.5) * t * 0.05, lx = cx + dcos(a) * dist + dx, ly = cy + dsin(a) * dist * 0.5 - t * 0.02 - (dsin(a) < 0 ? lr * 0.3 : 0);
-        lobe(lx, ly, lr, 0.7);
+      const z = Z[i]; if (!z.alive) continue; const gen = (z.gen | 0) * 31 + i, r = Math.min(29, z.r), t = z.t | 0, end = z.life < 30 ? z.life / 30 : 1, cx = Math.round(z.x), cy = Math.round(z.y);
+      const nb = Math.min(24, Math.max(6, Math.round(TAU * r / 6))), rot = t * 0.006 + hr(gen, 0, 1) * TAU;
+      for (let k = 0; k < nb; k++) {
+        const a = rot + (k / nb) * TAU + (hr(gen, k, 2) - 0.5) * 0.4, br = 2.5 + ((hr(gen, k, ((t + k * 9) / 20) | 0) * 3) | 0) * 0.6, d = r - br;
+        ZB[k * 3] = dcos(a) * d; ZB[k * 3 + 1] = dsin(a) * d; ZB[k * 3 + 2] = br * br;
       }
-      billow(G, sm, 5, 6, 7, (1 - end) * 0.9 + 0.38, gen, GLOW, t * 0.05, t * 0.08); // the noise rises through it: it churns
-      // two small wisps rising off the top, in the unlit layer: sparse enough never to hide a body (and guarded off Bram)
-      for (let k = 0; k < 2; k++) {
-        const ph = (t + k * 23) % 46, u = ph / 46; if (end < 1 && k) continue;
-        const wx = Math.round(cx + (rnd(gen, k, 9) - 0.5) * r + dsin(ph * 0.2) * 1.5), wy = Math.round(cy - r * 0.4 - ph * 0.3); put(F, wx, wy, sm, u < 0.5 ? 6 : 5, 0); if (u < 0.6) put(F, wx + 1, wy, sm, u < 0.5 ? 6 : 5, 0); if (u < 0.3) put(F, wx, wy - 1, sm, 7, 0);
+      const R0 = r - 2.2, R02 = R0 * R0, ext = Math.ceil(r) + 1, w = 2 * ext + 1;
+      for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
+        let in_ = x * x + y * y <= R02;
+        for (let k = 0; !in_ && k < nb; k++) { const dx = x - ZB[k * 3], dy = y - ZB[k * 3 + 1]; if (dx * dx + dy * dy <= ZB[k * 3 + 2]) in_ = true; }
+        M[(y + ext) * w + x + ext] = in_ ? 1 : 0;
+      }
+      // the rim: the outermost 2 px of the mask (3 along its foot), lit on top, shaded at the foot; near the end it goes in pieces, a
+      // scallop's width at a time. Inside, the ground shows through a loose scatter of small typed curls that drift slowly sideways
+      for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
+        const q = (y + ext) * w + x + ext; if (!M[q]) continue; const X = cx + x, Y = cy + y;
+        const o1 = !M[q - w] || !M[q + w] || !M[q - 1] || !M[q + 1], o2 = !o1 && (!M[q - 2 * w] || !M[q - 2] || !M[q + 2] || !M[q + 2 * w] || (y > 0 && !M[q + 3 * w]));
+        if (!o1 && !o2) continue; M[q] = 2;
+        if (end < 1 && hr(Math.round(datan2(y, x) * 4), 0, gen) > end * 1.2) continue;
+        const foot = y > r * 0.35; G.set(sm, foot ? (o1 ? 3 : 4) : y < -r * 0.35 ? (o1 ? 6 : 5) : (o1 ? 5 : 4), GLOW).px(X, Y);
+      }
+      // inside: the turf shows through a loose scatter of typed wisp strokes (open curves, never rings) on a jittered grid fixed to the
+      // cloud, each one turning between two shapes on its own slow tick and drifting sideways with its row; near the end they thin out
+      const R1 = (r - 4.5) * (r - 4.5);
+      for (let gy = -3; gy <= 3; gy++) for (let gx = -3; gx <= 3; gx++) {
+        const h = hr(gen, gx * 7 + gy, 9); if (h < 0.25 || (end < 1 && h < 1 - end * 0.75)) continue;
+        const ox = gx * 8 + ((hr(gen, gx, gy) * 5) | 0) - 2 + ((t * (gy & 1 ? 0.05 : -0.04)) | 0), oy = gy * 6 + ((hr(gy, gx, gen) * 3) | 0) - 1;
+        const cel = WISP[(((h * 7) | 0) % 3) * 2 + ((((t + ((h * 97) | 0)) / 26) | 0) & 1)], fl = h > 0.7;
+        for (let n = 0; n < cel.n; n++) { const x = ox + (fl ? -cel.x[n] : cel.x[n]), y = oy + cel.y[n]; if (x * x + y * y < R1) G.set(sm, cel.step[n], GLOW).px(cx + x, cy + y); }
+      }
+      if (end < 1) continue;
+      const ph = (t + (gen & 31)) % 60; if (ph < 18 && t > 20) { // now and then a small wisp leaves its top (above actors, guarded off Bram)
+        const c = 1 + ((ph / 5) | 0); smokeCel(F, PUFF_S[Math.min(4, c)], cx + (hr(gen, (t / 60) | 0, 7) - 0.5) * r, cy - r * 0.6 - ph * 0.4, (gen & 1) === 1);
       }
     }
   }
@@ -429,10 +470,9 @@ class Fx {
   drawPuffs(G, F, layer) {
     const P = this.puffs;
     for (let i = 0; i < P.n; i++) {
-      if (P.life[i] <= 0 || P.layer[i] !== layer || P.t[i] < P.delay[i]) continue; const L = P.life[i] - P.delay[i], u = (P.t[i] - P.delay[i]) / L, T = PT[P.kind[i]];
-      if (P.kind[i] === PK.BLAST) { smokeCluster(layer ? F : G, P.x[i], P.y[i] - P.z[i], P.r0[i], u, P.seed[i] | 0, P.vx[i] * 10); continue; }
-      const r = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - u) * (1 - u));
-      puff(layer ? F : G, P.x[i], P.y[i] - P.z[i] - u * PRISE[P.kind[i]] * 0.5, r, u, T[0], T[1], T[2], T[3], P.seed[i] | 0, 0, PRISE[P.kind[i]], P.kind[i] === PK.DUST ? 0.45 : 0);
+      if (P.life[i] <= 0 || P.layer[i] !== layer || P.t[i] < P.delay[i]) continue; const k = P.kind[i], H = PHOLD[k], age = P.t[i] - P.delay[i];
+      let c = P.c0[i] | 0, s = age; while (c < H.length - 1 && s >= H[c]) { s -= H[c]; c++; }
+      smokeCel(layer ? F : G, PCELS[k][c], P.x[i], P.y[i] - age * PRISE[k], P.flip[i] > 0);
     }
   }
 

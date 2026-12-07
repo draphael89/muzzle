@@ -52,7 +52,7 @@ const DEF = {
   loam: [[0, ...INK], [2, 0.33, 0.045, 40], [4, 0.46, 0.06, 55], [6, 0.59, 0.065, 68], [7, 0.68, 0.06, 75]], // packed dirt paths
   stone: [[0, ...INK], [2, 0.34, 0.02, 260], [4, 0.5, 0.02, 240], [6, 0.66, 0.02, 200], [7, 0.76, 0.025, 140]], // ruin stone, creek pebbles
   creek: [[0, 0.16, 0.04, 270], [2, 0.3, 0.06, 245], [4, 0.45, 0.075, 225], [6, 0.64, 0.07, 205], [7, 0.8, 0.05, 190]], // brook water
-  ash: [[0, ...INK], [2, 0.22, 0.015, 300], [4, 0.3, 0.012, 60], [6, 0.4, 0.012, 80], [7, 0.48, 0.015, 85]], // burnt ground, scorch
+  ash: [[0, ...INK], [2, 0.22, 0.015, 300], [4, 0.33, 0.025, 80], [6, 0.43, 0.04, 98], [7, 0.49, 0.045, 102]], // burnt ground, scorch
   heather: [[0, ...INK], [2, 0.36, 0.09, 310], [4, 0.52, 0.12, 312], [6, 0.68, 0.11, 315], [7, 0.78, 0.09, 318]], // wildflowers (edges only)
   petal: [[0, 0.3, 0.05, 60], [2, 0.55, 0.08, 80], [4, 0.74, 0.1, 92], [6, 0.87, 0.095, 98], [7, 0.94, 0.06, 100]], // butter-yellow flowers: chroma kept under gold
   // ---- Bram ----
@@ -70,7 +70,7 @@ const DEF = {
   paper: [[0, 0.25, 0.04, 320], [2, 0.48, 0.04, 40], [4, 0.64, 0.045, 75], [6, 0.76, 0.045, 88], [7, 0.8, 0.04, 92]], // signs, clipboards, notices (capped under white)
   soot: [[0, 0.12, 0.015, 300], [2, 0.19, 0.015, 290], [4, 0.27, 0.015, 280], [6, 0.37, 0.015, 270], [7, 0.46, 0.015, 260]], // boilers, treads, powder grains
   oil: [[0, 0.11, 0.02, 280], [2, 0.16, 0.03, 265], [4, 0.22, 0.04, 240], [6, 0.34, 0.06, 215], [7, 0.52, 0.07, 200]], // pitch and tar, teal sheen on top
-  smoke: [[0, 0.36, 0.02, 285], [2, 0.48, 0.02, 275], [4, 0.62, 0.016, 300], [6, 0.76, 0.014, 60], [7, 0.83, 0.014, 85]], // powder smoke: a mid grey with a warm crown. Never the lightest thing in the frame: Bram's white and the ball to strike must read against it (gate 1: white smoke swallowed his head)
+  smoke: [[0, 0.34, 0.015, 250], [2, 0.46, 0.016, 240], [4, 0.6, 0.016, 225], [6, 0.73, 0.022, 105], [7, 0.79, 0.022, 100]], // powder smoke: a mid grey with a warm crown. Never the lightest thing in the frame: Bram's white and the ball to strike must read against it (gate 1: white smoke swallowed his head)
   // ---- reserved signals (see the reading rules above) ----
   danger: [[0, 0.3, 0.14, 348], [2, 0.45, 0.2, 350], [4, 0.64, 0.25, 352], [6, 0.8, 0.16, 350], [7, 0.96, 0.04, 350]],
   gold: [[0, 0.38, 0.09, 60], [2, 0.58, 0.14, 72], [4, 0.78, 0.17, 86], [6, 0.9, 0.17, 98], [7, 0.975, 0.07, 100]],

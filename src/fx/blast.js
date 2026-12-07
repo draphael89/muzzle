@@ -3,10 +3,9 @@
 //   t 2-4  the fireball: overlapping lobes of different sizes, lit off-centre, a ragged notched edge, no outline
 //   t 4-8  it hollows from the middle and one side and breaks into 4-7 chunks that fly out and shrink, trailing embers
 //   ring   the only round thing: 1 px (2 on its first tick), broken into uneven arcs that it loses as it grows; never filled
-// Smoke clusters are born where chunks die (index.js spawns them from chunkAt) and drawn by smokeCluster (a billow, smoke.js).
+// The one smoke cloud a blast leaves is a typed cel sequence (cels.js CLOUD), spawned by index.js.
 // Nothing fades by alpha: shapes shrink, hollow and break. Drawing allocates nothing.
 import { TAU, PI, dcos, dsin } from '../core/math.js';
-import { lobes, lobe, billow } from './smoke.js';
 
 /** stateless 0..1 from three integers (no rest arguments: no allocation) */
 export function hr(a, b, c) {
@@ -174,23 +173,4 @@ export function blastRing(F, x, y, r, stk, sd, t, fault) {
   }
 }
 
-/**
- * blast smoke: one billow of 3-4 lobes of different sizes (smoke.js), pale and cool, sootier only while young. It grows, rises and drifts,
- * its lobes pull apart and stretch upward, and it thins into holes, wisps and a few specks. No outline, no dark underside.
- * u = 0..1 of its life
- */
-export function smokeCluster(F, x, y, r, u, seed, drift) {
-  const nl = 4 + (seed & 1), R = r * 1.4, spread = u < 0.35 ? 0 : (u - 0.35) * R * 1.2, rise = 26 * (1 - (1 - u) * (1 - u)) + u * 4;
-  const grow = u < 0.3 ? 0.7 + u : u < 0.6 ? 1 : 1 - (u - 0.6) * 1.3, th = u < 0.35 ? 0 : (u - 0.35) / 0.65, cx = x + drift * u * 8, cy = y - rise;
-  lobes();
-  // a wide base (two lobes side by side), a crown above, and a smaller lobe off one shoulder; each of a seeded size
-  for (let k = 0; k < nl; k++) {
-    const h1 = hr(seed, k, 1), h2 = hr(seed, k, 3), sx = k === 0 ? -0.45 : k === 1 ? 0.5 : k === 2 ? (h1 - 0.5) * 0.5 : k === 3 ? (seed & 2 ? 0.85 : -0.85) : (h1 - 0.5) * 0.9;
-    const sy = k < 2 ? 0.15 : k === 2 ? -0.55 : k === 3 ? -0.1 : -1.0, lr = R * (k < 2 ? 0.55 + 0.15 * h2 : k === 2 ? 0.6 + 0.15 * h2 : 0.35 + 0.15 * h2) * grow;
-    const s = 1 + Math.min(1.2, spread / R), up = k >= 2 ? u * R * (0.5 + 0.5 * h1) : 0; // the crown climbs faster: the billow stretches upward into wisps
-    lobe(cx + sx * R * s, cy + sy * R * s * 0.8 - up, lr, 0.75 + (k >= 2 ? u * 0.8 : u * 0.2));
-  }
-  const young = u < 0.18;
-  billow(F, 'smoke', young ? 3 : 4, young ? 4 : 5, young ? 6 : 7, th * 0.55 + th * th * 0.3, seed);
-}
 export { PI };
