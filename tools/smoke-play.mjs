@@ -71,6 +71,9 @@ for (const k of ['bram.idle', 'bram.run', 'bram.roll', 'bram.swing1', 'bram.swin
   const J = { mx: 0, my: 0, ax: 0, ay: 0, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false };
   for (let t = 0; t < 2400; t++) {
     const p = G.sim.player; let target = null, best = 1e9;
+    // he is kept alive: this script stands in the open and eats hits, and the fight is here for its drawings (it died at tick 1,045 of
+    // 2,400 before the feel numbers of juice pass B, at 654 after, with the boar and the hound still standing)
+    if (p.hp < 2) p.hp = C.bram.hp;
     for (const e of G.sim.enemies) if (e.alive && e.kind !== 'dummy' && e.state !== 'die') { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < best) { best = d; target = e; } }
     if (!target) { if (t % 300 === 0) { const k = ['bulwark', 'intern', 'bailiff'][(t / 300) % 3]; G.spawn(k, p.x + 110, p.y - 30); } target = { x: p.x + 40, y: p.y }; best = 40; }
     J.ax = target.x; J.ay = target.y - C.bram.chestLift; const hold = t < 420; // he stands off at first, so the tells, the slam, the three shots and the whistle all play out

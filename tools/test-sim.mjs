@@ -740,6 +740,9 @@ import { execFileSync } from 'node:child_process';
 //  - allocation <= 2,600 B a tick (median chunk): a ceiling ~20% over today's figure, so a new per-tick array of 256 slots (~2 KB)
 //    fails it. One small garbage object a tick (~32 B) is below this probe's resolution: the boxed doubles hide it.
 const HEAP_BOUND = 2600, HEAP_RETAIN = 150 * 1024;
+// A 16 MB young generation: with the default one a scavenge can land inside a 500-tick chunk and take the garbage out of the reading
+// (the planted 256-slot array then read as 700-1,400 B a tick and the control missed it two runs in five)
+const HEAP_NODE = ['--expose-gc', '--min-semi-space-size=16', '--max-semi-space-size=32'];
 // The object heap: heap used minus V8's code and trusted spaces. Machine code and type feedback are not sim allocation, and they grow as
 // the JIT tiers up code that a fresh spawn reaches again (the roster probe respawns an Intern every few seconds: 20,000 more ticks grew
 // code + trusted by ~41 KB while the object heap shrank). Counted in, they made the roster probe's retained figure creep with run length.
@@ -755,7 +758,8 @@ function heapChild(mode0) {
   const drive = (k) => { // a scripted player: circles, swings, fires, rolls and shoves on fixed beats, aims round the clock
     const ph = k % 240; inp.mx = ph < 60 ? 1 : ph < 120 ? 0 : ph < 180 ? -1 : 0; inp.my = ph < 60 ? 0 : ph < 120 ? 1 : ph < 180 ? 0 : -1;
     inp.ax = sim.player.x + ((k * 7) % 160) - 80; inp.ay = sim.player.y - LIFT + ((k * 13) % 160) - 80;
-    inp.swing = k % 9 === 0; inp.fire = k % 41 < 4; // the trigger is held four ticks: one tick in 41 landed between swings by luck, and stopped landing when the hurt freeze changed (juice pass B) inp.roll = k % 97 === 0; inp.shove = k % 301 === 0;
+    // the trigger is held four ticks: one tick in 41 landed between swings by luck, and stopped landing when the hurt freeze changed (juice pass B)
+    inp.swing = k % 9 === 0; inp.fire = k % 41 < 4; inp.roll = k % 97 === 0; inp.shove = k % 301 === 0;
     sim.step(inp);
     if (roster && sim.tick % 120 === 0 && !sim.enemies.some((q) => q.alive && q.kind === 'intern')) sim.spawn('intern', k % 2 ? 420 : 160, 60); // a fresh Intern (spawning allocates once, not per tick)
     if (mode === 'garbage') { junk = new Array(256).fill(k); junkSum += junk[k & 255]; } else if (mode === 'leak') leak.push([k, k + 1, k + 2, k + 3]);
@@ -769,7 +773,7 @@ function heapChild(mode0) {
 }
 if (process.argv.includes('--heap-child')) { heapChild(arg('heap-child')); process.exit(0); }
 function heapCheck(fault) {
-  const out = execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--heap-child', (fault && fault.mode) || 'clean'], { encoding: 'utf8' });
+  const out = execFileSync(process.execPath, HEAP_NODE.concat([fileURLToPath(import.meta.url), '--heap-child', (fault && fault.mode) || 'clean']), { encoding: 'utf8' });
   const r = JSON.parse(out.trim().split('\n').pop());
   need(r.volleys >= 20 && r.shots >= 10 && r.parries >= 10 && r.ignited > 500, 'the probe fight is not busy: ' + out);
   need(r.median <= HEAP_BOUND, `heap grew ${r.median.toFixed(1)} bytes a tick (median chunk), bound ${HEAP_BOUND}`);
@@ -777,7 +781,7 @@ function heapCheck(fault) {
   return `${r.median.toFixed(1)} B/tick median (max ${r.max.toFixed(1)}), retained ${r.retained} B over 5000 ticks; ${r.volleys} volleys, ${r.shots} shots, ${r.ignited} cells lit`;
 }
 function heapRosterCheck(fault) {
-  const out = execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--heap-child', 'roster-' + ((fault && fault.mode) || 'clean')], { encoding: 'utf8' });
+  const out = execFileSync(process.execPath, HEAP_NODE.concat([fileURLToPath(import.meta.url), '--heap-child', 'roster-' + ((fault && fault.mode) || 'clean')]), { encoding: 'utf8' });
   const r = JSON.parse(out.trim().split('\n').pop());
   need(r.pistol >= 20 && r.tanks >= 10 && r.slams >= 10 && r.oil >= 100 && r.shield >= 10, 'the roster probe is not busy: ' + out);
   need(r.median <= HEAP_BOUND, `heap grew ${r.median.toFixed(1)} bytes a tick (median chunk), bound ${HEAP_BOUND}`);
