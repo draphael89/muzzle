@@ -1,0 +1,93 @@
+// The Bulwark facing N (away): no shield face. His back, the crest, the sash across it, the tail; the shield's rim and its corner past
+// his left shoulder (screen left). Forward is UP the screen: a stepping trotter lands higher, thrown back is down the screen.
+import { at, step, IDLE, WALK, legAt } from './beat.js';
+import { HEAD } from '../maps.js';
+
+const rows = (m, r) => ({ ...m, m: m.m.map((x, j) => r[j] ?? x) });
+/** flick = his right ear (screen right) swung out; flat = both ears laid back */
+export const HEADS = {
+  flick: rows(HEAD.N, { 0: '.Hh...k.k......', 1: '.HHh..kHk......', 2: '..HhhHHkHHhhkHk' }),
+  flat: rows(HEAD.N, { 0: '......k.k......', 1: '......kHk......', 2: 'HHhhhHHkHHhhkkk' }),
+};
+export const HELMS = { askew: { ax: 3, ay: 2, m: ['...BBb..', '.BBBbbbb', 'bbbb....'] } };
+
+const L0 = { hip: [-5, -10], x: -6, y: 0 }, R0 = { hip: [4, -10], x: 5, y: 0, mirror: true };
+const LEFT = { far: true, p: [[-10, -21], [-13, -18], [-11, -16]], hand: 'none', grip: true }, RIGHT = { p: [[10, -21], [13, -16], [11, -12]] };
+export const STAND = {
+  torso: [0, -25], head: [0, -24], helm: [0, -32], tail: [0, -11],
+  legs: [L0, R0], arms: [LEFT, RIGHT],
+  shield: { at: [-12, -27], st: { map: 'BACK' }, z: 'shieldBack' },
+};
+const BACK = (o = {}) => ({ map: 'BACK', ...o });
+const arm = (sh, el, ha, o = {}) => ({ p: [sh, el, ha], ...o });
+
+export const idle = IDLE.body.map((b, i) => at(STAND, { body: [0, b], head: [0, IDLE.head[i]], helm: [0, IDLE.helm[i]], sh: [0, IDLE.sh[i]], hv: IDLE.hv[i] }));
+
+// walking away: a landing trotter is higher on the screen, a planted one slides down it 3 px a cel; the rim rocks past his shoulder
+export const walk = WALK.bob.map((b, i) => {
+  const leg = (l, ph) => { const [a, u] = legAt(i, ph); return { ...step(l, 0, -a + u, b), pl: u === 0, far: u < -1 }; };
+  return at(STAND, { body: [0, b], head: [0, WALK.head[i]], helm: [0, WALK.helm[i]], sh: [WALK.rock[i][1], WALK.sh[i]], st: BACK({ shear: WALK.rock[i] }), legs: [leg(L0, 3), leg(R0, 0)] });
+});
+
+const WIDE = (hy = -8) => [{ hip: [-6, hy], x: -8, y: 0 }, { hip: [5, hy], x: 7, y: 0, mirror: true }];
+const UP = BACK({ rows: [0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 17] });
+export const plant = [
+  // the gather: trotters wide, the body sinks 2, the rim drops below his shoulder
+  at(STAND, { body: [0, 2], head: [0, 1], sh: [0, 4], legs: WIDE(-8) }),
+  // the heave: the shield comes up behind his head, its rim over his ears, both elbows out
+  at(STAND, { body: [0, 0], sh: [6, -9], legs: WIDE(-10),
+    arms: [arm([-10, -21], [-14, -18], [-9, -21], { far: true, hand: 'none' }), arm([10, -21], [14, -18], [9, -21], { hand: 'none' })] }),
+  // over his head, tipped back toward us: the back and its straps above him, the rim burning along its top
+  at(STAND, { body: [0, -2], head: [0, -1], sh: [7, -26], st: UP, hot: true, legs: WIDE(-12),
+    arms: [arm([-10, -23], [-15, -30], [-9, -39], { z: 'armFront' }), arm([10, -22], [16, -28], [10, -39], { z: 'armFront' })] }),
+  at(STAND, { body: [0, -3], head: [0, -1], helm: [0, -1], hv: 'flat', sh: [7, -28], st: UP, hot: true, legs: WIDE(-13),
+    arms: [arm([-10, -25], [-14, -33], [-9, -41], { z: 'armFront' }), arm([10, -24], [15, -32], [9, -41], { z: 'armFront' })] }),
+];
+
+const CROUCH = (hy) => [{ hip: [-6, hy], kn: [-9, -3], x: -8, y: 0 }, { hip: [5, hy], kn: [8, -3], x: 7, y: 0, mirror: true }];
+const DOWN = BACK({ rows: [0, 1, 3, 4, 6, 7, 8, 10, 11, 13, 14, 16, 17] });
+const SPLAY = (hy) => [{ hip: [-6, hy], kn: [-11, -2], x: -10, y: 0 }, { hip: [5, hy], kn: [10, -2], x: 9, y: 0, mirror: true }];
+export const slam = [
+  // coming down edge first in front of him: its back over his head, tipped toward the ground ahead; his elbows up
+  at(STAND, { body: [0, 1], head: [0, -1], helm: [0, -1], sh: [7, -15], st: DOWN, legs: CROUCH(-7),
+    arms: [arm([-10, -19], [-14, -23], [-9, -27], { z: 'armFront' }), arm([10, -19], [14, -23], [9, -27], { z: 'armFront' })] }),
+  // the impact: buried ahead of him (its rim just shows over his crouched shoulders); the helmet bounced up
+  at(STAND, { body: [0, 8], head: [0, 6], helm: [0, -1], sh: [7, 5], st: BACK({ bury: 3 }), legs: SPLAY(-3), ground: [[-12, 11, 0]],
+    arms: [arm([-10, -13], [-15, -10], [-9, -15], { z: 'armFront' }), arm([10, -13], [16, -10], [9, -15], { z: 'armFront' })] }),
+  at(STAND, { body: [0, 6], head: [0, 3], sh: [7, 5], st: BACK({ bury: 3 }), legs: SPLAY(-5), ground: [[-12, 11, 0]],
+    arms: [arm([-10, -15], [-14, -12], [-9, -16], { z: 'armFront' }), arm([10, -15], [14, -12], [9, -16], { z: 'armFront' })] }),
+];
+
+export const rest = [
+  // slumped forward over the grounded shield (hidden in front of him): the head down past the shoulders, the rim's corners at his sides
+  at(STAND, { body: [0, 3], head: [0, 4], sh: [7, 8], st: BACK({ rows: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17] }),
+    legs: [{ ...L0, hip: [-5, -8] }, { ...R0, hip: [4, -8] }], arms: [arm([-10, -18], [-13, -17], [-10, -20], { far: true, hand: 'none' }), arm([10, -18], [13, -17], [10, -20], { far: true, hand: 'none' })] }),
+  at(STAND, { body: [0, 1], head: [0, 2], sh: [7, 8], st: BACK({ rows: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17] }),
+    legs: [{ ...L0, hip: [-5, -9] }, { ...R0, hip: [4, -9] }], arms: [arm([-10, -20], [-13, -18], [-10, -21], { far: true, hand: 'none' }), arm([10, -20], [13, -18], [10, -21], { far: true, hand: 'none' })] }),
+];
+
+export const hurt = [
+  // the flash: thrown 2 back, toward the camera
+  at(STAND, { body: [0, 2], head: [0, 1], sh: [0, 1] }),
+  // knocked back a step: the body sagging back toward us, the shield left ahead and tipped, his right trotter up, the helmet crooked
+  at(STAND, { body: [1, 3], head: [1, 2], lv: 'askew', helm: [1, 0], sh: [1, -2], st: BACK({ shear: [6, -1] }), legs: [L0, { ...step(R0, 0, -2), far: true }] }),
+];
+
+const HANG = BACK({ shear: [4, -1] });
+export const stun = [
+  at(STAND, { body: [0, 1], head: [-2, 2], helm: [2, 0], sh: [-2, 7], st: HANG, z: { shieldBack: 9 },
+    arms: [arm([-10, -20], [-13, -16], [-13, -12], { z: 'armFront' }), arm([10, -20], [12, -15], [11, -11])] }),
+  at(STAND, { body: [0, 1], head: [2, 1], helm: [-2, 0], sh: [-2, 7], st: HANG, z: { shieldBack: 9 },
+    arms: [arm([-10, -20], [-13, -16], [-13, -12], { z: 'armFront' }), arm([10, -20], [12, -15], [11, -11])] }),
+];
+
+export const die = [
+  at(STAND, { body: [0, 2], head: [0, 2], sh: [-1, 1], st: BACK({ shear: [9, -1] }) }),
+  at(STAND, { body: [0, 1], head: [1, 1], sh: [-4, 5], st: BACK({ shear: [3, -1] }), z: { shieldBack: 9 },
+    arms: [arm([-10, -22], [-14, -19], [-15, -15]), arm([10, -22], [14, -19], [14, -15])] }),
+  at(STAND, { body: [0, 7], head: [0, 2], helm: [0, -1], sh: [-7, 8], st: BACK({ shear: [2, -1], bury: 1 }), z: { shieldBack: 9 }, legs: [],
+    arms: [arm([-10, -15], [-14, -11], [-14, -7]), arm([10, -15], [14, -11], [14, -7])] }),
+  at(STAND, { whole: ['TIP', -16, -15], helmAt: [-15, -20], sh: [-3, 14], st: { map: 'BACK', rows: [0, 1, 3, 5, 7, 8, 10, 12, 13, 15, 16, 17], shear: [3, -1] }, z: { shieldBack: 9 }, ground: [[-15, 5, 0], [-14, 1, -1]] }),
+  at(STAND, { whole: ['LIE_B', -20, -11], helmAt: [-22, -2], sh: [20, 16], st: { map: 'BACK', rows: [0, 1, 4, 6, 8, 10, 13, 16, 17] }, z: { shieldBack: 9 }, ground: [[-19, 6, 0]] }),
+  at(STAND, { whole: ['LIE_B', -20, -11], helmAt: [-23, -2], sh: [20, 19], st: { map: 'BACK', rows: [0, 1, 4, 7, 10, 13, 16, 17] }, z: { shieldBack: 9 }, ground: [[-19, 6, 0], [5, 22, 0]] }),
+];

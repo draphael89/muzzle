@@ -15,6 +15,11 @@
 //   the flash cel is exempt from the light-ground fade gate only: a flash at L .78 on bright dry grass is the point of the cel.
 //   no planted-foot drift gate: he is quick (4-tick run cels) and his feet are typed per cel, not planted across a span.
 //   spurs (~13 %) are reported, not gated: they are the tail, the hose and the string, which are one pixel wide at their ends.
+// For the Bulwark (bulwarkGates below): the same colour, L and fade gates in all five authored views; danger only in plant cels 2 and 3
+// and in every view of both; lone pixels outside the parts that are 1 px by design (eyes, rivets, stencil marks) under 2.5 % standing
+// and 4 % posed; a planted trotter drifts at most 2 px in the world over its planted span (0.45 px a tick, 7 ticks a cel); the idle
+// trotters never move; the hurt opens on a flash cel (a lighter figure than the cel after it); the death ends lower and flatter than he
+// stood. Each of those has a planted fault that must trip it.
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -23,7 +28,7 @@ import { R, RAMP_LCH } from '../palette.js';
 import { flatten, groundLoss } from '../tools/sheet.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const MODS = { surveyor: 'surveyor/index.js', intern: 'intern/index.js', bailiff: 'bailiff/index.js', dummy: 'dummy.js', pitcher: 'pitcher.js' };
+const MODS = { surveyor: 'surveyor/index.js', bulwark: 'bulwark/index.js', intern: 'intern/index.js', bailiff: 'bailiff/index.js', dummy: 'dummy.js', pitcher: 'pitcher.js' };
 const fresh = (rel, n) => import(pathToFileURL(path.join(here, rel)).href + `?bake=${n}`);
 let failed = 0; const fail = (m) => { failed++; console.log('FAIL', m); };
 
@@ -136,6 +141,7 @@ for (const [name, rel] of Object.entries(MODS)) {
       + ` fade-into-ground worst ${st.loss} % (${st.lossAt}); danger only in: ${danger.join(' ')}`);
     continue;
   }
+  if (name === 'bulwark') { bulwarkGates(M); continue; }
   if (name !== 'surveyor') {
     let worst = { orphan: 0, loss: 0, cols: 0 };
     for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) {
@@ -228,6 +234,79 @@ function internGates(M) {
   // idle: the feet never move
   const S = await fresh(MODS.surveyor, 'idle');
   for (let f = 0; f < 8; f++) { const k = (i) => JSON.stringify(S.sockets('idle', i, f).feet); if ([1, 2, 3].some((i) => k(i) !== k(0))) fail(`idle facing ${f}: feet move`); }
+}
+// ---- the Bulwark ------------------------------------------------------------------------------------------------------------------
+/** lone pixels (no same-colour 8-neighbour) as a % of the body, leaving out the parts that are single pixels by design */
+export function lonePct(b, skip = new Set([30, 32, 33])) {
+  let n = 0, lone = 0; const key = (i) => b.ramp[i] * 8 + b.step[i];
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+    const i = y * b.w + x; if (!b.ramp[i]) continue; n++; if (skip.has(b.part[i])) continue; let same = false;
+    for (let j = -1; j <= 1 && !same; j++) for (let k = -1; k <= 1; k++) if ((j || k) && b.at(x + k, y + j) && key((y + j) * b.w + x + k) === key(i)) { same = true; break; }
+    if (!same) lone++;
+  }
+  return +((100 * lone) / (n || 1)).toFixed(2);
+}
+function meanL(b) { let s = 0, n = 0; for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i]) { s += RAMP_LCH[b.ramp[i]][b.step[i]][0]; n++; } return s / (n || 1); }
+function boxOf(b) { return b.bounds(); }
+// the Bulwark's gates as predicates, so each planted fault below runs through the very test the real cels do
+function hasHotRim(b) { return colourGates(b, { dangerOk: true }).danger > 0; }
+function feetStill(feet) { return feet.every((f) => JSON.stringify(f) === JSON.stringify(feet[0])); }
+function isFlash(a, b) { return meanL(a) > meanL(b) + 0.15; }
+function endsFlat(stand, dead) { const s = boxOf(stand), d = boxOf(dead); return d.h < s.h * 0.6 && d.w > d.h; }
+function tooManyColours(b) { return lint(b).colours > 16; }
+/** world drift of planted trotters: cels = walk poses of one view, fwd = the view's unit step on screen, per = px a cel */
+export function plantedDrift(cels, fwd, per = 0.45 * 7) {
+  let worst = 0; const n = cels.length;
+  for (let j = 0; j < cels[0].legs.length; j++) for (let c = 0; c < n; c++) {
+    const a = cels[c].legs[j], b = cels[(c + 1) % n].legs[j]; if (!a.pl || !b.pl) continue;
+    worst = Math.max(worst, Math.hypot(b.x - a.x + fwd[0] * per, b.y - a.y + fwd[1] * per)); // per cel; a span of k cels drifts k times this at most
+  }
+  return worst;
+}
+function bulwarkGates(M) {
+  const worst = { cols: 0, loneStand: 0, lonePosed: 0, brass: 0, loss: 0, lossAt: '' }, dangerCels = new Set();
+  for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) for (let f = 0; f < 5; f++) {
+    const b = flatten(M.frame(c, i, f)), L = lint(b), g = groundLoss(b), dangerOk = c === 'plant' && i >= 2, cg = colourGates(b, { dangerOk });
+    if (cg.out.length) fail(`bulwark ${c}:${i}:${f}: ${cg.out.join(', ')}`);
+    if (cg.danger) dangerCels.add(`${c}:${i}`);
+    if (tooManyColours(b)) fail(`bulwark ${c}:${i}:${f}: ${L.colours} colours`);
+    const lone = lonePct(b), standing = c === 'idle' || c === 'walk';
+    if (standing) worst.loneStand = Math.max(worst.loneStand, lone); else worst.lonePosed = Math.max(worst.lonePosed, lone);
+    if (lone >= (standing ? 2.5 : 4)) fail(`bulwark ${c}:${i}:${f}: lone px ${lone} %`);
+    const lmax = Math.max(g.floor, g.dark, g.light); if (lmax > worst.loss) { worst.loss = lmax; worst.lossAt = `${c}:${i}:${f}`; }
+    if (lmax > 10) fail(`bulwark ${c}:${i}:${f}: fades ${lmax} % into a ground`);
+    worst.cols = Math.max(worst.cols, L.colours); worst.brass = Math.max(worst.brass, cg.brass / cg.px);
+  }
+  for (const i of [2, 3]) for (let f = 0; f < 5; f++) if (!hasHotRim(flatten(M.frame('plant', i, f)))) fail(`bulwark: no hot rim on plant:${i} facing ${f}`);
+  for (let f = 0; f < 8; f++) if (!feetStill(M.clips.idle.cels.map((_, i) => M.sockets('idle', i, f).feet))) fail(`bulwark idle facing ${f}: trotters move`);
+  for (let f = 0; f < 5; f++) {
+    const a = flatten(M.frame('hurt', 0, f)), b = flatten(M.frame('hurt', 1, f)); if (!isFlash(a, b)) fail(`bulwark hurt facing ${f}: cel 0 is not a flash`);
+    const st = flatten(M.frame('idle', 0, f)), dd = flatten(M.frame('die', M.clips.die.cels.length - 1, f)), s = boxOf(st), d = boxOf(dd);
+    if (!endsFlat(st, dd)) fail(`bulwark die facing ${f}: does not end lower and flatter (${d.w}x${d.h} vs ${s.w}x${s.h})`);
+  }
+  console.log(`bulwark: worst colours ${worst.cols}; lone px (eyes, rivets, stencil left out): idle and walk ${worst.loneStand} %, posed ${worst.lonePosed} %;`
+    + ` brass ${(100 * worst.brass).toFixed(1)} %; fade-into-ground worst ${worst.loss} % (${worst.lossAt}); danger only in: ${[...dangerCels].join(' ')}`);
+}
+{
+  const { DATA } = await import('./bulwark/clips.js'), FWD = { S: [0, 1], SE: [Math.SQRT1_2, Math.SQRT1_2], E: [1, 0], NE: [Math.SQRT1_2, -Math.SQRT1_2], N: [0, -1] };
+  let worst = 0; for (const [v, d] of Object.entries(FWD)) { const w = plantedDrift(DATA.walk[v], d); worst = Math.max(worst, w); if (w > 1) fail(`bulwark walk ${v}: a planted trotter drifts ${w.toFixed(2)} px a cel`); }
+  console.log(`bulwark walk: worst planted-trotter drift ${worst.toFixed(2)} px a cel (a span is two cels: at most ${(2 * worst).toFixed(2)} px)`);
+  // planted faults for the Bulwark's own gates
+  const fake = DATA.walk.E.map((p, c) => ({ ...p, legs: p.legs.map((l) => ({ ...l, x: l.x + (l.pl ? c * 3 : 0) })) }));
+  if (!(plantedDrift(fake, FWD.E) > 1)) fail('planted sliding trotter not caught by the drift gate');
+  const B = await fresh(MODS.bulwark, 'plant'), idle = flatten(B.frame('idle', 0, 0)).clone();
+  { const i = idle.ramp.findIndex((r, j) => r && idle.part[j] === 5); const b = idle.clone(); b.ramp[i] = R.flame; b.step[i] = 3; b.ramp[i + 1] = R.turf; b.step[i + 1] = 6;
+    if (!(lonePct(b) > lonePct(idle))) fail('planted stray pixel not caught by the lone-pixel count'); }
+  if (isFlash(idle, flatten(B.frame('hurt', 1, 0)))) fail('a figure in its own colours passes for a flash');
+  if (endsFlat(idle, flatten(B.frame('idle', 0, 0)))) fail('a standing figure passes for a death');
+  { const b = idle.clone(); b.ramp[b.ramp.findIndex((r) => r)] = R.danger; if (!colourGates(b).out.length) fail('planted danger pixel in the Bulwark idle not caught'); }
+  { const b = idle.clone(); b.ramp[b.ramp.findIndex((r) => r)] = R.blaze; b.step[b.ramp.findIndex((r) => r)] = 7; if (!colourGates(b).out.length) fail('planted pixel above L .78 in the Bulwark idle not caught'); }
+  { const b = idle.clone(); for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i] === R.hide) b.ramp[i] = R.brass; if (!colourGates(b).out.length) fail('planted brass body on the Bulwark not caught'); }
+  { const b = flatten(B.frame('plant', 2, 0)).clone(); for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i] === R.danger) b.ramp[i] = R.iron; if (hasHotRim(b)) fail('planted cold rim on plant:2 not caught'); }
+  { const f = B.clips.idle.cels.map((_, i) => B.sockets('idle', i, 0).feet); f[2] = f[2].map(([x, y]) => [x + 2, y]); if (feetStill(f)) fail('planted moving idle trotter not caught'); }
+  { const b = idle.clone(); let k = 0; const want = 18;
+    for (let i = 0; i < b.ramp.length && k < want * 4; i++) if (b.ramp[i]) { const t = Math.floor(k / 4); b.ramp[i] = [R.hide, R.iron, R.paper][t % 3]; b.step[i] = t % 8; k++; }
+    if (!tooManyColours(b)) fail('planted 17+ colour figure not caught by the colour cap'); }
 }
 console.log(failed ? `${failed} FAILED` : 'all checks pass');
 process.exitCode = failed ? 1 : 0;
