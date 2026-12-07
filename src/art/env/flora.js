@@ -25,7 +25,7 @@ const TUFTS = [
 ];
 /* what seeds itself out onto the lawn: two or three blades and a foot */
 const SPRIGS = [['T...T', 'TT.TT', '.TTT.', '..B..'], ['T..T', 'TT.T', '.TTT', '.BB.'], ['.T...T', '.TT.TT', '..TTT.', '..TTT.', '...B..']];
-const G_LIGHT = 6, G_BODY = 4, G_SHADE = 2, RANK = 6, SKIRT = 2;
+const G_LIGHT = 5, G_BODY = 3, G_SHADE = 2, RANK = 6, SKIRT = 2;
 /* band -> tone of each letter: 1 the north-west in the sun, 0 between, -1 the south-east in the patch's own shade */
 const TONES = { 1: { T: G_LIGHT, U: G_LIGHT, D: G_SHADE, B: G_BODY, S: G_BODY }, 0: { T: G_LIGHT, U: G_BODY, D: G_SHADE, B: G_BODY, S: G_BODY }, [-1]: { T: G_LIGHT, U: G_BODY, D: G_SHADE, B: G_BODY, S: G_SHADE } };
 
@@ -134,11 +134,15 @@ export function grassAlts(ctx) {
   const { room, floor, seed, w, h } = ctx, s = seedOf(seed, 'alts'), r = rng(s);
   const cut = floor.clone(), ash = floor.clone(), bloom = floor.clone();
   const gm = ctx.m.grass, isG = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); return x >= 0 && y >= 0 && x < w && y < h && room.mat[cy * room.cw + cx] === MAT.GRASS && gm[y * w + x]; };
+  const edge = distTo(w, h, (i) => !gm[i]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!isG(x, y)) continue; const i = y * w + x, v = vnoise(x / 7, y / 7, s);
     cut.set('grass', v > 0.62 ? 4 : 3, { n: N_UP, z: 0, em: 0, part: PART.STUBBLE }).px(x, y);
     /* burnt ground is a quiet mid-dark floor, lighter than any body's darks (tools/edges.mjs: at steps 2-3 with step 1 stubs Bram lost a quarter of his edge on it against 6 % on green) */
-    ash.set('ash', v > 0.6 ? 7 : 6, { n: N_UP, z: 0, em: 0, part: PART.ASH }).px(x, y);
+    /* three blind readers called the old even mottle of these two tones a flat decal with a hard edge. The tones stay (a body a step darker, ash 5, cost Bram 5.9 points of edge against a mark of 5: tools/edges.mjs); the shapes change. Pale ash lies in long drifts along the ranks the grass stood in, and the fire's last line at the rim is charred in broken tongues (4 over 5), never a line all the way round */
+    const rim = 0.6 + 3.2 * vnoise(x / 5, y / 4, s + 21), tongue = vnoise(x / 3, y / 3, s + 22);
+    const a = edge[i] < rim && tongue > 0.3 ? 4 : edge[i] < rim + 2 && tongue > 0.42 ? 5 : vnoise(x / 15, y / 5, s) > 0.58 ? 7 : 6;
+    ash.set('ash', a, { n: N_UP, z: 0, em: 0, part: PART.ASH }).px(x, y);
     bloom.set('clover', v > 0.58 ? 4 : 3, { n: N_UP, z: 0, em: 0, part: PART.BLOOM }).px(x, y);
     void i;
   }
@@ -150,6 +154,12 @@ export function grassAlts(ctx) {
     // ash: scorched stems as flat dark marks one step under the floor (upright stubs caught the sun and the fire as a second, louder
     // texture: tools/edges.mjs), a few pale flecks of burnt straw
     if (hash(bl.x, bl.y, s + 1) < 0.1) ash.set('ash', 4, { n: N_UP, z: 0, em: 0, part: PART.ASH }).px(bl.x, bl.y - 1).px(bl.x, bl.y).px(bl.x + 1, bl.y);
+  }
+  /* where each tuft stood: one in four leaves a charred crown (a low clump of stubs in the rim's tone), one in four a softer one */
+  for (const t of ctx.grassTufts || []) {
+    const hk = hash(t.x, t.y, s + 31); if (hk > 0.5) continue; const tw = TUFTS[t.k][0].length, x0 = t.x + 2, n = Math.max(3, tw - 5 - Math.floor(hash(t.y, t.x, s + 32) * 3));
+    ash.set('ash', hk < 0.25 ? 4 : 5, { n: N_UP, z: 0, em: 0, part: PART.ASH });
+    for (let q = 0; q < n; q++) { ash.px(x0 + q, t.y); if (q > 0 && q < n - 1 && hash(x0 + q, t.y, s + 33) < 0.6) ash.px(x0 + q, t.y - 1); }
   }
   cut.clip = ash.clip = null;
   // bloom: clover clusters and small flowers in drifts over the whole regrown patch

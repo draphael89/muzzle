@@ -57,11 +57,13 @@ function trackRaster(ctx) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < w && y < h && inQuad(q, x + 0.5, y + 0.5)) r[y * w + x] = 1;
   }
   // each bed a continuous stroke: distance to its centre line segment by segment, the half-width carried along, so the bed never beads
-  for (const bed of [T.A, T.B]) for (let k = 1; k < bed.length; k++) {
-    const [ax, ay, ha] = bed[k - 1], [bx, by, hb] = bed[k], hw = Math.max(ha, hb) + 1;
+  // its width wanders along the way (half to one and a half of the data's), and where it narrows under a pixel the cut goes shallow: the
+  // edge tone alone, never a gap (two even strokes read as a marker drawn over the ground)
+  for (const [bi, bed] of [T.A, T.B].entries()) for (let k = 1; k < bed.length; k++) {
+    const [ax, ay, ha, sa] = bed[k - 1], [bx, by, hb, sb] = bed[k], hw = Math.max(ha, hb) * 1.5 + 1;
     for (let y = Math.floor(Math.min(ay, by) - hw); y <= Math.max(ay, by) + hw; y++) for (let x = Math.floor(Math.min(ax, bx) - hw); x <= Math.max(ax, bx) + hw; x++) {
       if (x < 0 || y < 0 || x >= w || y >= h) continue; const px = x + 0.5, py = y + 0.5, vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L2));
-      const d = Math.hypot(px - ax - vx * t, py - ay - vy * t), hh = ha + (hb - ha) * t, i = y * w + x;
+      const d = Math.hypot(px - ax - vx * t, py - ay - vy * t), hh = (ha + (hb - ha) * t) * (0.5 + 0.95 * vnoise((sa + (sb - sa) * t) / 37, bi * 5.5 + 0.5, 487)), i = y * w + x;
       if (d < hh - 0.6) r[i] = 2; else if (d < hh + 0.4 && r[i] !== 2) r[i] = 3;
     }
   }
@@ -80,7 +82,9 @@ export function paintCutover(ctx) {
       if (foot) { st = edgeD[i] < 2.5 ? 4 : 5; } // a footpath: earth worn bare, paler than the cart track's mud
       else if (onTrack) {
         const tr = TR[i];
-        if (tr === 2) st = 2; else if (tr === 3) st = 3; // the wheels' cut, darkest in its bed
+        /* the wheels' cut: brown like the mud it is cut in, a step under it (mire 2 is the ramp's one slate step: as the bed's core it drew a continuous blue-grey line down brown mud, and a blind reader called the ruts a marker stroke). Slate only where water stands. The cut's far wall faces the light: where the edge has the bed up-left of it, it is the squeezed-up lip, pale in runs */
+        if (tr === 2) st = wet[i] < 7 ? 2 : 3;
+        else if (tr === 3) { const lip = x > 0 && y > 0 && (TR[i - 1] === 2 || TR[i - w] === 2 || TR[i - w - 1] === 2); st = lip && vnoise(x / 7, y / 6, sm + 31) > 0.4 ? 6 : lip ? 4 : 3; }
         else if (tr === 1) { st = 5; if (vnoise(x / 5, y / 4, sm + 2) > 0.58) { rp = 'sedge'; st = 5; part = PART.FLOOR; } } // the raised verge, where grass still stands in tufts
         else if (edgeD[i] < 1.6 && vnoise(x / 9, y / 9, sm + 8) < 0.55) st = 3; // the wet outer edge, broken
       }
@@ -90,15 +94,16 @@ export function paintCutover(ctx) {
     else floor.set('sedge', plan[i], FL());
     floor.px(x, y);
   }
-  // rain standing in the beds: dark water with the dull sky in it, a bright edge along its far (north) shore
+  // rain standing in the beds: the dull sky lying in it, the far bank's dark under its north shore, a glint along the near one
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (!m.water[i]) continue; const d = distIn(m.water, w, h, x, y);
-    // brown water over mud, the dull sky lying in it only near the far bank, in a strip of its own width per puddle
+    // how far this pixel lies under the north shore: the bank's dark reaches down a strip of its own width per puddle
     let up = 0; while (up < 6 && y - up - 1 >= 0 && m.water[i - (up + 1) * w]) up++;
-    const sky = up <= 1 + Math.floor(3 * vnoise(x / 7, y / 9, sm + 12));
-    floor.set(d < 1 ? 'mire' : sky ? 'mist' : 'mire', d < 1 ? 2 : sky ? 2 : 1, FL(PART.WATER)).px(x, y);
+    const bank = up <= Math.floor(2.4 * vnoise(x / 7, y / 9, sm + 12));
+    /* rain standing in a rut mirrors the sky: pale, the palest thing on the mud, with the far bank's dark lying in a strip under the north shore and wet mud for a rim (near-black water read as "blob-like black dashes" to a blind reader) */
+    floor.set(d < 1 ? 'mire' : 'mist', d < 1 ? 2 : bank ? 2 : 5, FL(PART.WATER)).px(x, y);
   }
-  for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (m.water[i] && m.water[i + w] && !m.water[i - w] && distIn(m.water, w, h, x, y + 1) >= 1 && vnoise(x / 4, y, sm + 11) > 0.3) floor.set('mist', 5, FL(PART.WATER)).px(x, y + 1); }
+  for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (m.water[i] && m.water[i - w] && !m.water[i + w] && distIn(m.water, w, h, x, y - 1) >= 1 && vnoise(x / 4, y, sm + 11) > 0.3) floor.set('mist', 6, FL(PART.WATER)).px(x, y - 1); }
   // the wet rim on the land: one px of dark mud round every puddle
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (m.water[i] || m.wall[i]) continue; if (m.water[i - 1] || m.water[i + 1] || m.water[i - w] || m.water[i + w]) floor.set('mire', 3, FL(PART.SHORE)).px(x, y); }
   prints(ctx, TR);
