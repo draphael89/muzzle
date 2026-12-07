@@ -4,7 +4,7 @@
 //   node tools/audio-check.mjs            the check: prints the table, writes WAVs + demo.wav, exit 1 on any failure
 //   node tools/audio-check.mjs --prove    plants each fault in turn and confirms its own rule catches it (exit 1 if one is missed)
 //   node tools/audio-check.mjs --plant band   one planted fault (peak|band|concentration|silent|long|budget|duck|live|warnband|mask|weight|preceil|
-//                                             mixceil|hp|cap|determinism|console-error|console-warn|event|fight)
+//                                             mixceil|hp|cap|cue|cuemask|determinism|console-error|console-warn|event|fight)
 //   node tools/audio-check.mjs --mix      the two mixes alone (demo, the real fight) and their report: pre-ceiling peak, loudness, crest,
 //                                         ticks the ceiling worked, energy under 40 Hz, the loudest five moments; no rules, ~12 s
 //
@@ -35,6 +35,10 @@
 //                  (a blast that kills three, 30 events on one tick) player_hurt and fire, sent last, still play: the priority order evicts
 //   hp             the punch path alone, carrying the heavies (gun, slam, detonation, tank, cloud) one after another, keeps at most HP_SHARE of
 //                  its energy under PUNCH_HP (its high-pass corner)
+//   cue            notice_torn, fight_start, prop_leave (both props) and clear each sound, within the length (onset to 40 dB under its own peak), peak and centroid
+//                  bands in CUES; each prop_leave sits PROP_UNDER dB under the rip and the drum; with the rip and the drum on one tick,
+//                  neither loses more than CUE_MASK_DB in its own band (notice_torn 4.6-12 kHz, fight_start 40-400 Hz) against itself alone,
+//                  and the other sits at least CUE_MASK_DB under it there
 //   determinism    the scripted demo rendered twice through the shipped chain: the engine's decisions (every voice played, dropped,
 //                  stolen, its time, variation, level and gain) are identical, and the samples agree within 2^-16 (Chrome's offline
 //                  renderer jitters by ~1e-6 on its own; see determinism() in audio-check.html)
@@ -53,12 +57,20 @@ const BURST_FLOOD_N = BURSTS.burst_flood.length;
 // WAVs go outside the repo: $AUDIO_OUT, else <os tmp>/muzzle-audio
 const OUT = process.env.AUDIO_OUT || path.join(os.tmpdir(), 'muzzle-audio');
 const SR = 48000, BAND_GAP = 18, SHARE = 0.7, CEIL_DB = -1, MAX_DUR = 2.5, SILENT_DB = -50;
-const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', silent: 'silent', long: 'long', budget: 'budget', duck: 'duck', live: 'live', warnband: 'warnband', mask: 'mask', weight: 'weight', preceil: 'preceil', mixceil: 'mixceil', hp: 'hp', determinism: 'determinism', cap: 'cap', 'console-error': 'console', 'console-warn': 'console' };
+const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', silent: 'silent', long: 'long', budget: 'budget', duck: 'duck', live: 'live', warnband: 'warnband', mask: 'mask', weight: 'weight', preceil: 'preceil', mixceil: 'mixceil', hp: 'hp', cue: 'cue', cuemask: 'cue', determinism: 'determinism', cap: 'cap', 'console-error': 'console', 'console-warn': 'console' };
 // audio round 2 rules (the numbers are set from the first measurement; see docs/agents/audio.md)
 const WARN_GAP = 12, MASK_DB = -3, PRE_CEIL_DB = -1, PRE_CEIL_BURST_DB = 0.5, GUN_MARGIN = 0.5, SLAM_MARGIN = 0.5;
 const CEIL_LIN = 0.85; // engine.js CEIL
 const MIX_CEIL_DB = -0.5; // the audit plan P5: a fight at most -0.5 dB before the ceiling (+1.1 at eb6a6c9, +1.61 at 6b5d0f9)
 const HP_SHARE = 0.06; // audio round 3: the punch path under its corner (40 Hz): 39.6% with no high-pass (and the old slam), 2.9% with it, 11.7% let down to 10 Hz
+/** the cues of audio round 3: length (s, from onset until it stays 40 dB under its own peak), peak (dBFS) and spectral centroid (Hz) bands, set from the brief and the first render */
+const CUES = {
+  notice_torn: { len: [0.2, 0.32], peak: [-22, -6], centroid: [4000, 9000] }, // a fast dry rip, ~250 ms, bright, a knock at its end
+  fight_start: { len: [0.3, 0.6], peak: [-18, -3], centroid: [40, 400] }, // a struck timber and a short swell, under 600 ms
+  prop_leave_dummy: { len: [0.02, 0.25], peak: [-60, -10], centroid: [200, 2500] }, prop_leave_pitcher: { len: [0.02, 0.25], peak: [-60, -10], centroid: [200, 2500] },
+  clear: { len: [0.4, 0.9], peak: [-20, -4], centroid: [120, 700] }, // a short warm settling phrase under 900 ms
+};
+const PROP_UNDER = 12, CUE_MASK_DB = 6;
 const XFAIL = {}; // rule -> the pass that must make it hold (audio round 3 met P5's mixceil: none wait now)
 /** the heavy one-shots the slam's sub is weighed against (player_die is a 1.5 s death phrase, not a thud) */
 const HEAVIES = ['fire', 'detonate_1', 'detonate_3', 'detonate_3_d6', 'cloud_blast', 'tank_blast', 'player_hurt', 'shove_hit', 'shove_hit_wall', 'swing_hit_3', 'slug_hit', 'enemy_die', 'enemy_die_animal'];
@@ -90,11 +102,7 @@ function emittedTypes(extra = []) {
 }
 // the loop pass (7 December) added these events; src/audio is the audio agent's, so until engine.js handles each or lists it in SILENT
 // it waits here with its reason (a pending entry the engine has taken up, or src/game no longer emits, fails)
-const PENDING = {
-  notice_torn: 'the notice torn off the barricade: a paper rip wants a sound (P5, four new sounds)',
-  fight_start: 'the fight begins: the crew\'s arrival wants a cue (P5)',
-  prop_leave: 'the dummy and the pitcher leave the yard: drawn by the lead, no sound asked for yet',
-};
+const PENDING = {}; // audio round 3 gave notice_torn, fight_start and prop_leave their sounds: nothing waits
 function eventCoverage(extra = []) {
   const types = emittedTypes(extra), fails = [];
   if (types.size < 40) fails.push({ rule: 'events', name: 'src/game', msg: `the scan found only ${types.size} emitted types; it is broken` });
@@ -139,7 +147,7 @@ function realFight(drop = null) {
 }
 
 /** one full pass in a fresh page. Returns { rows, fails: [{rule, name, msg}] } */
-let hpInfo = null, capInfo = null, detInfo = null, liveInfo = null, duckDb = 0, warnInfo = null, weightInfo = null, fightInfo = null;
+let cueInfo = null, hpInfo = null, capInfo = null, detInfo = null, liveInfo = null, duckDb = 0, warnInfo = null, weightInfo = null, fightInfo = null;
 async function runCheck(h, plant, write, fight = null) {
   const p = await h.open('/tools/audio-check.html'), fails = [], fail = (rule, name, msg) => fails.push({ rule, name, msg });
   try {
@@ -154,6 +162,17 @@ async function runCheck(h, plant, write, fight = null) {
     const wb = await p.eval('warnBands()', { timeout: 60000 }), mk = await p.eval('maskTest()', { timeout: 60000 }); warnInfo = { wb, mk };
     for (const own in wb) for (const o in wb[own]) if (wb[own][o] > -WARN_GAP) fail('warnband', own, `${o} is ${wb[own][o].toFixed(1)} dB against ${own} in ${own}'s home band; must be <= -${WARN_GAP}`);
     for (const k in mk) if (!(mk[k] >= MASK_DB)) fail('mask', k, `a blunderbuss pulls ${k} down ${mk[k].toFixed(1)} dB in its home band; must stay above ${MASK_DB}`);
+    const cq = await p.eval('cueTest()', { timeout: 60000 }); cueInfo = cq;
+    for (const [name, b] of Object.entries(CUES)) {
+      const c = cq.cues[name]; if (!c) continue;
+      if (!(c.peakDb > SILENT_DB)) fail('cue', name, `silent (peak ${c.peakDb.toFixed(1)} dBFS)`);
+      if (!(c.len >= b.len[0] && c.len <= b.len[1])) fail('cue', name, `${(c.len * 1000).toFixed(0)} ms long; must be ${b.len[0] * 1000}-${b.len[1] * 1000} ms`);
+      if (!(c.peakDb >= b.peak[0] && c.peakDb <= b.peak[1])) fail('cue', name, `peak ${c.peakDb.toFixed(1)} dBFS; must be ${b.peak[0]} to ${b.peak[1]}`);
+      if (!(c.centroid >= b.centroid[0] && c.centroid <= b.centroid[1])) fail('cue', name, `centroid ${c.centroid.toFixed(0)} Hz; must be ${b.centroid[0]}-${b.centroid[1]} Hz`);
+    }
+    for (const k of ['prop_leave_dummy', 'prop_leave_pitcher']) for (const o of ['notice_torn', 'fight_start']) if (!(cq.cues[k].peakDb <= cq.cues[o].peakDb - PROP_UNDER)) fail('cue', k, `peak ${cq.cues[k].peakDb.toFixed(1)} vs ${o} ${cq.cues[o].peakDb.toFixed(1)}; must sit ${PROP_UNDER} dB under`);
+    for (const [k, d] of Object.entries(cq.over)) if (!(d <= -CUE_MASK_DB)) fail('cue', k, `the other cue sits ${d.toFixed(1)} dB against ${k} in ${k}'s band; must be <= -${CUE_MASK_DB} (it would mask it)`);
+    for (const [k, d] of Object.entries(cq.mask)) if (!(d >= -CUE_MASK_DB)) fail('cue', k, `on one tick with the other, ${k} loses ${(-d).toFixed(1)} dB in its band; at most ${CUE_MASK_DB}`);
     const hp = await p.eval('punchLow()', { timeout: 60000 }); hpInfo = hp;
     if (!(hp.underShare <= HP_SHARE)) fail('hp', 'punch', `${(hp.underShare * 100).toFixed(1)}% of the punch path's energy is under ${hp.corner} Hz (the heavies in a row); must be <= ${HP_SHARE * 100}%`);
     const det = await p.eval('determinism()', { timeout: 60000 }); detInfo = det;
@@ -271,6 +290,8 @@ async function main(argv) {
     console.log(`events: ${evc.types.size} types emitted in src/game; ${[...evc.types.keys()].filter((t) => handles(t)).length} handled, ${Object.keys(SILENT).length} silent on purpose; a planted unhandled type is caught: ${eventSelfTest()}`);
     if (fight.ok) console.log(`real fight: mixed seed ${fight.seed} (${fight.bot}), ${fight.ticks} ticks, ${fight.events.length} events; new sounds reached by the sim: ${NEW_SOUNDS.map((k) => k + ' ' + fight.seen[k]).join(', ')}` + (fightInfo ? `; engine played ${fightInfo.played}, dropped ${fightInfo.dropped} by rate limits (${Object.entries(fightInfo.drops).map(([k, v]) => k + ' ' + v).join(', ')}), stolen ${fightInfo.stolen}, most voices ${fightInfo.maxVoices}` : ''));
     if (liveInfo) console.log(`live AudioContext: state ${liveInfo.state}, ${liveInfo.played} voices played through createAudio()`);
+    if (cueInfo) { console.log('cues (alone; length from onset to 40 dB under its peak, peak, centroid): ' + Object.entries(cueInfo.cues).map(([k, c]) => `${k} ${(c.len * 1000).toFixed(0)} ms ${c.peakDb.toFixed(1)} dBFS ${c.centroid.toFixed(0)} Hz`).join('; '));
+      console.log('notice_torn and fight_start on one tick, each in its band vs alone: ' + Object.entries(cueInfo.mask).map(([k, d]) => `${k} ${d.toFixed(2)} dB`).join(', ') + '; the other in its band: ' + Object.entries(cueInfo.over).map(([k, d]) => `${k} ${d.toFixed(1)} dB`).join(', ')); }
     if (hpInfo) console.log(`punch path high-pass at ${hpInfo.corner} Hz: ${(hpInfo.underShare * 100).toFixed(1)}% of its energy under the corner (${hpInfo.underDb.toFixed(1)} dB), ${hpInfo.weightDb.toFixed(1)} dB in ${hpInfo.corner}-120 Hz`);
     if (capInfo) console.log(`cap: burst_flood (${BURST_FLOOD_N} events on one tick): ${capInfo.stats.maxTick} voices started (cap ${TICK_CAP}), ${capInfo.stats.capped} refused, ${capInfo.stats.evicted} evicted, ${capInfo.stats.ducked} ducked, piles ${capInfo.stats.piled}; played ${Object.entries(capInfo.keys).map(([k, v]) => k + (v > 1 ? ' x' + v : '')).join(', ')}`);
     if (detInfo) console.log(`determinism: decisions ${detInfo.decisions ? 'identical' : 'DIFFER'} across two renders; samples differ by at most ${detInfo.maxDiff.toExponential(2)} (bar 2^-16)`);

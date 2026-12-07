@@ -73,10 +73,11 @@ export class Voice {
   osc(type, f, to, at = 0, dur = 0.5) { const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, this.t + at); o.connect(to); o.start(this.t + at); o.stop(this.t + at + dur + 0.05); this.mark(at + dur + 0.05); return o; }
   src(buf, to, at = 0, dur = 0.5, rate = 1, offset = 0, loop = true) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = loop; s.playbackRate.value = rate; s.connect(to); s.start(this.t + at, offset % (buf.duration * 0.9)); s.stop(this.t + at + dur + 0.05); this.mark(at + dur + 0.05); return s; }
   /** a filtered noise burst: colour, filter, envelope */
-  burst(color, type, f, q, peak, att, dec, { at = 0, to = this.dest, rate = 1, sweep = 0, off = 0 } = {}) {
+  /** seg: a fixed place in the noise (seconds) instead of this voice's grain, for a burst whose peak must not move from shot to shot */
+  burst(color, type, f, q, peak, att, dec, { at = 0, to = this.dest, rate = 1, sweep = 0, off = 0, seg } = {}) {
     const e = this.env(to, peak, att, dec, at), fl = this.filt(type, f, q, e);
     if (sweep) fl.frequency.setTargetAtTime(Math.max(20, f * sweep), this.t + at, (att + dec) / 3);
-    this.grain += 0.137; this.src(this.B[color], fl, at, att + dec + 0.02, rate, off + this.grain); return fl;
+    this.grain += 0.137; this.src(this.B[color], fl, at, att + dec + 0.02, rate, off + (seg === undefined ? this.grain : seg)); return fl;
   }
   /** a pitched tone with an envelope, optional pitch glide (ratio) */
   tone(type, f, peak, att, dec, { at = 0, to = this.dest, glide = 0, gt = 0 } = {}) {

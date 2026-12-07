@@ -26,11 +26,13 @@ const PLANTS = {
   budget: () => { hook = (e) => { e.maxVoices = 999; }; },
   hp: () => { engineOpts = { punchHp: 10 }; }, // the punch path's high-pass let down to 10 Hz
   mixceil: () => { hook = (e) => { e.nodes.trim.gain.value *= 1.6; }; }, // the main bus 4 dB hotter
+  cue: () => { sounds.notice_torn = (v, p) => { v.tone('sine', 90, 0.4, 0.01, 0.6); }; }, // the rip made a dull, long hum
+  cuemask: () => { sounds.fight_start = (v, p) => { SOUNDS.fight_start(v, p); v.burst('white', 'highpass', 5000, 0.7, 1.2, 0.002, 0.25); v.tone('sine', 60, 2.5, 0.002, 0.3, { to: v.punch }); }; }, // the drum lands with the rip, over it
   cap: () => { hook = (e) => { e.tickCap = 999; }; }, // the per-tick cap (and the same-tick duck with it) off
   warnband: () => { sounds.pea = (v, p) => SOUNDS.kettle(v, p); }, // the hound's whistle moved into the rat's place
   mask: () => { sounds.fire = (v, p) => { SOUNDS.fire(v, p); v.tone('sine', 300, 2.5, 0.002, 0.6); }; }, // a gun whose body slams the compressor shut
   weight: () => { sounds.fire = (v, p) => { v.punch = v.gain(0.25, v.punch); SOUNDS.fire(v, p); }; }, // the gun loses its weight
-  preceil: () => { sounds.slam = (v, p) => { v.punch = v.gain(2.5, v.punch); SOUNDS.slam(v, p); }; }, // the slam hits the ceiling
+  preceil: () => { sounds.slam = (v, p) => { v.punch = v.gain(6, v.punch); SOUNDS.slam(v, p); }; }, // the slam hits the ceiling
   determinism: () => { let n = 0; hook = (e) => { e.counter = n++; }; }, // state leaking from one render into the next
   'console-error': () => { console.error('planted fault'); },
   'console-warn': () => { console.warn('planted fault'); },
@@ -245,9 +247,9 @@ window.determinism = async () => {
 };
 /** one case over n draws (the event's tick moves, so its variation h and its noise grain move): the pre-ceiling peak of each draw.
  *  A sound built on noise peaks differently from draw to draw; the mix meets the worst draw, not the one the solo case happens to take. */
-window.draws = async (name, n = 12, at = null) => {
+window.draws = async (name, n = 12, at = null, ambience = false, t0 = 0.05) => {
   const [, ev, extra = {}] = CASES.find((c) => c[0] === name), out = [];
-  for (let k = 0; k < n; k++) { const r = await render(1.5, (e) => { if (extra.hit) e.hit = extra.hit; e.handle({ ...ev, ...(at || {}), tick: 7 + k * 13 }, 0.05, LISTENER, SIM); }, { linear: true }); out.push(+analyse(r.buf).peakDb.toFixed(2)); }
+  for (let k = 0; k < n; k++) { const r = await render(t0 + 1.5, (e) => { if (extra.hit) e.hit = extra.hit; e.handle({ ...ev, ...(at || {}), tick: 7 + k * 13 }, t0, LISTENER, SIM); }, { linear: true, ambience }); out.push(+analyse(r.buf).peakDb.toFixed(2)); }
   return out;
 };
 /** the punch path alone (the main bus and the parry cut), carrying the heavies one after another (the gun, the slam, a 3-stack detonation, the tank,
@@ -257,6 +259,36 @@ window.punchLow = async () => {
   const r = await render(4, (e) => { e.nodes.comp.disconnect(); e.nodes.parry.disconnect(); evs.forEach((ev, i) => e.handle(ev, 0.05 + i * 0.75, LISTENER, SIM)); });
   const m = mono(r.buf), under = lowShare(m, PUNCH_HP), u120 = lowShare(m, 120);
   return { corner: PUNCH_HP, underShare: under.share, underDb: under.lowDb, weightDb: dB(Math.pow(10, u120.lowDb / 10) - Math.pow(10, under.lowDb / 10)) };
+};
+/** spectral centroid, Hz, of a mono signal (whole render) */
+function centroid(m) {
+  let nn = 1; while (nn < m.length) nn <<= 1; const re = new Float64Array(nn), im = new Float64Array(nn); re.set(m);
+  fft(re, im); let a = 0, b = 0; for (let k = 1; k < nn / 2; k++) { const q = re[k] * re[k] + im[k] * im[k]; a += q * (k * SR / nn); b += q; } return b ? a / b : 0;
+}
+/** the cues of audio round 3, each alone through the shipped chain: length from its first sample over 40 dB under its own peak to its last, peak, centroid;
+ *  and the rip and the drum on one tick: each one's energy in its own band, as heard (the other cancelled by a polarity-flipped second
+ *  render, as maskTest does), against itself alone, in dB (mask); and the other one's energy in each one's band, dB under its own (over) */
+const CUE_BAND = { notice_torn: [4600, 12000], fight_start: [40, 400] };
+window.cueTest = async () => {
+  const out = {}, ev = (n) => CASES.find((c) => c[0] === n)[1];
+  for (const name of ['notice_torn', 'fight_start', 'prop_leave_dummy', 'prop_leave_pitcher', 'clear']) {
+    const r = await render(2, (e) => e.handle(ev(name), 0.05, LISTENER, SIM)), m = mono(r.buf), L = r.buf.getChannelData(0), R = r.buf.getChannelData(1);
+    let first = -1, last = -1, peak = 0; for (let i = 0; i < m.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+    for (let i = 0; i < m.length; i++) if (Math.max(Math.abs(L[i]), Math.abs(R[i])) > peak * 0.01) { if (first < 0) first = i; last = i; } // 40 dB under its own peak
+    out[name] = { len: first < 0 ? 0 : (last - first) / SR, onset: first / SR - 0.05, peakDb: 20 * Math.log10(peak || 1e-15), centroid: centroid(m) };
+  }
+  const flip = (k) => ({ ...sounds, [k]: (v, p) => { v.dest = v.gain(-1, v.dest); v.punch = v.gain(-1, v.punch); sounds[k](v, p); } });
+  const pair = (snd) => render(2, (e) => { e.handle(ev('notice_torn'), 0.05, LISTENER, SIM); e.handle(ev('fight_start'), 0.05, LISTENER, SIM); }, { snd });
+  const both = mono((await pair(sounds)).buf), mask = {}, over = {}, solo = {};
+  for (const k of ['notice_torn', 'fight_start']) solo[k] = mono((await render(2, (e) => e.handle(ev(k), 0.05, LISTENER, SIM))).buf);
+  for (const k of ['notice_torn', 'fight_start']) { const o = k === 'notice_torn' ? 'fight_start' : 'notice_torn'; over[k] = dB(bandE(solo[o], 0, solo[o].length, CUE_BAND[k])) - dB(bandE(solo[k], 0, solo[k].length, CUE_BAND[k])); }
+  for (const k of ['notice_torn', 'fight_start']) {
+    const b = mono((await pair(flip(k))).buf), heard = new Float32Array(both.length);
+    for (let i = 0; i < both.length; i++) heard[i] = (both[i] - b[i]) / 2; // the other cancels, k stays (as the mix treated it)
+    const alone = mono((await render(2, (e) => e.handle(ev(k), 0.05, LISTENER, SIM))).buf);
+    mask[k] = dB(bandE(heard, 0, heard.length, CUE_BAND[k])) - dB(bandE(alone, 0, alone.length, CUE_BAND[k]));
+  }
+  return { cues: out, mask, over };
 };
 window.MAX_VOICES = MAX_VOICES;
 window.ready = true;

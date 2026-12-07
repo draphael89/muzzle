@@ -32,7 +32,7 @@ const BUTTERWORTH_Q = 20 * Math.log10(Math.SQRT1_2);
 export const PUNCH_HP_STAGES = [1, 1];
 const OPEN = 20000;
 /** Bram's own sounds sit in the middle; everything else is panned by x from the listener. */
-const CENTRED = new Set(['step', 'roll', 'swing', 'swing_active', 'mow', 'fire', 'dry', 'shell', 'shove', 'player_hurt', 'player_die', 'mote', 'parry', 'clear']);
+const CENTRED = new Set(['step', 'roll', 'swing', 'swing_active', 'mow', 'fire', 'dry', 'shell', 'shove', 'player_hurt', 'player_die', 'mote', 'parry', 'clear', 'fight_start']);
 /** per-sound limits: [most voices started per window, window seconds, most alive at once] */
 const LIMIT = {
   pellet_hit: [2, 0.035, 3], powder: [2, 0.04, 2], spark: [2, 0.03, 3], detonate: [3, 0.05, 5], cloud_blast: [2, 0.05, 3],
@@ -46,10 +46,10 @@ const LIMIT = {
 const DEFAULT_LIMIT = [3, 0.03, 4];
 /** room send per sound (the blunderbuss and blasts get the roomy tail; the hound's pistols stay dry) */
 const SEND = { fire: 0.55, detonate: 0.45, cloud_blast: 0.4, slug_hit: 0.25, enemy_fire: 0.2, player_hurt: 0.15, enemy_die: 0.2, clear: 0.3, shove_hit: 0.2, swing_hit: 0.12,
-  slam: 0.35, tank_blast: 0.5, pistol: 0.06, shield: 0.15, vault: 0.05 };
+  slam: 0.35, tank_blast: 0.5, pistol: 0.06, shield: 0.15, vault: 0.05, notice_torn: 0.04, fight_start: 0.2, prop_leave: 0.06 };
 /** nominal loudness of a sound, for choosing which voice to steal */
 const LEVEL = { parry: 1, fire: 1, detonate: 0.9, slug_hit: 0.8, player_hurt: 0.8, player_die: 0.8, clear: 0.7, cloud_blast: 0.7, shove_hit: 0.7, swing_hit: 0.6, enemy_fire: 0.5, enemy_die: 0.6,
-  slam: 0.95, tank_blast: 0.9, pistol: 0.55, shield: 0.5, enemy_tell: 0.9, strain: 0.9, kettle: 0.9, pea: 0.9 };
+  slam: 0.95, tank_blast: 0.9, pistol: 0.55, shield: 0.5, enemy_tell: 0.9, strain: 0.9, kettle: 0.9, pea: 0.9, notice_torn: 0.6, fight_start: 0.8, prop_leave: 0.2 };
 /**
  * Families (audio round 3): every sound key belongs to one. A family carries
  *   pri    its priority when a tick is crowded (0 first): Bram hurt, then the gun, the cues, the blasts, the hits ... debris, then footsteps
@@ -62,7 +62,7 @@ const LEVEL = { parry: 1, fire: 1, detonate: 0.9, slug_hit: 0.8, player_hurt: 0.
 export const FAMILIES = {
   player: { pri: 0, db: 0, cap: 2, loud: true, keys: ['player_hurt', 'player_die'] },
   gun: { pri: 1, db: 0, cap: 1, loud: true, keys: ['fire', 'dry'] },
-  cue: { pri: 2, db: 0, cap: 2, loud: true, keys: ['clear', 'notice_torn', 'fight_start'] },
+  cue: { pri: 2, db: 0, cap: 2, loud: false, keys: ['clear', 'notice_torn', 'fight_start'] }, // not loud: the rip and the drum share a tick by design (staggered)
   blast: { pri: 3, db: 0, cap: 3, loud: true, keys: ['detonate', 'cloud_blast', 'tank_blast', 'slam'] },
   hit: { pri: 4, db: 0, cap: 3, loud: true, keys: ['swing_hit', 'slug_hit', 'shove_hit', 'enemy_die', 'shield', 'pistol', 'enemy_fire'] },
   cleaver: { pri: 5, db: 0, cap: 3, loud: false, keys: ['swing', 'swing_active', 'shove', 'roll', 'mow', 'shell', 'scuff'] },

@@ -1,5 +1,81 @@
 # Audio agent log
 
+## 2026-12-07 (audio round 3): headroom, the punch path's high-pass, a voice cap per tick, the loop's four sounds
+
+**Nobody has listened to this either.** Every claim is a measurement (`node tools/audio-check.mjs`, `--mix` for the mixes alone).
+
+### What the mix is now (master chain, `src/audio/engine.js`)
+```
+voices -> family level x distance x pan law -> pan -> sfx bus -> 28 Hz HP -> band guard -> hurt dip -> comp -\
+                                       \-> punch -> LP 1.2k x2 -> HP 40 -> punch comp -> HP 40 -> punch out +3 dB --+-> trim -3 dB -> pile dip -> parry duck -+-> ceiling
+                                                                                                    parry bus -1.5 dB ---------------------------/
+```
+- **Bus levels** (after the compressors; a compressor already holding a sound answers a level change ahead of it by only 1/ratio, so the
+  staging has to live after them): main trim **-1.5 -> -3 dB**, punch path out **0 -> +3 dB**, parry bus **0 -> -1.5 dB** (keeps the
+  bell's place against the gun).
+- **Family levels** (`FAMILIES`: player, gun, cue, blast, hit, cleaver, enemy, debris, step): a new stage; every family is at **0 dB** (before
+  this round there was no family stage, so also 0). The levelling that mattered was on the buses, the pan law, the duck and the pile dip;
+  the families carry the priority and the caps today and are where a later balance pass should turn things.
+- **Pan law** (`panLaw`): the StereoPanner is equal-power, so a voice panned to 0.75 left its louder side 2.8 dB over its centred level; a
+  slam off to one side outpeaked the centred gun. The louder side now stays at the centred level.
+- **Punch path high-pass** (`PUNCH_HP` 40 Hz, `PUNCH_HP_STAGES` [1, 1]): one Butterworth stage before the punch compressor (rumble no longer
+  drives it) and one after (the compressor's fixed make-up gain cannot bring the lows back). **Web Audio reads a lowpass/highpass `Q` in dB**:
+  `Q = 0.707` is a linear Q of 1.09, a bump at the corner; a Butterworth stage is `Q = -3.01`. The first try with 0.707 barely moved the energy
+  under the corner and made the punch path louder. The older 0.707 filters are left as they were.
+  Corner chosen by a sweep of 25-45 Hz (fight pre-ceiling, energy under 40 Hz, slam vs gun below 120 Hz, the gun's rms@80): 40 Hz is the
+  highest that keeps the gun's sub (64 -> 32 Hz glide; its first 80 ms are above the corner) and lets the slam be re-voiced above it.
+- **Per-tick cap** (`TICK_CAP` 10 voices on one 1/60 s tick, each family its `cap`): past a family's cap the newcomer is refused; past
+  `TICK_CAP` it evicts the lowest-priority voice already started on the tick (silenced before its first sample) if it outranks it.
+  Priority: player hurt/die, gun, cues, blasts, hits, cleaver, enemy, debris, footsteps. The parry and the warnings are outside it (as before:
+  never dropped, never stolen). Fixed slots, nothing allocated per tick.
+- **Same-tick duck** (`DUCK_DB` -4): loud families (player, gun, blast, hit) on one tick: the highest-ranked plays at its level, the others
+  4 dB under. **Pile dip** (`PILE_DB` -2.5 / -4 / -5 for 2 / 3 / 4+ loud voices started within 100 ms, held 120 ms): the whole sfx mix after
+  the compressors, the parry aside. It catches the commonest pile-up in the game, the gun and the kill its pellets make 4 ticks later.
+- **Lessons**: (1) a solo case measures one draw. The gun's peak moved from -3.9 to -0.9 dBFS before the ceiling across noise grains and
+  sub-millisecond onset positions (the brown "shove of air" landing on the thump's first peak); the shove now swells in later (6 ms, 12 ms
+  attack) from a fixed noise segment (`seg` on `Voice.burst`): -3.2 to -1.5. Other noisy heavies still vary by 1-2 dB from draw to draw.
+  `draws()` in audio-check.html measures it. (2) Chrome's offline renderer is not bit-exact run to run (~1e-6, -120 dBFS, from the first
+  voice, with the room and both compressors cut): byte-identical renders cannot be a rule; the determinism rule compares the engine's
+  decisions exactly and the samples within 2^-16.
+
+### Before and after (seed 7003 fight, 13.5 s; demo 12.5 s; the demo script now opens with the loop's start tick and plays clear on the kill's tick, numbers for the new script both sides)
+| | fight before | fight after | demo before | demo after |
+|---|---|---|---|---|
+| peak before the ceiling | **+1.61 dBFS** | **-1.39** | -0.47 | **-2.40** |
+| loudness | -16.0 LUFS (rms -16.8) | -17.8 LUFS (rms -18.8) | -18.8 LUFS (rms -20.6) | -21.6 LUFS (rms -23.1) |
+| crest | 18.4 dB | 17.4 | 20.2 | 20.7 |
+| ticks the ceiling shaped (over 0.62) / past 0.85 | 59 / 12 of 809 | 29 / 1 | 21 / 4 of 750 | 7 / 0 |
+| energy under 40 Hz | 34.6 dB, 21.5% | 27.6 dB, 6.7% | 27.6 dB, 11.4% | 21.3 dB, 4.7% |
+Loudest five, fight before: +1.61 swing_hit+detonate+enemy_die+clear (one tick), +1.26 slam+player_hurt, +1.17 swing_hit+detonate+cloud_blast,
++0.79 slam, +0.57 tank_blast+enemy_die. After: -1.39 slam (close, centred, over the fire bed and a swing), -1.76 fire, -1.82 fire, -2.14
+tank_blast+enemy_die, -2.24 fire. Demo after: -2.40 fire, -2.54 fire, -4.23 parry, -5.26 detonate+enemy_die, -5.98 step.
+The punch path alone, carrying the heavies in a row (the `hp` rule): 2.9% of its energy under 40 Hz (11.7% with the high-pass let down to 10 Hz).
+
+**The gun against the cleaver** (`swing_hit_3`, solo cases): rms 6.2 -> 7.9 dB ahead, rms@80 ms 4.7 -> 6.5, pre-ceiling peak 4.3 -> 5.1. The gun
+still leads every sound but the parry at rms@80 (-9.6 vs detonate_3_d6 -12.6). Weak spot: in the fight the close slam's *moment* tops the gun's by
+0.4 dB (the slam solo, centred: -3.3 to -2.8, under the gun's -3.2 to -1.5).
+
+### The loop's four sounds (alone, through the chain; length from onset to 40 dB under its own peak)
+| sound | length | peak | centroid | built from |
+|---|---|---|---|---|
+| `notice_torn` | 259 ms | -17.2 dBFS | 4.56 kHz | 26 high-passed noise grains (5.2-7 kHz) easing in and out over 210 ms, a 7.2 kHz hiss, a thin 900 Hz paper body; a 240 Hz knock with a 720 Hz click at 205 ms |
+| `fight_start` | 478 ms | -7.4 dBFS | 84 Hz | waits 200 ms (the rip); a struck timber: 120 Hz strike and 68 Hz body on the punch path, brown thud, 520 Hz knock; a swell of D2 + A2 sines and dark brown noise opening 220 -> 420 Hz, 250 ms up, cut |
+| `prop_leave` | 145-183 ms | -31 dBFS | 274 Hz (dummy), 416 Hz (pitcher) | three light knocks 18 ms apart (straw-pink for the dummy, wood-white for the pitcher) |
+| `clear` (was 1.70 s, a seven-note chord) | 786 ms | -11.5 dBFS | 213 Hz | D4 -> A3 -> D3, 150 ms apart, each a sine with a soft octave and a slow beat under 1.1 kHz, one 5.3 kHz glint |
+The rip and the drum on one tick: each loses 0.0 / 0.1 dB in its own band (4.6-12 kHz, 40-400 Hz) against itself alone, and the other sits -43.9 / -17.2 dB under it there. The cue family is not
+"loud" (no duck, no pile) so the two never push each other down.
+
+### New rules (each with a plant `--prove` confirms)
+`mixceil` (no longer expected to fail; plant: main bus 4 dB hotter), `hp` (plant: the high-pass at 10 Hz), `cap` (`burst_flood`: 30 events on one
+tick, the gun and Bram hurt sent last; plant: the cap off), `cue` (plants `cue`: the rip made a long dull hum; `cuemask`: the drum lands with the
+rip, over it), `determinism` (plant: state carried between renders). `budget` now has its own multi-tick burst (`burst_swarm`): with the cap,
+`burst_everything` (one tick) no longer reaches 24 voices. `PENDING` in audio-check.mjs is empty.
+
+### Listen first
+`fight.wav` at 8.8 s (the slam close) and every shot: is the gun still the star at -3 dB less on the main bus? `demo.wav` 0.1-0.7 s: the rip, then
+the drum; does the drum say "the room has changed" or just "thud"? `clear.wav`: warm and settled, or thin? The pile dip on gun + kill: does the
+kill's pop vanish? WAVs: `$AUDIO_OUT`, else `<os tmp>/muzzle-audio`.
+
 ## 2026-12-06 (audio round 2): the Authority's animals get their sounds; weight under the gun, the kills and the blasts; an events check
 
 **Nobody has listened to any of this.** I cannot hear. Every statement below about a sound is a measurement or a design intent;

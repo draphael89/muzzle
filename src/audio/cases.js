@@ -48,6 +48,10 @@ export const CASES = [
   ['pistol_l', E('enemy_fire', { x: 276, y: 132, id: 5, n: 1, d: 1, k: 'muzzleL' })], ['pistol_both', E('enemy_fire', { x: 276, y: 132, id: 5, n: 1, d: 3, k: 'both' })],
   ['vault', E('vault', { x: 280, y: 140, id: 5, n: 300, d: 140, r: 20 })],
   ['enemy_die_animal', E('enemy_die', { x: 240, y: 120, id: 3, k: 'bulwark' })],
+  // audio round 3: the loop's start (fields as src/game/sim.js emits them)
+  ['notice_torn', E('notice_torn', { x: 176, y: 96, id: 2 })],
+  ['fight_start', E('fight_start', { x: 176, y: 96, n: 3 })],
+  ['prop_leave_dummy', E('prop_leave', { x: 120, y: 140, id: 0, k: 'dummy' })], ['prop_leave_pitcher', E('prop_leave', { x: 210, y: 150, id: 1, k: 'pitcher' })],
 ];
 /** the sim stand-in the cases and the demo play against */
 export const LISTENER = { x: 160, y: 120 };
@@ -75,6 +79,8 @@ export const BURSTS = {
     E('cloud_blast', { x: 240, y: 110, r: 30, d: 2 }), E('ignite', { x: 236, y: 104, n: 12 }), E('burnout', { x: 236, y: 104, n: 3 }), E('shell', { n: 3, d: 1, k: 'hit' }),
     E('player_hurt', { x: 160, y: 120, n: 1, d: 4, k: 'blast' }), E('fire', { n: 1, d: 7 }),
   ].map((ev) => atTick(0, ev)),
+  // the loop's start tick, in the sim's order
+  burst_start: [E('notice_torn', { x: 176, y: 96, id: 2 }), E('prop_leave', { x: 120, y: 140, id: 0, k: 'dummy' }), E('prop_leave', { x: 210, y: 150, id: 1, k: 'pitcher' }), E('fight_start', { x: 176, y: 96, n: 3 })].map((ev) => atTick(0, ev)),
   // a swarm over 12 ticks: no tick past the cap, but enough long voices alive at once to press the voice budget (the budget rule's own burst,
   // since burst_everything is one tick and the cap now keeps it small)
   burst_swarm: Array.from({ length: 12 }, (_, k) => ['detonate', 'cloud_blast', 'enemy_die', 'slug_hit', 'shove_hit', 'enemy_fire', 'player_hurt', 'swing_hit', 'shield', 'pistol']

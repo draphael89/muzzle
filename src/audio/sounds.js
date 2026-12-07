@@ -62,7 +62,10 @@ function fire(v, p) {
   // thump and sub glide by the same ratio on the same time constant, so they stay a fifth apart and never beat or cancel
   v.tone('sine', 96 * r, 0.62, 0.0015, 0.6, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // thump
   v.tone('sine', 64 * r, 0.38, 0.015, 0.7, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // sub
-  v.burst('brown', 'lowpass', 220, 0.9, 0.85, 0.002, 0.42, { at: 0.003, sweep: 0.4 }); // the shove of air
+  // the shove of air. Audio round 3: it swells in over 12 ms from 6 ms (was 2 ms from 3 ms, right on the thump's first peak) and always reads
+  // the same stretch of noise (seg). As it was, a shot peaked anywhere from -3.9 to -0.9 dBFS before the ceiling, by its grain and by where its
+  // onset fell in the render (measured over 24 draws and sub-ms offsets); now -3.2 to -1.5, with more rms (-16.9 vs -17.5) and rms@80ms
+  v.burst('brown', 'lowpass', 220, 0.9, 0.85, 0.012, 0.42, { at: 0.006, sweep: 0.4, seg: 1.1 });
   v.burst('pink', 'lowpass', 1200, 0.7, 0.25, 0.01, 0.5, { at: 0.03, sweep: 0.3 }); // smoke rolling out
   v.burst('white', 'highpass', 5000, 0.7, 0.06, 0.04, 0.35, { at: 0.06 }); // pellets through grass
 }
@@ -372,15 +375,60 @@ function parry(v, p) {
   v.tone('sine', 230, 0.22, 0.001, 0.035, { glide: 0.5 }); // crack
   v.burst('brown', 'lowpass', 340, 0.9, 0.3, 0.0008, 0.03);
 }
-/** the Reclamation Bloom: a warm rising A-major chord as the last bureaucrat falls */
+/** the Reclamation Bloom, the last bureaucrat down (audio round 3: was a 1.7 s seven-note chord). A short warm settling phrase: three notes
+ *  falling to rest, D4 -> A3 -> D3 (a fifth, then the octave home), each a sine with a soft octave and a slow bloom, low-passed under the
+ *  band, and one quiet glint over the last. Pitched and gentle where the kill is a knock and a scatter, and where Bram hurt is a thud. */
 function clear(v, p) {
-  const notes = [110, 220, 277.18, 329.63, 440, 554.37, 659.26], lp = v.filt('lowpass', 1300, 0.5);
-  notes.forEach((f, i) => {
-    const at = 0.07 * i, dec = 1.5 - 0.08 * i, peak = i === 0 ? 0.16 : 0.1;
-    v.tone('sine', f, peak, 0.08, dec, { at, to: lp });
-    v.tone('sine', f * 1.004, peak * 0.6, 0.12, dec, { at, to: lp });
+  const lp = v.filt('lowpass', 1100, 0.5);
+  [[293.66, 0, 0.12, 0.34], [220, 0.15, 0.12, 0.36], [146.83, 0.3, 0.15, 0.42]].forEach(([f, at, peak, dec]) => {
+    v.tone('sine', f, peak, 0.025, dec, { at, to: lp });
+    v.tone('sine', f * 2, peak * 0.28, 0.02, dec * 0.7, { at, to: lp }); // the soft octave: warmth, not brightness
+    v.tone('sine', f * 1.003, peak * 0.5, 0.05, dec, { at, to: lp }); // a slow beat: the phrase breathes
   });
-  for (let i = 0; i < 4; i++) v.tone('sine', [5274, 5920, 6645, 7040][i], 0.025, 0.004, 0.3, { at: 0.5 + 0.09 * i });
+  v.tone('sine', 5274, 0.018, 0.004, 0.22, { at: 0.31 }); // the glint
+}
+// ---------------------------------------------------------------- audio round 3: the loop's start (src/game/sim.js, one tick: notice_torn,
+// prop_leave per yard prop, fight_start). The rip is bright (over the band guard, 4.6-9 kHz) and done by ~240 ms; the drum and swell sit
+// low (under 400 Hz) and their first hit waits 200 ms, until the rip's knock, so neither masks the other; the props leave far under both.
+
+/** Bram tears the Authority's notice off the barricade: a fast dry rip, paper fibres giving way in a burst of small cracks over 210 ms
+ *  (bright: high-passed noise grains, densest in the middle), a thin paper body under them, and a small wooden knock where the last nail lets go */
+function noticeTorn(v, p) {
+  const N = 26, len = 0.21;
+  for (let i = 0; i < N; i++) {
+    const u = i / (N - 1), at = len * (0.5 - 0.5 * Math.cos(Math.PI * u)) * 0.92 + 0.004 * (((i * 7 + Math.floor(p.h * 11)) % 5) / 5); // eases in and out: the tear runs fast in the middle
+    const k = 0.55 + 0.45 * Math.sin(Math.PI * u);
+    v.burst('white', 'highpass', 5200 + 900 * (i % 3), 0.9, 0.2 * k, 0.0005, 0.012, { at, off: 0.031 * i });
+  }
+  v.burst('white', 'highpass', 7200, 0.7, 0.06, 0.03, 0.17, { at: 0.01 }); // the hiss of the sheet coming away
+  v.burst('pink', 'bandpass', 900, 1.4, 0.05, 0.02, 0.16, { at: 0.01 }); // the paper's body
+  v.tone('sine', 240, 0.16, 0.001, 0.05, { at: 0.205, glide: 0.7 }); // the knock: a nail and the board
+  v.burst('white', 'bandpass', 720, 4, 0.12, 0.0005, 0.03, { at: 0.205 });
+}
+/** the fight is on: one struck timber (a low drum: a falling thump, its skin, a dry knock) and a short swell under it that says the room has
+ *  changed: two low sines a fifth apart (D2, A2) and a dark breath, rising over 250 ms and cut short. Not music, no brass. It waits 200 ms
+ *  for the rip (notice_torn, the same tick) to finish */
+function fightStart(v, p) {
+  const at = 0.2;
+  v.tone('sine', 120, 0.26, 0.0008, 0.03, { at, glide: 0.4, gt: 0.008, to: v.punch }); // the strike
+  v.tone('sine', 68, 0.3, 0.002, 0.3, { at, glide: 0.8, gt: 0.1, to: v.punch }); // the timber's body, above the punch path's corner
+  v.burst('brown', 'lowpass', 260, 0.8, 0.25, 0.002, 0.14, { at });
+  v.burst('white', 'bandpass', 520, 3, 0.16, 0.0005, 0.03, { at }); // the dry knock of the wood
+  const sw = v.gain(0), P = sw.gain, t0 = v.t + at; // the swell
+  P.setValueAtTime(0, t0); P.linearRampToValueAtTime(1, t0 + 0.25); P.setValueAtTime(1, t0 + 0.27); P.linearRampToValueAtTime(0, t0 + 0.36);
+  v.osc('sine', 73.42, v.gain(0.09, sw), at, 0.37); v.osc('sine', 110, v.gain(0.06, sw), at, 0.37);
+  const br = v.filt('lowpass', 300, 0.6, v.gain(0.12, sw)); br.frequency.setValueAtTime(220, t0); br.frequency.linearRampToValueAtTime(420, t0 + 0.27);
+  v.src(v.B.brown, br, at, 0.37, 1, v.grain + 0.5);
+  v.mark(at + 0.4);
+}
+/** a yard prop leaves (the dummy, the pitcher): a small quick wooden clatter, three light knocks a few ms apart; straw-duller for the dummy */
+function propLeave(v, p) {
+  const r = rate(p, 0.1), straw = p.k === 'dummy';
+  for (let i = 0; i < 3; i++) {
+    const at = 0.018 * i + 0.006 * (((i * 3 + Math.floor(p.h * 7)) % 4) / 4), k = 1 - i * 0.25;
+    v.tone('sine', (straw ? 260 : 380 + 70 * i) * r, 0.05 * k, 0.0008, 0.03, { at, glide: 0.8 });
+    v.burst(straw ? 'pink' : 'white', 'bandpass', (straw ? 600 : 820 + 120 * i) * r, straw ? 2 : 4, 0.05 * k, 0.0005, 0.02, { at });
+  }
 }
 
 /** sound key -> sound. Most keys are event types; engine.js soundOf maps each event to its key. Silent types are listed in engine.js SILENT. */
@@ -392,4 +440,6 @@ export const SOUNDS = {
   enemy_hurt: enemyHurt, enemy_stun: enemyStun, enemy_die: enemyDie, prop_hit: propHit, pitch, parry, scuff, clear,
   // audio round 2: the animals (strain, kettle, pea, pistol and shield_tick are routed from other event types by engine.js soundOf)
   strain, slam, shield, shield_tick: shieldTick, oil, kettle, pea, tank_blast: tankBlast, vault, pistol,
+  // audio round 3: the loop's start
+  notice_torn: noticeTorn, fight_start: fightStart, prop_leave: propLeave,
 };
