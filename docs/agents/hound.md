@@ -140,7 +140,7 @@ shoulder, barrel up, and the other out from the hip; (3) two dark lop ears that 
 **Materials** (14 colours at rest, 15 with the hot whistle):
 - fawn 6 / 4 / 2: head, muzzle, the tail, the paws (tan points).
 - hide 3 / 1: the ears, and now the legs (the dark saddle colour). The legs are his dark base, as Bram's are. Eyes, nose, grips and locks are hide 1.
-- indigo 5 / 4 / 1 (`C c p` = steps 5, 3, 1; L .46 / .33 / .22): the coat. A new ramp, `indigo`, appended to `palette.js`.
+- indigo 5 / 3 / 1 (`C c p` = steps 5, 3, 1; L .46 / .33 / .22): the coat. A new ramp, `indigo`, appended to `palette.js`.
 - iron 2 / 1: collar, cuffs (the last pixels of each sleeve before the paw), belt.
 - paper 5: the armband on the right sleeve, with one brass 3 badge pixel on it.
 - brass 5 / 2: the pistol barrels and flared muzzles, the badge, the buckle, the cold whistle.
@@ -208,7 +208,17 @@ pass 10 Death: longer and flatter (34 px), the tail out behind, the coat spread 
         a low animal standing; diagonal legs read as a gallop; legs stretched flat along the ground in front of him read as lying.
         Kept those.
 pass 11 Detail at 4x and 8x: the eight-facing sheet, the mirrors (hold), the pistol maps on indigo, grass, straw and burnt.
-        The 2:1 and 1:2 maps kink at the lock; at 1x the kink does not show. Left as is (see weak spots).
+        The 2:1 and 1:2 maps kink at the lock; at 1x the kink does not show. Left as is at first.
+pass 12 Pistol maps retyped, all eight: even step runs (2:1 runs of two, 1:2 runs of two rows), the lock where the slope starts,
+        the muzzle flare on a brass pixel. The kinks are gone at 8x.
+pass 13 Wrap and topple recoloured to the round 2 figure: dark legs with tan paws, the iron collar, no buttons. They had kept round
+        1's colours and flashed a different dog for two cels.
+pass 14 NE body. With the pistols removed NE differed from N by only 13.1 %: the pistols had carried the gate. Redrew NE as a
+        three-quarter: the coat map retyped narrower on the far side with the near shoulder turned to us, body and head 1 px
+        toward the aim, the far foot 3 px higher on the ground (the stance seen at three-quarters), and the far pistol back out
+        from the hip (2,1 down-out, not hanging). Body only now 22.9 %, with pistols 27.9 %.
+pass 15 Silhouettes of whistle cel 2, vault cel 2 and the lying death at 1x: the whistle ears read as flaps beside the head; the
+        vault apex from the front still leans towards horns (logged); the death is a long low animal with a head.
 ```
 
 Checks at the end: `node src/art/enemies/check.mjs`, `node tools/smoke-play.mjs` and `node tools/verify.mjs` each exit 0. Bailiff:
@@ -226,11 +236,12 @@ accepted in round 1). The death's last three cels (wrap, topple, lie) are still 
   so it is the game's dark palette on that floor, but on burnt ground he is mainly a tan head, brass and a blue coat. The gates do not cover burnt ground.
 - On straw the brass barrels are faint at 1x: only their brass 2 row reads. A darker barrel would read better on straw but stop
   looking like brass.
+- The coat uses indigo 1 as a broad shade plane, though the palette header keeps step 1 for creases.
 - iron 2 / 1 (the trim the brief asked for) sit only 0.05 apart in L: the collar and belt are one flat dark, not two tones.
 - The flung-up ears read as ears at 4x and in the room. In the vault's apex seen from the front they still lean towards horns.
-- NE passes its gate at 20 % against N, just over the line. The near ear, a dark band behind the cheek, is the weakest part of that head.
+- NE now differs from N by 22.9 % in body alone (27.9 % with pistols); the gate still measures with the pistols. The near ear, a dark band
+  behind the cheek, is the weakest part of that head, and the tan patch on the coat's near shoulder is the cheek fur, which reads as a patch at 1x.
 - The death is a dog lying down at 1x, but its legs stretched flat in front are a choice made for readability. The wrap cel (a narrow
   column) is still round 1's.
-- Fold variants exist only for S, SE (lift), E and N (lift). NE and the walk use the rest coat; the walk's folds are still the hem offsets.
-- The 2:1 and 1:2 pistol maps kink at the lock when enlarged.
+- Fold variants exist only for S, SE (lift), E and N (lift). NE (its own rest map now) and the walk use the rest coat; the walk's folds are still the hem offsets.
 - Rest cel 0 has no smoke (the fx layer owns it); the pistol beside the cheek reads as "pistol raised", not yet as "blowing it".

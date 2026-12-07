@@ -1,13 +1,14 @@
-// The Bailiff facing NE (three-quarter away, turned to screen right): the back of the head with the muzzle tip past it, the collar's
-// back, the vent and the tail. His right side (the armband) is the near one, on screen right.
+// The Bailiff facing NE (three-quarter away, turned to screen right): the back of the head turned so the cheek and the muzzle's side show
+// past the near ear, the near shoulder turned to us and wider than the far one, the far foot higher on the ground (a three-quarter
+// stance), the vent and the tail. His right side (the armband) is the near one, on screen right.
 export const STAND = {
-  head: [1, -28], collar: [0, -32], coat: [0, -28], skirt: [0, -17, 'rest'],
-  legs: [{ far: true, hip: [-3, -12], foot: [-4, -2] }, { hip: [2, -12], foot: [3, -1], mirror: true }],
+  head: [2, -28], collar: [1, -32], coat: [1, -28], skirt: [1, -17, 'rest'],
+  legs: [{ far: true, hip: [-2, -12], foot: [-2, -4] }, { hip: [3, -12], foot: [4, -1], mirror: true }],
   arms: [
-    { far: true, sh: [-5, -26], el: [-7, -21], wr: [-9, -18], gun: [0, 1], side: 'L' },
+    { far: true, sh: [-4, -26], el: [-6, -21], wr: [-9, -18], gun: [-1, 1], side: 'L' },
     { sh: [6, -27], el: [10, -22], wr: [11, -26], gun: [0, -1], band: true, side: 'R' },
   ],
-  ears: [{ far: true, p: [[-3, -36], [-5, -33], [-5, -29]] }, { p: [[1, -36], [2, -32], [2, -28]] }],
+  ears: [{ far: true, p: [[-2, -36], [-4, -33], [-4, -29]] }, { p: [[2, -36], [3, -32], [3, -28]] }],
   tail: [[-1, -12], [-2, -9], [-5, -8], [-7, -10]],
   whistle: null,
 };
