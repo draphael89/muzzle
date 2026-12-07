@@ -920,3 +920,8 @@ Each contract is a commit with its own test group and planted faults.
   (`resolve` passes `force` for the kill's own stop and for Bram's hand stop when a kill came from it); a parry forces its stop on
   Bram and on the struck shot. Any other stop inside the 4-tick gap is still swallowed. The shot's stop reads one less than Bram's at
   the end of the parry's step, because shots step after Bram (pre-existing, unchanged). Group `stops`.
+- **The rush loses** (`bram.hurt.immune` 60 -> 12). The cause, the ablations and the bar table are in combat.md "The duel pass".
+  New groups: `careful` (the careful bot clears the mixed fight and each single fight at least 9 in 10 on seeds 1-200, median hits in
+  the mixed fight at most 1) and `masher` (not both faster and safe, and dead in at least 1 run in 4; marked expected-fail until P6:
+  it dies in 36 of 200). `rush` lost its mark; it now also fails if the rush runs out of time instead of dying, and a third control
+  puts the immunity back at 60.

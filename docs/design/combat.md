@@ -314,3 +314,73 @@ Bram's own hands stop Bram.
 4. Does the shell economy hold? A circuit bot should rarely sit at 0 shells for more than 4 seconds, and rarely at 4.
 5. How long do chains run, and do they ever stall the tick or kill everything at once?
 6. Hits taken per minute against three Surveyors: a button-masher 4-8, a careful reader under 1.5.
+
+## The duel pass: what changed and the numbers
+
+P3, 7 December. The frame contracts above are now rules the sim runs, each with its own test group and planted faults; one more
+number changed to make the walk-and-swing rush lose. Health and damage are unchanged. Seeds 1-200 throughout.
+
+**The contracts, as wired.**
+
+- The roll's tail (`roll`, `roll tail`): after a roll ends, run out or cut into a swing or a shot, no new roll for 12 ticks; a press
+  in the tail waits in the buffer's usual 7 ticks. Mashed, rolls start 28 ticks apart: immune 11 in 28. The tail counts on Bram's own
+  ticks, so it waits out his hit-stop.
+- A roll cuts swing recovery (`roll cut`): from recover tick 2, 2 and 4; earlier presses wait; the tail still holds it. A shot, a
+  shove or a swing pressed in recovery waits for the swing to end (a chained swing still from recover tick 4). Rolling, cutting into
+  a swing on roll tick 12 and cutting that into a roll as soon as allowed is immune 44.6% of the time.
+- A blocked swing (`block`): Bram and the boar hold the same 3 ticks, then Bram slides 3 px back along the line from the boar. The
+  4-tick gap never swallows it.
+- The boar's feet (`feet`): planting, slamming and resting, a walker, a roller or another body takes the whole overlap.
+- The hound's lock (`lock`): he aims where Bram was on whistle tick 12 and fire ticks 8 and 22. Standing still, all three shots hit;
+  moving after a lock, that shot misses.
+- Stops (`stops`): a killing blow (on the body and on Bram) and a parry (on Bram and the shot) always get their stop; an ordinary
+  hit inside the gap still gets none.
+
+**Why the rush won.** Traced over every winning run of the rush on keys after the contracts (167 of 200, Bram's immunity 60), per
+winning run:
+
+- Bram took 4.5 hits (slam 2.1, hard shot 2.1, tank 0.4) and his immunity swallowed 4.3 more that reached him (1.8 slams offered
+  while he was immune, 2.5 hostile shots that passed through him). With 6 health, the immunity was the margin.
+- His swing, pressed every 10 ticks at the nearest enemy, keeps a parry window open about 7 ticks in 13 along the line that enemy's
+  gold shot flies, so he struck back 3.1 gold shots by accident (1.8 the Surveyor's, 1.3 the hound's): 143 slug damage a run. The
+  Surveyor dies to its own two orbs (0.6 swing hits each); the hound is stunned by his third shot 1.1 times.
+- Not a stun lock: no enemy's wind-up is interrupted by a light hit (hurt applies only while they walk). Taking the light hit's
+  interrupt away (`hurtMin` 999) leaves the rush at 157 / 164; its hit-stop away, 157 / 146; its knock away, 185 / 152; the block's
+  stop away, 172 / 160.
+- Single changes (keys / straight, of 200): immunity 40: 103 / 81; 20: 63 / 42; 15: 48 / 30; 12: 24 / 23; parries switched off
+  (diagnostic only): 45 / 26; both, immunity 20 and no parries: 21 / 0.
+
+The accidental parry has no lever in this pass: the orbs' start at point-blank (`lensNear`) is held by the `close parry` group, which
+requires a perfect parry to be possible 20 px from a Surveyor. So the fix is the immunity.
+
+| Number or rule | Before | After | Why |
+|---|---|---|---|
+| `bram.roll.again` (read) | not read | 12 | the contract; roll mash 69.2% -> 39.4% |
+| `hedge_cleaver.swings[].rollFrom` (read) | not read | 2, 2, 4 | the contract |
+| `feel.block` (read) | not read | stop 3, push 3 over 3 | the contract |
+| `feel.always` | (none) | block, kill, parry | the contracts: stops the 4-tick gap never swallows |
+| `bulwark.feet` | (none) | plant, slam, rest | the contract |
+| `bailiff.lock` (read) | not read | 6 | the contract |
+| `bram.hurt.immune` | 60 | 12 | the rush traded through everything; see above |
+
+At 12 ticks, two consequences to know: a Bram who stands through a whole hound volley takes all three shots (14 ticks apart; at 60
+one), and past the 90-tick grace fire takes a pip every 13 ticks (was 61). The `fire` and `fairness` groups still pass (no unfair
+hit, nobody trapped).
+
+**The bars, seeds 1-200.**
+
+| Bar | Before P3 (5336293) | After the contracts | After the immunity | Mark |
+|---|---|---|---|---|
+| rush on keys, wins of 200 (at most 40) | 167 | 167 | **24** (176 dead) | met |
+| rush walking straight (at most 40) | 91 | 124 | **23** (177 dead) | met |
+| roll mash, immune share (at most 40%) | 69.2% | 39.4% | 39.4% | met |
+| careful, mixed fight: clears (at least 180) and median hits (at most 1) | 198, 0.5 | 199, 0 | **199, 0** (81% of runs at 1 hit or none) | met |
+| careful, single fights (at least 180 each) | 200, 200, 200 | 200, 200, 200 | **200, 200, 200** | met |
+| masher: median clear (careful's), median hits (careful's), deaths (at least 50) | 6.5 s (9.7), 2 (0.5), 0 | 6.9 s (10.0), 3 (0), 2 | **6.6 s (9.9), 4 (0), 36** | deaths missed |
+
+The masher bar is not met. It is faster than careful and takes more than twice careful's hits (4 against 0), so it is not "faster and
+safe" by the first clause, but it dies in 36 of 200, short of 50. No lever allowed here reaches 50: below 12 ticks of immunity its
+deaths stop rising (39 at 0); letting only the third swing, the shove and shots knock a whistling rat gives 37. What does reach it is
+the rat's mid-whistle knock: at 24 px (from 48) the masher dies in 59 of 200 (rush 14 / 27, careful 199 with a median of 1 hit), at
+12 px in 83. That is the lever I would need; it is a spec number, so it is left for the balance pass with health. The `masher` group
+is marked expected-fail until P6.

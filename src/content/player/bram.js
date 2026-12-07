@@ -8,7 +8,7 @@ export default {
   hurtR: 4, hurtLift: 14, // hurt circle, centred this far above the feet
   chestLift: 14, // swings and aim start at the chest, and every shot flies at this height (10 -> 14 when he grew to 33 px: the plane still crosses his chest)
   move: { speed: 1.6, accelTicks: 3, stopTicks: 2, swingMul: 0.35, waterMul: 0.6 },
-  hurt: { immune: 60, ordinary: 1, heavy: 2 },
+  hurt: { immune: 12, ordinary: 1, heavy: 2 }, // immune 60 -> 12 (P3, the duel pass): at 60 a rush that never dodged traded through everything (combat.md "The duel pass")
   buffer: 7, // one press slot, newest wins, held this many ticks
   // again: after a roll ends (run out or cut into a swing or a shot), no new roll may begin for this many ticks; a press in the tail waits in the
   // buffer (its usual 7 ticks) and begins on the first free tick. 11 immune of 16 + 12 = 39% of a mashed roll, where it was 69% (combat.md "Frame contracts")

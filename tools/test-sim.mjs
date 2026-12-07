@@ -1296,7 +1296,7 @@ group('roster scoring', rosterScoreCheck, [
 
 // 19g. the walk-and-swing rush (the outside audit's livingClear): never rolls, fires or shoves, and must not win
 function rushRate(keyboard, f) {
-  const room = hollowRoom(false); let wins = 0;
+  const room = hollowRoom(false); let wins = 0, dead = 0;
   for (let off = 1; off <= 10; off++) for (let seed = 1; seed <= 20; seed++) {
     const sim = createSim({ seed, room, content: f.over, props: { dummy: false, pitcher: false }, loadout: f.loadout }), p = sim.player;
     ['bulwark', 'bailiff', 'intern', 'surveyor'].forEach((k, i) => sim.spawn(k, 400 + (i * 37) % 90, 148 + (i * 53) % 130));
@@ -1306,19 +1306,55 @@ function rushRate(keyboard, f) {
       if (!tg) break;
       sim.step({ ...NO_INPUT, mx: axis(tg.x - p.x), my: axis(tg.y - p.y), ax: tg.x, ay: tg.y - tg.lift, swing: t % 10 === off % 10 });
     }
-    if (sim.over === 'clear' && !p.dead) wins++;
+    if (sim.over === 'clear' && !p.dead) wins++; else if (p.dead) dead++;
   }
-  return wins;
+  return { wins, dead };
 }
 function rushCheck(fault) {
   const f = fault || {}, kb = rushRate(true, f), st = rushRate(false, f);
-  need(kb <= 40 && st <= 40, `the rush wins ${kb} of 200 on keys and ${st} of 200 straight; the bar is at most 40`);
-  return `keys ${kb}/200, straight ${st}/200`;
+  need(kb.wins <= 40 && st.wins <= 40, `the rush wins ${kb.wins} of 200 on keys and ${st.wins} of 200 straight; the bar is at most 40`);
+  need(kb.wins + kb.dead >= 190 && st.wins + st.dead >= 190, `the rush runs out of time instead of losing: keys ${200 - kb.wins - kb.dead}, straight ${200 - st.wins - st.dead} of 200 neither won nor dead`);
+  return `keys ${kb.wins}/200 (dead ${kb.dead}), straight ${st.wins}/200 (dead ${st.dead})`;
 }
 group('rush', rushCheck, [
   { name: 'the blade hits three times as hard', fault: { over: (c) => { for (const s of c.hedge_cleaver.swings) s.dmg *= 3; } } },
   { name: 'Bram with 30 health', fault: { loadout: { hp: 30 } } },
-], { xfail: 'P3' });
+  { name: 'the hurt immunity back at 60', fault: { over: { bram: { hurt: { immune: 60 } } } } },
+]);
+
+// 19i. the careful bot (P3): clears the mixed fight in at least 9 runs of 10 taking at most 1 hit in the median run, and clears each single
+// fight in at least 9 of 10. Seeds 1-200 (the tuning seeds; the lead reruns on others)
+const BAR_SEEDS = 200;
+const median = (a) => { const b = [...a].sort((x, y) => x - y); return (b[(b.length - 1) >> 1] + b[b.length >> 1]) / 2; };
+function fights(fight, bot, f) { const rs = []; for (let seed = 1; seed <= BAR_SEEDS; seed++) rs.push(rosterFight({ seed, fight, bot, content: f.over, loadout: f.loadout })); return rs; }
+function carefulCheck(fault) {
+  const f = fault || {}, out = [];
+  for (const fight of ['mixed', 'bulwark', 'intern', 'bailiff']) {
+    const rs = fights(fight, 'careful', f), cl = rs.filter((r) => r.cleared).length, mh = median(rs.map((r) => r.hitsTaken));
+    need(cl >= BAR_SEEDS * 0.9, `careful clears the ${fight} fight ${cl} of ${BAR_SEEDS}; the bar is at least 9 in 10`);
+    if (fight === 'mixed') need(mh <= 1, `careful takes ${mh} hits in the median mixed fight; the bar is at most 1`);
+    out.push(`${fight} ${cl}/${BAR_SEEDS}` + (fight === 'mixed' ? ` (median hits ${mh})` : ''));
+  }
+  return out.join(', ');
+}
+group('careful', carefulCheck, [
+  { name: 'Bram with 1 health', fault: { loadout: { hp: 1 } } },
+  { name: 'the slam reaches 70 px past his front and hits for 3', fault: { over: { bulwark: { slam: { depth: 70, dmg: 3 } } } } },
+]);
+
+// 19j. the masher is not both faster and safe (P3): its median clear time is not under careful's unless it takes at least twice careful's
+// median hits, AND it dies in at least 1 run in 4 (the strict reading: the deaths are asserted whether or not it is faster)
+function masherCheck(fault) {
+  const f = fault || {}, c = fights('mixed', 'careful', f), m = fights('mixed', 'masher', f);
+  const ttk = (rs) => median(rs.filter((r) => r.cleared).map((r) => r.ttk)), ct = ttk(c), mt = ttk(m), ch = median(c.map((r) => r.hitsTaken)), mh = median(m.map((r) => r.hitsTaken)), dead = m.filter((r) => r.dead).length;
+  const said = `masher median clear ${mt.toFixed(1)} s against careful ${ct.toFixed(1)} s, median hits ${mh} against ${ch}, dead ${dead} of ${BAR_SEEDS}`;
+  need(!(mt < ct) || mh >= 2 * ch, `the masher is faster and takes under twice careful's hits: ${said}`);
+  need(dead >= BAR_SEEDS / 4, `the masher dies in under 1 run in 4: ${said}`);
+  return said;
+}
+group('masher', masherCheck, [
+  { name: 'Bram with 30 health (the masher never dies)', fault: { loadout: { hp: 30 } } },
+], { xfail: 'P6' });
 
 // 19h. mashing the roll is immune at most 40% of the time. Measured over a minute: at the contract (11 immune in a 28-tick period, 39.3%) the old
 // 600-tick window ended just after an immune burst and read 40.3%, a window edge, not the rule
