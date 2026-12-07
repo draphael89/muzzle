@@ -178,10 +178,13 @@ const TRAVEL_PLANTS = {
   // the Hollow left open before its fight: his feet at the barricade leave the room with the notice still up
   'open-early': `(()=>{__game.scene.sim.canLeave=true; return 1})()`,
 };
-/** a walker for S.auto: to each waypoint in turn (within 5 px), then on along `then`; never fires */
-const WALK_JS = (pts, then) => `(()=>{const P=${JSON.stringify(pts)}, T=${JSON.stringify(then)}; let k=0; __game.scene.auto=(sim)=>{const p=sim.player; let mx=T[0], my=T[1];
+/** a walker for S.auto: to each waypoint in turn (within 5 px), then on along `then`; never fires. It walks straight at the waypoint, so a
+ *  corner of the oak's roots can hold it: stuck for 12 ticks short of a waypoint it backs off for 45 (south, then west, east, north) and tries again */
+const WALK_JS = (pts, then) => `(()=>{const P=${JSON.stringify(pts)}, T=${JSON.stringify(then)}, ESC=[[0,1],[-1,0],[1,0],[0,-1]]; let k=0, lx=-1, ly=-1, still=0, esc=0, tries=0; __game.scene.auto=(sim)=>{const p=sim.player; let mx=T[0], my=T[1];
   while (k<P.length && Math.abs(P[k][0]-p.x)<5 && Math.abs(P[k][1]-p.y)<5) k++;
-  if (k<P.length) { const dx=P[k][0]-p.x, dy=P[k][1]-p.y; mx=Math.abs(dx)<2?0:Math.sign(dx); my=Math.abs(dy)<2?0:Math.sign(dy); }
+  if (k<P.length) { const dx=P[k][0]-p.x, dy=P[k][1]-p.y; mx=Math.abs(dx)<2?0:Math.sign(dx); my=Math.abs(dy)<2?0:Math.sign(dy);
+    still = Math.abs(p.x-lx)+Math.abs(p.y-ly) < 0.2 ? still+1 : 0; lx=p.x; ly=p.y; if (still>=12 && esc<=0) { esc=45; still=0; tries++; }
+    if (esc>0) { esc--; const e=ESC[(tries-1)%4]; mx=e[0]; my=e[1]; } }
   return {mx,my,ax:p.x+mx*60,ay:p.y-18+my*60,fire:false,swing:false,roll:false,shove:false,interact:false,fireHeld:false,swingHeld:false}; }; return 1})()`;
 async function travel() {
   if (argv.includes('--prove')) {
@@ -195,7 +198,7 @@ async function travel() {
 }
 async function travelRun(plant) {
   const h = await launch(), log = {}, st = (p) => p.eval('__game.state()'), J = JSON.stringify;
-  const run = async (p, n, done, what) => { for (let k = 0; k < n; k++) { await p.eval('__game.step(30)'); const s = await st(p); if (done(s)) return s; } throw new Error(what + ` (${n * 30} ticks)`); };
+  const run = async (p, n, done, what) => { let s = null; for (let k = 0; k < n; k++) { await p.eval('__game.step(30)'); s = await st(p); if (done(s)) return s; } throw new Error(what + ` (${n * 30} ticks; he is at ${s && s.hero ? Math.round(s.hero.x) + ', ' + Math.round(s.hero.y) : '?'} in ${s ? s.scene : '?'})`); };
   try {
     const p = await h.open('/index.html?seed=1&paused=1'); await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
     // 0. before the fight the lane is shut: he walks to the barricade and stays in the Hollow

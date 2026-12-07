@@ -15,6 +15,7 @@ export function makeEnemy() {
     flash: 0, stop: 0, stopAt: -99, aimX: 0, aimY: 0, aimA: 0, lockTick: 0, locked: false, id: 0, gen: 0, fixed: false, token: '', side: 1, stunT: 0,
     hitBy: 0, shoveBy: 0, shoveWall: 0, powderShot: 0, powderShotN: 0, burnT: 0, teleSeen: 0, kbX: 0, kbY: 0, kbPx: 0, kbN: 0, kbT: 0,
     crowd: 0, crowded: false, volT: 0, // crowd: move ticks in a row with Bram inside keepMin; crowded: this plant came from crowding; volT: ticks since the volley while it holds the token
+    work: 0, wakeAt: -1, /* work: 1 at his work and unaware, 2 noticing Bram (atWork); wakeAt: the tick he notices, -1 not called */
     face: 0, oil: 0, vx0: 0, vy0: 0, vx1: 0, vy1: 0, vaultCd: 0, blockPend: false, // blockPend: his shield met a swing this step (held in resolve) // face: the Bulwark's shield heading (radians); oil: px the Intern ran since his last drip; vx0..vy1: the Bailiff's vault from and to (feet)
   };
 }
@@ -52,6 +53,7 @@ export function stepEnemies(sim) {
       if (K.dieTicks ? e.t >= K.dieTicks : e.t > clipLen(K, 'die')) { if (K.dieTicks) setAnim(e.anim, 'die', e.t); e.alive = false; continue; }
       setAnim(e.anim, 'die', e.t); continue;
     }
+    if (e.work) { atWork(sim, i, e); continue; }
     if (e.kind === 'surveyor') surveyor(sim, i, e);
     else if (e.kind === 'bulwark') bulwark(sim, i, e);
     else if (e.kind === 'intern') intern(sim, i, e);
@@ -59,6 +61,41 @@ export function stepEnemies(sim) {
     else { e.t++; setAnim(e.anim, 'idle', e.t); }
   }
   separate(sim);
+}
+
+/**
+ * A crew member at his work (room.crew[i].work): he does not fight until he notices Bram. The first notices when Bram comes within
+ * sim.work.wakeR px of him, when one of them is struck or powdered, or sim.work.wakeAfter ticks after Bram walked in; the rest are told
+ * down the line (shout). Noticing takes sim.work.notice ticks (enemy_wake: he turns to Bram), then his own AI begins from `move`.
+ */
+function atWork(sim, i, e) {
+  const W = sim.C.sim.work, p = sim.player;
+  e.t++; loopAnim(e.anim, 'idle');
+  if (e.work === 1) {
+    if (e.wakeAt < 0 && !p.dead) {
+      if (dist2(e.x, e.y, p.x, p.y) < W.wakeR * W.wakeR || e.hp < e.maxHp || e.powder > 0) shout(sim, i); // he saw Bram, or felt him
+      else if ((W.hears && sim.fight.heard >= 0) || sim.tick - sim.fight.tick >= W.wakeAfter) shout(sim, nearestAtWork(sim, p.x, p.y)); // the gun, a death, or time: the one nearest Bram looks up first
+    }
+    if (e.wakeAt >= 0 && sim.tick >= e.wakeAt) { e.work = 2; e.t = 0; e.face = datan2(p.y - e.y, p.x - e.x); e.facing = facing8(e.face); emit(sim, 'enemy_wake', e.x, e.y, e.face, W.notice, 0, 0, i, e.kind); }
+    return;
+  }
+  if (e.t >= W.notice) { e.work = 0; e.wakeAt = -1; setState(sim, i, e, 'move'); }
+}
+/** the index of the crew member at work nearest x,y (one is: the caller is at work) */
+function nearestAtWork(sim, x, y) {
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < sim.enemies.length; i++) { const e = sim.enemies[i]; if (!e.alive || e.work !== 1 || e.state === 'die') continue; const d = dist2(e.x, e.y, x, y); if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+/** one of the crew has seen him: he notices now, the others one after another, sim.work.pass ticks apart in order of distance from him */
+function shout(sim, first) {
+  const W = sim.C.sim.work, E = sim.enemies, a = E[first];
+  for (let i = 0; i < E.length; i++) {
+    const e = E[i]; if (!e.alive || e.work !== 1 || e.wakeAt >= 0 || e.state === 'die') continue;
+    const d = dist2(e.x, e.y, a.x, a.y); let rank = 0; // his place in the line: how many of the crew at work stand nearer the first (no list is built)
+    for (let j = 0; j < E.length; j++) { const o = E[j]; if (j === i || !o.alive || o.work !== 1 || o.state === 'die') continue; const dj = dist2(o.x, o.y, a.x, a.y); if (dj < d || (dj === d && j < i)) rank++; }
+    e.wakeAt = sim.tick + rank * W.pass;
+  }
 }
 
 function surveyor(sim, i, e) {

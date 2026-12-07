@@ -28,6 +28,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   const actors = [];
   const inp = { mx: 0, my: 0, ax: null, ay: null, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false };
   const animated = (painted && painted.animated) || [], fringe = painted && painted.sprites ? painted.sprites.filter((r) => r.cells && r.cells.length) : [];
+  const gate = painted && painted.sprites ? painted.sprites.find((r) => r.states) || null : null; // the Authority's barricade: shut, its notice torn, broken open
   const ambient = painted && painted.emitters && painted.emitters.length ? createAmbient({ seed, emitters: painted.emitters }).warm() : null;
   let kickT = 99, hurtT = 99, idleT = 0, parrySwing = -1;
 
@@ -40,6 +41,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   /** the room's own moving things, on the sim's clock: reeds, the hearth's flame, the stake's ribbon; and grass fringes that are gone */
   function showRoom() {
     for (let i = 0; i < animated.length; i++) { const r = animated[i]; r.buf = r.anim.bufs[celAt(r.anim, sim.tick + 1 + i * 7)]; }
+    if (gate) gate.buf = sim.canLeave ? gate.states.open : sim.fight.on ? gate.states.torn : gate.states.shut; // the notice comes down with the fight; the planks when it is won
     if ((sim.tick & 3) === 0) { // a fringe stands while any of its grass does (the renderer hides a record whose one `cell` is cut, ash or alight)
       const st = sim.grid.state;
       for (let i = 0; i < fringe.length; i++) { const r = fringe[i], c = r.cells; let live = -1; for (let k = 0; k < c.length; k++) if (st[c[k]] === 0 || st[c[k]] === 3) { live = c[k]; break; } r.cell = live >= 0 ? live : c[0]; }

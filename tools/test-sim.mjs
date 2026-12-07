@@ -1264,6 +1264,15 @@ function noticeCheck(fault) {
     for (const q of room.props.filter((r) => r.type === 'dummy' || r.type === 'pitcher')) { p.x = q.x; p.y = q.y + 12; const e2 = sim.step({ ...NO_INPUT, interact: true }); need(!e2.some((e) => e.type === 'interact' && e.k === q.type), `E still reaches the ${q.type}`); }
     out.push(`crew ${arr.map((a) => a.kind + '@' + (a.tick - t0)).join(' ')}`);
   }
+  { // Bram stays at the planks where he tore it: the first of the crew does not step in on top of him
+    const room = hollowRoom(true), sim = createSim({ seed: 1, room, content: f.over }); if (f.patch) f.patch(sim); const p = sim.player, R = ref.sim.arriveClear;
+    tear(sim); const px = p.x, py = p.y; let first = null;
+    for (let k = 0; k < 120 && !first; k++) { p.x = px; p.y = py; sim.step(NO_INPUT); first = sim.enemies.find((e) => e.alive && e.kind !== 'dummy') || null; }
+    need(first, 'nobody came in 120 ticks with Bram at the planks'); const d = Math.hypot(first.x - px, first.y - py);
+    need(d >= R - 1, `the ${first.kind} stepped in ${d.toFixed(1)} px from Bram, nearer than ${R}`); need(sim.walkable(first.x, first.y), `the ${first.kind} stepped in off open ground at (${first.x}, ${first.y})`);
+    need(sim.tick - sim.fight.tick >= 30, `the first of the crew came ${sim.tick - sim.fight.tick} ticks after the notice: no beat to step back`);
+    out.push(`Bram at the planks: the ${first.kind} steps in ${d.toFixed(0)} px off, ${sim.tick - sim.fight.tick} ticks after`);
+  }
   for (const seed of [1, 2, 3]) { // then an idle Bram is dead within a minute
     const room = hollowRoom(true), sim = createSim({ seed, room, content: f.over }); if (f.patch) f.patch(sim); const p = sim.player;
     tear(sim); p.x = HOLLOW_SPAWN.x; p.y = HOLLOW_SPAWN.y; let k = 0; for (; k < 3600 && !p.dead; k++) sim.step(NO_INPUT);
@@ -1276,6 +1285,7 @@ group('the notice', noticeCheck, [
   { name: 'E reaches only 20 px', fault: { over: { sim: { interactR: 20 } } } },
   { name: 'the crew never comes (room.crew empty)', fault: { patch: (sim) => { sim.room.crew = []; } } },
   { name: 'the crew all at once', fault: { patch: (sim) => { for (const c of sim.room.crew || []) c.delay = 0; } } },
+  { name: 'the boar steps in on top of Bram', fault: { over: { sim: { arriveClear: 0 } } } },
   { name: 'the dummy stays in the fight', fault: { patch: (sim) => wrapStep(sim, (s) => { const d = s.dummy && s.enemies[s.dummy.enemy]; if (d && s.fight && s.fight.on) d.alive = true; }) } },
 ]);
 
@@ -1624,6 +1634,76 @@ group('thrown', thrownCheck, [
   { name: 'a blast leaves its dead where they stood (the rule before)', fault: { over: { feel: { hits: { kill: { blastKnock: 0 } } } } } },
   { name: 'a shot leaves its dead where it stood (the rule before)', fault: { over: { feel: { hits: { kill: { shotKnock: 0 } } } } } },
   { name: 'no hold before the throw', fault: { over: { feel: { hits: { kill: { farStop: 0 } } } } } },
+]);
+
+// 20h. at work: a crew the room marks `work` is found at its work and does not fight until one of them notices Bram: he comes within
+// sim.work.wakeR px, one of them is struck or powdered, or sim.work.wakeAfter ticks pass. The first tells the rest down the line,
+// sim.work.pass ticks apart in order of distance from him; noticing takes sim.work.notice ticks (enemy_wake), then each one's own AI
+function atWorkCheck(fault) {
+  const f = fault || {}, out = [], AT = [[300, 160], [340, 176], [430, 150]];
+  const make = () => {
+    const room = openRoom(); room.crew = AT.map(([x, y], k) => ({ kind: k === 1 ? 'bailiff' : 'surveyor', at: [x, y], x, y, delay: 0, work: f.noWork ? false : true, face: 4 }));
+    const sim = mk(f.over, { room }), p = sim.player; p.x = 80; p.y = 160; sim.startFight(); return sim;
+  };
+  const W = ref.sim.work, HOSTILE = { enemy_tell: 1, enemy_lock: 1, enemy_fire: 1, enemy_warn: 1, player_hurt: 1 };
+  { // unseen: nobody turns, moves or attacks
+    const sim = make(); let bad = '';
+    for (let k = 1; k <= 150; k++) for (const q of sim.step({ ...NO_INPUT })) if (HOSTILE[q.type] || q.type === 'enemy_wake') bad = bad || q.type + ' at ' + k;
+    const E = sim.enemies.filter((e) => e.alive); eq(E.length, 3, 'the crew is there');
+    need(!bad, `a crew at its work, 220 px from Bram and unseen: ${bad}`);
+    E.forEach((e, k) => { eq(e.work, 1, 'work'); eq(e.facing, 4, 'turned to his work'); need(Math.abs(e.x - AT[k][0]) < 0.5 && Math.abs(e.y - AT[k][1]) < 0.5, `one of the crew left his work unseen: ${e.x.toFixed(1)},${e.y.toFixed(1)}`); });
+    out.push('unseen for 150 ticks: at their work');
+  }
+  { // Bram walks up: the nearest notices at wakeR, the others down the line
+    const sim = make(), p = sim.player, wake = new Map(); let d0 = -1;
+    for (let k = 1; k <= 260 && wake.size < 3; k++) for (const q of sim.step({ ...NO_INPUT, mx: 1 })) if (q.type === 'enemy_wake') { if (!wake.size) d0 = Math.hypot(p.x - q.x, p.y - q.y); wake.set(q.id, { tick: q.tick, n: q.n, x: q.x }); }
+    eq(wake.size, 3, 'how many of the crew noticed Bram walking up'); const first = [...wake.keys()][0], t0 = wake.get(first).tick;
+    need(Math.abs(wake.get(first).x - AT[0][0]) < 1, 'the first to notice was not the nearest'); need(d0 <= W.wakeR && d0 > W.wakeR - 6, `the nearest noticed Bram at ${d0.toFixed(1)} px, not ${W.wakeR}`);
+    const order = [...wake.values()].map((w) => w.tick - t0); eq(order.join(), [0, W.pass, 2 * W.pass].join(), 'ticks from the first notice to each (down the line)');
+    for (const w of wake.values()) eq(w.n, W.notice, 'enemy_wake.n');
+    const e0 = sim.enemies[first]; need(e0.work === 0 || sim.tick - t0 < W.notice, 'still at work after his notice ran out');
+    for (let k = 0; k < W.notice + 2 * W.pass + 2; k++) sim.step({ ...NO_INPUT });
+    for (const e of sim.enemies) if (e.alive) { eq(e.work, 0, 'work after the notice'); need(e.state !== 'idle', 'state after the notice'); }
+    out.push(`Bram at ${d0.toFixed(0)} px: the nearest, then +${W.pass} and +${2 * W.pass}`);
+  }
+  { // the notice takes its ticks: he stands turned to Bram and does nothing for W.notice
+    const sim = make(), p = sim.player; p.x = AT[0][0] - 60; let t0 = -1, tEnd = -1;
+    for (let k = 1; k <= 80 && tEnd < 0; k++) { for (const q of sim.step({ ...NO_INPUT })) if (q.type === 'enemy_wake' && t0 < 0) t0 = q.tick; if (t0 >= 0 && sim.enemies[0].work === 0) tEnd = sim.tick; }
+    need(t0 >= 0 && tEnd >= 0, 'never noticed Bram 60 px away'); eq(tEnd - t0, W.notice, 'ticks from the notice to his own AI');
+    out.push(`the notice holds ${W.notice}`);
+  }
+  { // one is powdered from afar: he notices at once
+    const sim = make(); sim.step({ ...NO_INPUT }); sim.step({ ...NO_INPUT }); const far = sim.enemies.findIndex((e) => e.alive && Math.abs(e.x - AT[2][0]) < 1); sim.enemies[far].powder = 1; let who = -1;
+    for (let k = 1; k <= 3 && who < 0; k++) for (const q of sim.step({ ...NO_INPUT })) if (q.type === 'enemy_wake' && who < 0) who = q.id;
+    eq(who, far, 'who notices first when the far one is powdered'); out.push('struck: he notices');
+  }
+  { // the gun goes off across the room, at nothing: the one nearest Bram looks up on that tick, the rest down the line
+    const sim = make(), p = sim.player, wake = []; sim.step({ ...NO_INPUT }); let tf = -1;
+    for (let k = 1; k <= 40; k++) for (const q of sim.step({ ...NO_INPUT, fire: k === 1, ax: p.x - 60, ay: p.y - LIFT })) { if (q.type === 'fire') tf = q.tick; if (q.type === 'enemy_wake') wake.push({ t: q.tick, x: q.x }); }
+    need(tf >= 0, 'the gun never fired'); eq(wake.length, 3, 'how many of a crew at its work looked up at a shot fired away from them');
+    need(Math.abs(wake[0].x - AT[0][0]) < 1, 'the first to look up at the shot was not the one nearest Bram'); eq(wake.map((w) => w.t - tf).join(), [0, W.pass, 2 * W.pass].join(), 'ticks from the shot to each');
+    out.push('the gun: they look up');
+  }
+  { // one of them dies without a sound from Bram: the others look up
+    const sim = make(), wake = []; sim.step({ ...NO_INPUT }); const far = sim.enemies.findIndex((e) => e.alive && Math.abs(e.x - AT[2][0]) < 1), td = sim.tick + 1;
+    killEnemy(sim, far, 0, false);
+    for (let k = 1; k <= 30; k++) for (const q of sim.step({ ...NO_INPUT })) if (q.type === 'enemy_wake') wake.push(q.tick);
+    eq(wake.length, 2, 'how many of the crew looked up when one of them died'); need(wake[0] - td <= 1, `the first looked up ${wake[0] - td} ticks after the death`);
+    out.push('a death: they look up');
+  }
+  { // nobody comes near: they look up by themselves after wakeAfter
+    const sim = make(); let t = -1; const tf = sim.fight.tick;
+    for (let k = 1; k <= W.wakeAfter + 20 && t < 0; k++) for (const q of sim.step({ ...NO_INPUT })) if (q.type === 'enemy_wake' && t < 0) t = q.tick;
+    eq(t - tf, W.wakeAfter, 'ticks after the fight began at which an unseen crew looks up'); out.push(`unseen: they look up after ${W.wakeAfter}`);
+  }
+  return out.join('; ');
+}
+group('at work', atWorkCheck, [
+  { name: 'the crew fights from the first tick (the rule before)', fault: { noWork: true } },
+  { name: 'Bram is never noticed by coming near', fault: { over: { sim: { work: { wakeR: 0 } } } } },
+  { name: 'the whole crew turns on the same tick', fault: { over: { sim: { work: { pass: 0 } } } } },
+  { name: 'no notice: his AI begins the tick he sees Bram', fault: { over: { sim: { work: { notice: 0 } } } } },
+  { name: 'a deaf crew: the gun and a death go unnoticed', fault: { over: { sim: { work: { hears: false } } } } },
 ]);
 
 // =====================================================================================================================

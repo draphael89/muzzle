@@ -76,7 +76,9 @@ export const FEATURES = Object.freeze({
     P([[56, 176], [92, 168], [124, 180], [132, 204], [114, 222], [80, 226], [54, 210]]), // at the foot of the dead crown
   ],
   yard: P([[300, 212], [372, 196], [470, 198], [560, 214], [590, 280], [560, 322], [450, 326], [360, 324], [322, 300], [314, 250]]), // the open working ground: nothing is dressed on it
-  crew: [{ kind: 'surveyor', at: [354, 228] }, { kind: 'surveyor', at: [502, 268] }, { kind: 'bailiff', at: [214, 318] }, { kind: 'bulwark', at: [538, 160] }, { kind: 'intern', at: [318, 258] }],
+  // the crew at its work, each turned to it (face: 0 S .. 4 N .. 6 W): one Surveyor at the last stake reading the standing tree, one sighting
+  // west along the line, the hound at the camp table, the boar at the stack, the Intern minding the kettle
+  crew: [{ kind: 'surveyor', at: [354, 228], face: 5 }, { kind: 'surveyor', at: [502, 268], face: 6 }, { kind: 'bailiff', at: [214, 318], face: 3 }, { kind: 'bulwark', at: [538, 160], face: 4 }, { kind: 'intern', at: [318, 258], face: 0 }],
 });
 
 /** the survey stakes, a toward b, paced out by hand: roughly even, each a step long or short and a hand off the line (b is the last) */
@@ -265,8 +267,9 @@ export function timberline() {
   }
   r.spawn = { x: 400, y: 350 };
   r.exits.push({ x: 376, y: 362, w: 48, h: 6, to: 'hollow' }, { x: 624, y: f.gate.y0 + 4, w: 16, h: f.gate.y1 - f.gate.y0 - 8, to: 'yard' });
-  // at: where each stands at work (the painter and the checks read it); x, y, delay: the same place in the sim's words (all five are there when he arrives)
-  r.crew = f.crew.map((c) => ({ kind: c.kind, at: [c.at[0], c.at[1]], x: c.at[0], y: c.at[1], delay: 0 }));
+  // at: where each stands at work (the painter and the checks read it); x, y, delay: the same place in the sim's words (all five are there when he
+  // arrives); work, face: they are found at their work, turned to it, and do not fight until one of them notices Bram (the sim's rule sim.work)
+  r.crew = f.crew.map((c) => ({ kind: c.kind, at: [c.at[0], c.at[1]], x: c.at[0], y: c.at[1], delay: 0, work: true, face: c.face }));
   r.props.push(
     { type: 'tent', x: f.tent.x, y: f.tent.y }, { type: 'table', x: f.table.x, y: f.table.y }, { type: 'kettle', x: f.kettle.x, y: f.kettle.y },
     { type: 'sawpit', x: f.sawpit.x, y: f.sawpit.y }, { type: 'stack', x: f.stack.x, y: f.stack.y }, { type: 'tree', x: f.tree.x, y: f.tree.y },

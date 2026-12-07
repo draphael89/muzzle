@@ -60,6 +60,7 @@ export const EVENTS = {
   enemy_hurt: 'an enemy lost health. id, n = damage, d = health left, k = feel, x,y',
   enemy_stun: 'an enemy was stunned. id, n = ticks',
   enemy_die: 'an enemy died. id, k = kind, x,y, dir = blow direction',
+  enemy_wake: 'one of a crew found at its work has noticed Bram and turns to him. id, k = kind, x,y = his feet, dir = toward Bram, n = ticks before his own AI begins',
   prop_hit: 'the dummy was struck. id, n = damage, r = damage in its window (3 s)',
   pitch: 'the pitcher threw an orb. x,y, dir',
   // world

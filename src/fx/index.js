@@ -11,7 +11,7 @@ import { Rng, rnd } from '../core/rng.js';
 import { R } from '../art/palette.js';
 import { TAU, PI, dcos, dsin, datan2 } from '../core/math.js';
 import { Pool } from './pool.js';
-import { BURR, BURR_POP, BALL, BALL_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT, PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, WISP } from './cels.js';
+import { BURR, BURR_POP, BALL, BALL_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, NOTICE, PAPER, SHEET, CLIP, LEAF, PETAL, ASHBIT, PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, WISP } from './cels.js';
 import { FLASH, dirIndex, celAt, LIFE as MUZZLE_LIFE } from './muzzle.js';
 import { brokenRing, strokeArc, bars, hitStar, dir16, HIT_LIFE } from './paint.js';
 import { tileAtPx, blocksShot } from '../game/grid.js';
@@ -30,14 +30,15 @@ export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32,
 const INK_UP = { surveyor: 20, bulwark: 15, bailiff: 16, intern: 12, dummy: 14 };
 const FLASH_T = { light: 3, third: 4, shove: 5, pellet: 2, burn: 2, blast: 2, detonation: 4, parry: 3, kill: 4, slug: 4, test: 2 };
 /** px from an enemy's feet to the top of its head, until the foes art exports a socket (NOT WIRED) */
-const HEAD = { surveyor: 42, dummy: 30, pitcher: 26 };
+const HEAD = { surveyor: 42, bulwark: 37, bailiff: 40, intern: 23, dummy: 30, pitcher: 26 }; // 3 px over each one's head socket (the animals took the default 32: marks sat 12 px over the Intern and inside the hound's head)
+const WAKE_SHOW = 26; // ticks the notice mark stands over one of a crew who has seen Bram (enemy_wake): his 18 of turning and 8 more
 const TALL = { surveyor: 44, bulwark: 34, bailiff: 36, intern: 30, dummy: 32, pitcher: 28 };
 const LIFT = 14; // chest height of shots, Bram's chest (src/content/player/bram.js chestLift)
 const RID = (n) => R[n];
 
 // bit kinds: lit tumbling debris (particles) with a cel set; the last cel is the resting one
-const BK = { PAPER: 0, CLIP: 1, LEAF: 2, PETAL: 3, ASH: 4, CASING: 5, DOT: 6 };
-const BCELS = [PAPER, CLIP, LEAF, PETAL, ASHBIT, CASING, null];
+const BK = { PAPER: 0, CLIP: 1, LEAF: 2, PETAL: 3, ASH: 4, CASING: 5, DOT: 6, SHEET: 7 };
+const BCELS = [PAPER, CLIP, LEAF, PETAL, ASHBIT, CASING, null, SHEET];
 // star kinds (cels at a place)
 const SK = { PARRY: 0, HIT: 1, HITBIG: 2, LENS: 3, LICK: 4, ORBPOP: 5, DIAPOP: 6, FLECK: 7, HURT: 8 };
 const SCELS = [PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, BURR_POP, BALL_POP, null, HIT_STAR_BIG];
@@ -109,7 +110,7 @@ class Fx {
     this.wt = 0; this.lastWS = -1; this.hurtT = 0; this.flashT = 0; this.flashL = 1; this.flashV = 0; this.flashB = 0; this.bloomT = -1; this.bloomX = 0; this.bloomY = 0;
     this.out.lights.length = 0; this.out.bloomRing = null; this.out.shake.x = this.out.shake.y = 0; this.out.flashBram = 0; this.out.particles.n = 0;
     const P = this.out.post; P.vignette = P.hurt = P.flash = P.danger = P.freezeTint = 0;
-    if (this.ne) { this.eFlash.fill(0); this.tellOn.fill(0); this.stunT.fill(0); this.numT.fill(-1); this.lockT.fill(0); this.pipT.fill(0); this.out.flash.fill(0); this.out.ink.fill(0); this.eNew.fill(0); }
+    if (this.ne) { this.eFlash.fill(0); this.tellOn.fill(0); this.stunT.fill(0); this.wakeT.fill(0); this.numT.fill(-1); this.lockT.fill(0); this.pipT.fill(0); this.out.flash.fill(0); this.out.ink.fill(0); this.eNew.fill(0); }
     this.out.inkBram = 0;
     if (this.ns) this.trId.fill(-1);
     this.burnN = 0; this.clusterN = 0; this.prevN = 0;
@@ -122,7 +123,7 @@ class Fx {
     const ne = sim.enemies ? sim.enemies.length : 0;
     if (ne !== this.ne) {
       this.ne = ne; this.eFlash = new Float32Array(ne); this.tellOn = new Uint8Array(ne); this.tellStart = new Float64Array(ne); this.tellLock = new Float64Array(ne); this.tellDir = new Float32Array(ne);
-      this.lockT = new Float32Array(ne); this.stunT = new Float32Array(ne); this.numT = new Float32Array(ne).fill(-1); this.numV = new Float32Array(ne); this.pipT = new Float32Array(ne); this.out.flash = new Float32Array(ne);
+      this.lockT = new Float32Array(ne); this.stunT = new Float32Array(ne); this.wakeT = new Float32Array(ne); this.numT = new Float32Array(ne).fill(-1); this.numV = new Float32Array(ne); this.pipT = new Float32Array(ne); this.out.flash = new Float32Array(ne);
       this.out.ink = new Uint8Array(ne); this.eNew = new Uint8Array(ne);
     }
     const ns = sim.shots ? sim.shots.length : 0, T = CAP.trail;
@@ -163,7 +164,7 @@ class Fx {
   ember(x, y, z) { const P = this.embers, i = P.spare((this.r(22, 46)) | 0); if (i < 0) return; P.x[i] = x; P.y[i] = y; P.z[i] = z; P.vx[i] = this.r(-0.18, 0.18); P.vz[i] = this.r(0.35, 0.8); }
   bit(kind, x, y, z, a, sp, vz, life) {
     const P = this.bits, i = P.take(life); P.kind[i] = kind; P.x[i] = x; P.y[i] = y; P.z[i] = z; P.vx[i] = dcos(a) * sp; P.vy[i] = dsin(a) * sp * 0.6; P.vz[i] = vz;
-    const light = kind === BK.PAPER || kind === BK.LEAF || kind === BK.PETAL || kind === BK.CLIP; P.g[i] = light ? 0.07 : 0.22; P.drag[i] = light ? 0.93 : 0.97;
+    const light = kind === BK.PAPER || kind === BK.LEAF || kind === BK.PETAL || kind === BK.CLIP || kind === BK.SHEET; P.g[i] = light ? 0.07 : 0.22; P.drag[i] = light ? 0.93 : 0.97;
     P.ph[i] = (this.rand() * 4) | 0; P.spin[i] = this.r(0.18, 0.4); P.flip[i] = this.rand() < 0.5 ? 1 : 0; return i;
   }
   /** a typed puff: kind (PK), layer 0 ground / 1 above actors, drift (vx, vy) that dies away, from cel c0, mirrored or not */
@@ -243,8 +244,14 @@ class Fx {
       case 'enemy_state': if (e.id >= 0 && e.id < this.ne && e.k !== 'aim') this.tellOn[e.id] = 0; break;
       case 'enemy_hurt': if (e.id >= 0 && e.id < this.ne) { const f = FLASH_T[e.k] || 2; if (f > this.eFlash[e.id]) this.eFlash[e.id] = f; if (e.k !== 'burn') this.eNew[e.id] = 1; } break;
       case 'enemy_stun': if (e.id >= 0 && e.id < this.ne) this.stunT[e.id] = e.n; break;
+      case 'notice_torn': { /* the Authority's notice comes off its planks: the sheet turns in the air and lies in the lane, scraps go with it, dust off the wood */
+        const s = this.bit(BK.SHEET, x - 3, y + 3, 22, 1.95, 0.85, 0.75, 1500); this.bits.spin[s] = 0.11; this.bits.ph[s] = 0; this.bits.flip[s] = 0;
+        for (let k = 0; k < 6; k++) this.bit(BK.PAPER, x + this.r(-9, 7), y + 2, this.r(14, 26), 1.5 + this.r(-1.1, 1.1), this.r(0.6, 1.9), this.r(0.3, 1.3), (this.r(90, 150)) | 0);
+        this.puffAt(PK.S, 1, x - 8, y - 16, -0.2, -0.1, 0); this.puffAt(PK.S, 1, x + 6, y - 20, 0.2, -0.1, 3); break;
+      }
+      case 'enemy_wake': if (e.id >= 0 && e.id < this.ne) this.wakeT[e.id] = WAKE_SHOW; break; /* the notice mark over his head (drawn with the stars) */
       case 'enemy_die': {
-        if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 0; this.stunT[e.id] = 0; }
+        if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 0; this.stunT[e.id] = 0; this.wakeT[e.id] = 0; }
         for (let k = 0; k < 5; k++) this.bit(BK.PAPER, x + this.r(-4, 4), y, this.r(12, 26), d + this.r(-1.4, 1.4), this.r(0.8, 2.6), this.r(0.4, 1.6), (this.r(80, 120)) | 0);
         { const en = sim && sim.enemies && e.id >= 0 ? sim.enemies[e.id] : null; this.kill.add(this, x, y, d, e.k, en ? en.facing | 0 : 0, this.boom.covers(x, y - 12)); } // a white pop by rank, scraps along the killing hit and the figure's own pieces, which stay on the floor (kill.js)
         this.puffAt(PK.S, 1, x + (this.rand() < 0.5 ? -8 : 8), y - 18, 0, 0, 4); // one small puff off the shoulder: nothing sits over the body
@@ -297,7 +304,7 @@ class Fx {
     for (const p of this.pools) if (p !== this.kicks) p.age();
     this.ranks.step(sim); // r5-ranks
     this.gun.step(); // r5-gun
-    for (let i = 0; i < this.ne; i++) { if (this.eFlash[i] > 0) this.eFlash[i]--; if (this.lockT[i] > 0) this.lockT[i]--; if (this.stunT[i] > 0) this.stunT[i]--; if (this.pipT[i] > 0) this.pipT[i]--; if (this.numT[i] >= 0 && ++this.numT[i] > 48) this.numT[i] = -1; }
+    for (let i = 0; i < this.ne; i++) { if (this.eFlash[i] > 0) this.eFlash[i]--; if (this.lockT[i] > 0) this.lockT[i]--; if (this.stunT[i] > 0) this.stunT[i]--; if (this.wakeT[i] > 0) this.wakeT[i]--; if (this.pipT[i] > 0) this.pipT[i]--; if (this.numT[i] >= 0 && ++this.numT[i] > 48) this.numT[i] = -1; }
     if (this.bloomT >= 0 && ++this.bloomT > 84) this.bloomT = -1;
   }
 
@@ -630,6 +637,7 @@ class Fx {
         for (let k = 0; k < n; k++) { const px = Math.round(e.x - (n - 1) * 2.5 + k * 5), py = Math.round(head - 5 - (pop && k === n - 1 ? 1 : 0)); F.set('soot', 0, 0).hline(px - 1, px + 1, py).vline(px, py - 1, py + 1); F.set('soot', 1, 0).px(px, py); F.set('soot', 6, 0).px(px, py - 1); if (pop && k === n - 1) F.set('soot', 5, 0).px(px + 1, py - 1); }
       }
       if (this.stunT[i] > 0 && e.state !== 'die') { for (let k = 0; k < 3; k++) { const a = wt * 0.16 + (k / 3) * TAU; F.cel(STUN_STAR[((wt >> 3) + k) & 1], e.x + dcos(a) * 8, head - 2 + dsin(a) * 2.5); } }
+      if (this.wakeT[i] > 0 && e.state !== 'die') F.cel(NOTICE[0], e.x + 1, head - 7 - Math.min(4, (WAKE_SHOW - this.wakeT[i]) * 2)); /* it jumps up 4 px in two ticks and holds */
       if (this.numT[i] >= 0) this.drawNumber(F, this.numV[i], e.x, head - 4 - Math.min(10, this.numT[i] * 0.4), this.numT[i]);
     }
   }

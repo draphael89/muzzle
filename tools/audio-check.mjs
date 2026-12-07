@@ -104,7 +104,8 @@ function emittedTypes(extra = []) {
 }
 // the loop pass (7 December) added these events; src/audio is the audio agent's, so until engine.js handles each or lists it in SILENT
 // it waits here with its reason (a pending entry the engine has taken up, or src/game no longer emits, fails)
-const PENDING = {}; // audio round 3 gave notice_torn, fight_start and prop_leave their sounds: nothing waits
+// audio round 3 gave notice_torn, fight_start and prop_leave their sounds; enemy_wake came after it
+const PENDING = { enemy_wake: 'one of a crew at its work notices Bram (added 7 December, after audio round 3): it has no sound yet' };
 function eventCoverage(extra = []) {
   const types = emittedTypes(extra), fails = [];
   if (types.size < 40) fails.push({ rule: 'events', name: 'src/game', msg: `the scan found only ${types.size} emitted types; it is broken` });

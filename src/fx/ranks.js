@@ -40,7 +40,6 @@ export const IGNORED = {
   roll_end: 'nothing visible ends: the roll\'s dust was thrown at its start',
   hurt_grace: 'the fire\'s grace running out is told by audio and the HUD, not a world effect',
   interact: 'pressing E at a prop: the prop\'s own art and the UI answer it',
-  notice_torn: 'the notice torn off the barricade: the lead paints the notice and its tearing (P8); no fx yet',
   fight_start: 'the fight begins: the crew walking in is the actors\' art; no world effect',
   prop_leave: 'the dummy and the pitcher leave the yard: the lead draws them going; no kill effects by rule',
   exit: 'leaving the room: the shell\'s transition draws it',

@@ -104,7 +104,7 @@ emitted.
 | `interact` | (round 3) E pressed near a prop: the nearest whose centre is within `sim.interactR` (34) px of Bram's feet. id = index into `room.props`, k = prop type, x,y = prop centre. The pitcher switches itself on it |
 | `exit` | (round 3) Bram's feet entered an exit rect while `sim.canLeave`. Once on the step it becomes true, again only after he leaves it. id = index into `room.exits`, k = `to`, x,y = feet |
 | `notice_torn` | (the loop) E at the `barricade` prop tore the Authority's notice down. x,y = the prop, id = its index into `room.props`. `fight_start` follows on the same tick |
-| `fight_start` | (the loop) the fight is on: `room.safe` is false, `sim.fight = { on: true, tick }`, the dummy and the pitcher leave and the crew in `room.crew` arrives one at a time, 40 ticks apart. n = crew members due, x,y = the barricade. `sim.startFight()` does the same without the key |
+| `fight_start` | (the loop) the fight is on: `room.safe` is false, `sim.fight = { on: true, tick }`, the dummy and the pitcher leave and the crew in `room.crew` arrives one at a time, 40 ticks apart, the first 36 ticks after the notice (each at its `delay`); nobody steps in nearer Bram than `sim.arriveClear` px (the place moves away from him, and with no free ground he waits). n = crew members due, x,y = the barricade. `sim.startFight()` does the same without the key |
 | `prop_leave` | (the loop) a yard prop is out of the fight: no kill and none of a kill's effects. k = dummy/pitcher, x,y = where it stood, id = its index into `room.props` |
 | `player_die` | Bram reached 0 health. x,y |
 | `cloud` | a smoke cloud appeared. id = zone index, x,y, r = radius now, n = life, k = blunderbuss/surveyor |
@@ -134,6 +134,7 @@ emitted.
 | `enemy_hurt` | an enemy lost health. id, n = damage, d = health left, k = feel, x,y |
 | `enemy_stun` | an enemy was stunned. id, n = ticks |
 | `enemy_die` | an enemy died. id, k = kind, x,y, dir = blow direction |
+| `enemy_wake` | one of a crew found at its work has noticed Bram and turns to him. id, k = kind, x,y = his feet, dir = toward Bram, n = ticks before his own AI begins. A crew the room marks `work` (`room.crew[i].work`, `face`) stands at its work with `e.work = 1` and no AI until one of them notices: Bram within `sim.work.wakeR` px, a hit or powder on one of them, the gun fired or one of them dying anywhere in the room (`sim.fight.heard`), or `sim.work.wakeAfter` ticks. The rest follow `sim.work.pass` ticks apart in order of distance from the first |
 | `prop_hit` | the dummy was struck. id, n = damage, r = damage in its window (3 s) |
 | `pitch` | the pitcher threw an orb. x,y, dir |
 | `freeze` | the world holds. n = ticks, k = hurt/parry/last |

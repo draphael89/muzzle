@@ -142,7 +142,7 @@ export function killEnemy(sim, ei, dir, hand) {
   const e = sim.enemies[ei], K = sim.C.feel.hits.kill;
   releaseToken(sim, e);
   e.state = 'die'; e.t = 0; e.hp = 0; e.vx = e.vy = 0; e.kbT = e.kbN = 0; // powder stays for this step: a killing spark still sets it off
-  sim.alive--; sim.stats.kills++;
+  sim.alive--; sim.stats.kills++; sim.fight.heard = sim.tick; /* one of them going down is noticed by a crew at its work */
   emit(sim, 'enemy_die', e.x, e.y, dir, 0, 0, 0, ei, e.kind);
   emit(sim, 'enemy_state', e.x, e.y, 0, 0, 0, 0, ei, 'die');
   if (hand) { applyStop(sim, e, K.stop, always(sim, 'kill')); trauma(sim, K.trauma); e.flash = K.flash; setKnock(e, dir, K.knock, K.knockT); }

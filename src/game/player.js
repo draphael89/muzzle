@@ -191,6 +191,7 @@ function fire(sim, p) {
   spawnCloud(sim, mx + c * W.cloud.ahead, my + s * W.cloud.ahead, W.cloud.r0, W.cloud.r1, W.cloud.grow, W.cloud.life, 'blunderbuss');
   p.recoilT = 0; p.recoilN = W.recoil.ticks; p.recoilX = -c; p.recoilY = -s;
   emit(sim, 'fire', mx, my, p.aim, Math.floor(p.ammo / 3), W.pellets);
+  sim.fight.heard = sim.tick; /* the gun is heard across the room: a crew at its work looks up (enemies.js atWork) */
 }
 
 // --- shove ---

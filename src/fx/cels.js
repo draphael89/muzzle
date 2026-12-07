@@ -90,11 +90,20 @@ export const CASING = set(BG, 'c', ['HA', 'AI'], ['HAI'], ['H', 'A', 'I'], ['IA'
 // ---------------------------------------------------------------- stun stars (petal: butter yellow, never gold)
 const PG = { P: ['petal', 7, 160], p: ['petal', 6, 110], q: ['petal', 4, 40] };
 export const STUN_STAR = set(PG, 'c', ['.p.', 'pPp', '.p.'], ['p.p', '.P.', 'p.p']);
+/** the notice mark over one of a crew who has just seen Bram (enemy_wake): a stroke and a dot in the stars' butter yellow */
+export const NOTICE = set(PG, 'c', ['PP', 'PP', 'Pp', 'Pp', 'p.', '..', 'Pp', 'pq']);
 
 // ---------------------------------------------------------------- tumbling scraps (lit particles: drawn one pixel at a time)
 const MG = { W: ['paper', 7], w: ['paper', 6], v: ['paper', 4], n: ['paper', 2], k: ['soot', 3], '4': ['grass', 6], '5': ['grass', 5], '6': ['grass', 4], L: ['leaf', 6], l: ['leaf', 5], m: ['leaf', 3], J: ['jade', 6, 160], j: ['jade', 5, 120], h: ['jade', 3, 60], a: ['ash', 6], b: ['ash', 4], c: ['ash', 2] };
 /** paper scraps: a bureaucrat's forms. Tumbling cels, last = lying */
 export const PAPER = set(MG, 'c', ['wwW', 'vwk', 'nv.'], ['Wwwv'], ['w.', 'Wv', 'vn'], ['W', 'w', 'v'], ['.wW', 'kwv', 'vn.'], ['Wwwv', 'nvvn']);
+/** the Authority's notice, torn off its barricade (notice_torn): face on, turning, edge on, its blank back, and lying on the ground (last) */
+export const SHEET = set(MG, 'c',
+  ['.wwwwwwwwww.', 'wkkkkkkkkkkv', 'wwwwwwwwwwwv', 'wnnwnnnnnwwv', 'wwwwwwwwwwwv', 'wnnnnwnnnwwv', 'wwwwwwwwwwwv', 'wnnwnnnnnwwv', 'wwwwwwkkkwwv', 'wwwwwkkkkkwv', 'wwwwwwkkkwwv', 'wwwwwwwwwww.', '.www.wwwww..', '..w...ww....'],
+  ['..wwwww.', '.wkkkkkv', 'wwwwwwwv', 'wnnnnnwv', 'wwwwwwwv', 'wnnnwnwv', 'wwwwwwwv', 'wnnnnwwv', 'wwwkkwwv', 'wwkkkkwv', 'wwwwwww.', '.ww.www.', '..w..w..'],
+  ['.W.', 'Ww.', 'Wwv', '.wv', '.Wv', 'Wwv', 'Ww.', '.wv', '.Wv', '.w.', '..v'],
+  ['.wwwww..', 'vwwwwww.', 'vwwwwwww', 'vvwwwwww', 'vwwwwwww', 'vvwwwwww', 'vwwwwwww', 'vvwwwwww', 'vwwwwwww', '.vwwwwww', '.vvwwww.', '..v.ww..'],
+  ['.wwwwwwwwww.', 'wkkkkkkkkkwv', 'wnnnwnnnwwwv', 'wwwwwkkkwwwv', 'vwwwwwwwwwv.', '.vvv.vvvv...']);
 export const CLIP = set(MG, 'c', ['4', '5'], ['45'], ['5', '4'], ['54'], ['456']);
 export const LEAF = set(MG, 'c', ['.L', 'Lm'], ['Llm'], ['L.', 'lm'], ['lL'], ['Llm']);
 export const PETAL = set(MG, 'c', ['.J', 'Jh'], ['Jjh'], ['J.', 'jh'], ['jJ'], ['.jJ', 'hh.']);

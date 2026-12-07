@@ -13,6 +13,7 @@ function record(s, slot) {
   const anim = s.anim || null, buf = tag(s.buf) || tag(anim.cels[0]); if (anim) anim.cels.forEach(tag);
   return {
     id: s.id, kind: s.kind, buf, x: s.gx, y: s.gy, gy: s.gy, z: s.z | 0, flash: 0, dissolve: 0, cast: s.cast !== false, cell: s.cell === undefined ? -1 : s.cell, slot,
+    states: s.states ? { shut: tag(s.states.shut), torn: tag(s.states.torn), open: tag(s.states.open) } : null, /* the barricade's three pictures: the scene shows the one the sim's fight is at */
     tint: null, blob: null, see: false, cells: s.cells || null, anim: anim ? { loop: true, cels: anim.cels.map((_, i) => ({ hold: anim.hold[i] })), bufs: anim.cels } : null,
   };
 }

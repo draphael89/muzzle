@@ -128,10 +128,10 @@ for (const k of ['bram.idle', 'bram.run', 'bram.roll', 'bram.swing1', 'bram.swin
   p.x = bar.x; p.y = bar.y + 22; tick(); if (L.door !== 'row') fail(`door: at the barricade: want the [E] TEAR IT DOWN row, got "${L.door}"`);
   tick({ interact: true }); if (!sim.fight.on) fail('door: E at the barricade did not start the fight'); if (L.door) fail('door: the prompt stays after the notice is torn');
   if (H.actors.some((a) => a.kind === 'pitcher' || a.kind === 'dummy')) fail('door: the dummy or the pitcher is still drawn in the fight');
-  p.x = 280; p.y = 208; for (let k = 0; k < 130; k++) tick();
-  const crew = sim.enemies.filter((e) => e.alive).map((e) => e.kind).join(); if (crew !== 'bulwark,bailiff,intern,surveyor') fail('door: the crew in the room after 130 ticks: ' + crew);
+  const lastIn = Math.max(...sim.room.crew.map((c) => c.delay)) + 10; p.x = 280; p.y = 208; for (let k = 0; k < lastIn; k++) tick();
+  const crew = sim.enemies.filter((e) => e.alive).map((e) => e.kind).join(); if (crew !== 'bulwark,bailiff,intern,surveyor') fail(`door: the crew in the room after ${lastIn} ticks: ` + crew);
   const F = createHollow({ seed, fight: true }); if (!F.sim.fight.on || F.lesson || !F.banners || F.sim.room.safe) fail('createHollow({ fight }): the notice torn, no lesson, banners, lethal');
-  F.step(I); if (F.sim.alive !== 1) fail('createHollow({ fight }): the first of the crew arrives on tick 1');
+  { const d0 = F.sim.room.crew[0].delay; for (let k = 0; k < d0; k++) F.step(I); if (F.sim.alive !== 0) fail(`createHollow({ fight }): one of the crew is in before its delay (${d0})`); F.step(I); if (F.sim.alive !== 1) fail(`createHollow({ fight }): the first of the crew arrives on tick ${d0 + 1}`); }
   const C = createHollow({ seed, cast: ['intern'] }); if (C.sim.room.safe || C.sim.dummy || C.sim.pitcher || C.lesson || C.sim.alive !== 1) fail('createHollow({ cast }): a lethal room with the cast and no toys, no lesson');
   const T = createHollow({ seed, foes: 0, lesson: false }); if (!T.sim.room.safe || !T.sim.dummy || !T.sim.pitcher || T.banners || T.lesson || T.sim.fight.on) fail('createHollow({ foes: 0, lesson: false }): the tools\' yard as it was');
   console.log(`door: chevron, row, torn at tick ${sim.fight.tick}, crew ${crew}`);

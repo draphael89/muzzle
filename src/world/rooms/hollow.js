@@ -145,10 +145,12 @@ export function hollow() {
     { type: 'lantern', x: F.oak.lantern.x, y: F.oak.lantern.y }, { type: 'stake', x: F.stake.x, y: F.stake.y },
   );
   // the survey crew: who comes through the barricade once Bram tears the Authority's notice off it (E at the barricade), in order.
-  // delay: ticks after the notice; x, y: where each steps in, at the mouth of the lane just inside the barricade, on open ground and apart
+  // delay: ticks after the notice; x, y: where each steps in, at the mouth of the lane just inside the barricade, on open ground and apart.
+  // The first comes 36 ticks after the notice (the sheet is still falling and the drum has struck): Bram stands at the planks when he
+  // tears it, and the boar used to step in on the same tick 6 px from him
   r.crew = [
-    { kind: 'bulwark', delay: 0, x: 496, y: 60 }, { kind: 'bailiff', delay: 40, x: 474, y: 68 },
-    { kind: 'intern', delay: 80, x: 516, y: 68 }, { kind: 'surveyor', delay: 120, x: 490, y: 86 },
+    { kind: 'bulwark', delay: 36, x: 496, y: 60 }, { kind: 'bailiff', delay: 76, x: 474, y: 68 },
+    { kind: 'intern', delay: 116, x: 516, y: 68 }, { kind: 'surveyor', delay: 156, x: 490, y: 86 },
   ];
   return r;
 }
