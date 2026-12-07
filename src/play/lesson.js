@@ -50,7 +50,7 @@ export function createLesson(S) {
     if (L.orb && best <= CUE && best > NEAR) L.cue = true;
     const di = dummyId(), D = di >= 0 ? sim.enemies[di] : null;
     const pitcher = sim.pitcher && !sim.pitcher.gone ? sim.pitcher : null;
-    L.show = M.act < 0 ? (t > 40 ? 'move' : '') : M.parry < 0 && L.orb ? 'strike' : M.powder < 0 && D ? 'fire' : M.spark < 0 && D && D.powder > 0 ? 'spark' : M.free >= 0 && t - M.free < ROLL_SHOWN ? 'roll' : pitcher && near(pitcher.x, pitcher.y, 34) && M.act >= 0 ? 'switch' : '';
+    L.show = M.act < 0 ? (t > 40 ? 'move' : '') : M.parry < 0 && (L.orb || (L.blocked >= 0 && t - L.blocked < BLOCKED_SHOWN)) ? 'strike' : M.powder < 0 && D ? 'fire' : M.spark < 0 && D && D.powder > 0 ? 'spark' : M.free >= 0 && t - M.free < ROLL_SHOWN ? 'roll' : pitcher && near(pitcher.x, pitcher.y, 34) && M.act >= 0 ? 'switch' : '';
     L.target = (L.show === 'fire' || L.show === 'spark') && D ? D : null;
     const close = bar && near(bar.x, bar.y, TEAR_NEAR), done = M.free >= 0 && t - M.free >= ROLL_SHOWN;
     L.door = !bar || (sim.fight && sim.fight.on) || p.dead ? '' : close ? 'row' : done ? 'chevron' : '';
@@ -63,11 +63,13 @@ export function createLesson(S) {
     if (!L.show || p.dead) return;
     const bx = Math.round(p.x - cam.x), by = Math.round(p.y - cam.y), above = by - 56, y = above < 30 ? by + 10 : above, cx = Math.max(60, Math.min(vw - 60, bx));
     if (L.show === 'move') row(ui, MOVE, cx, y, ((t >> 4) & 3) === 0);
-    else if (L.show === 'strike') { row(ui, STRIKE, cx, y, L.cue && ((t >> 1) & 1) === 0 ? true : L.cue); if (L.blocked >= 0 && t - L.blocked < BLOCKED_SHOWN) row(ui, BLOCKED, cx, y + 14, false); }
+    else if (L.show === 'strike') row(ui, STRIKE, cx, y, L.cue && ((t >> 1) & 1) === 0 ? true : L.cue);
     else if (L.show === 'fire') row(ui, FIRE, cx, y, ((t >> 4) & 3) === 0);
     else if (L.show === 'spark') row(ui, SPARK, cx, y, ((t >> 4) & 3) === 0);
     else if (L.show === 'roll') row(ui, ROLL, cx, y, false);
     else if (L.show === 'switch') row(ui, SWITCH, Math.max(40, Math.min(vw - 40, Math.round(sim.pitcher.x - cam.x))), Math.round(sim.pitcher.y - cam.y) - 46, false);
+    /* a blocked orb says why, under the strike row (which stays up while it does) */
+    if (L.marks.parry < 0 && L.blocked >= 0 && t - L.blocked < BLOCKED_SHOWN) row(ui, BLOCKED, cx, y + 14, false);
     if (L.target) chevron(ui, Math.round(L.target.x - cam.x), Math.round(L.target.y - cam.y) - 44, t);
   };
   /** the door: drawn even while another row shows (it is at the barricade, not over Bram) */
