@@ -17,7 +17,7 @@ import { brokenRing, bars, hitStar, dir16, HIT_LIFE } from './paint.js';
 import { tileAtPx, blocksShot } from '../game/grid.js';
 import { Overlay } from './overlay.js';
 import { blastBody, blastRing, hr } from './blast.js';
-import { TONGUE } from './tongues.js';
+import { TONGUE, TONGUE_H } from './tongues.js';
 import { GUARD, GLOW, CLEAR, smokeCel, scorchKind, scorchDraw, hold, pass } from './smoke.js';
 import { Ranks } from './ranks.js'; // r5-ranks
 import { Gun } from './gun.js'; // r5-gun
@@ -29,6 +29,7 @@ export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32,
 const FLASH_T = { light: 3, third: 4, shove: 5, pellet: 2, burn: 2, blast: 2, detonation: 4, parry: 3, kill: 4, slug: 4, test: 2 };
 /** px from an enemy's feet to the top of its head, until the foes art exports a socket (NOT WIRED) */
 const HEAD = { surveyor: 42, dummy: 30, pitcher: 26 };
+const TALL = { surveyor: 44, bulwark: 34, bailiff: 36, intern: 30, dummy: 32, pitcher: 28 };
 const LIFT = 14; // chest height of shots, Bram's chest (src/content/player/bram.js chestLift)
 const RID = (n) => R[n];
 
@@ -75,6 +76,7 @@ class Fx {
     this.muzzles = new Pool(CAP.muzzles, 'x y d');
     this.kicks = new Pool(CAP.kicks, 'dx dy mag');
     this.tails = new Pool(CAP.tails, 'x y sz seed');
+    this.bodyBox = new Float32Array(96); this.bodyN = 0; /* the boxes of everything standing: x0, x1, y0, y1 */
     this.pools = [this.sparks, this.embers, this.bits, this.puffs, this.stars, this.rings, this.blasts, this.decals, this.muzzles, this.kicks, this.tails];
     this.gun = new Gun(seed, fault); // r5-gun
     this.scratch = new Overlay(144, 144); // the fireball is composed here, so hollowing it never cuts other effects
@@ -104,6 +106,7 @@ class Fx {
     if (this.ne) { this.eFlash.fill(0); this.tellOn.fill(0); this.stunT.fill(0); this.numT.fill(-1); this.lockT.fill(0); this.pipT.fill(0); this.out.flash.fill(0); }
     if (this.ns) this.trId.fill(-1);
     this.burnN = 0; this.clusterN = 0; this.prevN = 0;
+    this.bodyN = 0;
     if (this.gridN) { this.litAt.fill(0); this.prevB.fill(0); }
   }
 
@@ -360,7 +363,7 @@ class Fx {
       else if (k === SK.FLECK) this.cand(40, 'spark', S.x[i], S.y[i] + LIFT, LIFT, 12, 'glim', 6, 0.5 * f, 0);
       else if (k === SK.LICK) this.cand(45, 'flame', S.x[i], S.y[i], 4, 24, 'flame', 6, 0.6 * f, 0.5);
     }
-    for (let c = 0; c < this.clusterN; c++) { const n = this.clN[c]; this.cand(60 + Math.min(20, n), 'fire', this.clX[c], this.clY[c], 6, 26 + Math.min(44, n * 1.6), 'flame', 5, 0.55 + Math.min(1, n / 18) * 0.8, 1); }
+    for (let c = 0; c < this.clusterN; c++) { const n = this.clN[c]; this.cand(60 + Math.min(20, n), 'fire', this.clX[c], this.clY[c], 6, 22 + Math.min(26, n), 'flame', 5, 0.3 + Math.min(1, n / 18) * 0.3, 1); }
     this.ranks.lights(sim); // r5-ranks
     if (this.bloomT >= 0) this.cand(120, 'bloom', this.bloomX, this.bloomY, 8, Math.max(12, this.ring.r), 'jade', 5, 1.2 * (1 - this.bloomT / 85), 0);
     const SH = sim.shots;
@@ -395,7 +398,7 @@ class Fx {
     this.drawPuffs(G, F, 0);
     this.drawBits(P, F);
     this.drawFireGround(G, sim);
-    this.drawFireTongues(F, sim);
+    this.drawFireTongues(F, sim, G);
     this.drawEmbers(F);
     this.drawPuffs(G, F, 1);
     this.drawBlasts(F, 3, sim); // r5-boom
@@ -480,24 +483,37 @@ class Fx {
       const i = cy * cw + cx; if (st[i] < BURN) continue; const bx = cx * 4, by = cy * 4, h = cellHash(i);
       if (this.fault === 'cells') { G.set('flame', 3, 60).rect(bx, by, 4, 4); continue; }
       if (this.fault === 'checker') { G.set('flame', 1, 30).rect(bx, by, 4, 4); for (let q = 0; q < 3; q++) { const v = (h >>> (q * 5)) & 15; G.set('flame', (v & 1) ? 5 : 3, 130).px(bx + (v & 3), by + (v >> 2)); } continue; }
-      const age = wt - this.litAt[i], k = age < 30 ? 2 : age < 70 || (h & 1) ? 1 : 0;
+      /* embers: a 2 px coal on one cell in three, a single hot pixel on another third, less as it cools. Two specks on every young cell was confetti over the char */
+      const age = wt - this.litAt[i], roll = (h >>> 16) % 6, k = age < 40 ? (roll < 4 ? 1 : 0) : roll < 2 ? 1 : 0;
       if (age > 30 && (h >>> 27) < 9) { G.set('soot', (h >>> 29) & 1 ? 5 : 6, 0).px(bx + ((h >>> 11) & 3), by + 3); if (age > 60 && (h & 2)) G.px(bx + ((h >>> 14) & 3), by + 1); } // charred stubble: grounds the tongues on straw
       for (let q = 0; q < k; q++) {
         const v = (h >>> (q * 6 + 3)) & 15; if (((wt >> 3) + q + (h >>> 22)) % 4 === 0) continue;
-        G.set('flame', age < 30 ? (q ? 3 : 4) : age < 70 ? 3 : 2, age < 30 ? 120 : 60).px(bx + (v & 3), by + (v >> 2));
+        G.set('flame', age < 30 ? (q ? 3 : 4) : age < 70 ? 3 : 2, age < 30 ? 120 : 60).px(bx + (v & 3), by + (v >> 2)); if (roll < 2) G.px(bx + (v & 3) + 1, by + (v >> 2));
       }
     }
   }
 
-  /** upright tongues standing on burning cells: tall at the leading edge, short and guttering behind, none on many cells; plus burnout tails and wisps */
-  drawFireTongues(F, sim) {
-    const g = sim.grid, wt = this.wt, T = this.tails;
+  /** the boxes of everything that stands (Bram and the living crew), for what must not be drawn over a body */
+  bodies(sim) {
+    let n = 0; const B = this.bodyBox, p = sim && sim.player, E = sim && sim.enemies;
+    if (p && p.alive !== false) { B[0] = p.x - 9; B[1] = p.x + 9; B[2] = p.y - 32; B[3] = p.y - 2; n = 1; }
+    if (E) for (let k = 0; k < E.length && n < 24; k++) { const e = E[k]; if (!e || !e.alive) continue; const w = (e.r || 7) + 5, o = n * 4; B[o] = e.x - w; B[o + 1] = e.x + w; B[o + 2] = e.y - (TALL[e.kind] || 32); B[o + 3] = e.y - 2; n++; }
+    this.bodyN = n;
+  }
+  /** would a thing h px tall standing at (x, y) be drawn over a body? */
+  onBody(x, y, h) { const B = this.bodyBox; for (let i = 0, o = 0; i < this.bodyN; i++, o += 4) if (x + 6 >= B[o] && x - 6 <= B[o + 1] && y >= B[o + 2] && y - h <= B[o + 3]) return true; return false; }
+
+  /** upright tongues standing on burning cells: on the edge that is still eating grass, few and low behind it; plus burnout tails and wisps */
+  drawFireTongues(F, sim, G = null) {
+    const g = sim.grid, wt = this.wt, T = this.tails; this.bodies(sim);
+    const lay = (x, y, h) => (G && this.fault !== 'firecover' && this.onBody(x, y, h) ? G : F);
     const wstep = (wt / 150) | 0, wv = hr(this.seed, wstep, 17), wind = wv < 0.4 ? -1 : wv > 0.66 ? 1 : 0;
     for (let j = 0; j < T.n; j++) { // a cell that burned out: its last small tongue shrinks away
       if (T.life[j] <= 0) continue; const u = T.t[j] / T.life[j], h = cellHash(T.seed[j] | 0), x = T.x[j], y = T.y[j];
-      if (u < 0.4) F.cel(TONGUE[T.sz[j]][wind ? 1 : 0][(h >>> 3) & 3], x, y, wind < 0);
-      else if (u < 0.75) F.cel(TONGUE[0][wind ? 1 : 0][((wt >> 2) + h) & 3], x, y, wind < 0);
-      else { F.set('flame', 4, 100).px(x, y); if (u < 0.88) F.set('flame', 3, 70).px(x + wind, y - 2); }
+      const O = lay(x, y, 9);
+      if (u < 0.4) O.cel(TONGUE[T.sz[j]][wind ? 1 : 0][(h >>> 3) & 3], x, y, wind < 0);
+      else if (u < 0.75) O.cel(TONGUE[0][wind ? 1 : 0][((wt >> 2) + h) & 3], x, y, wind < 0);
+      else { O.set('flame', 4, 100).px(x, y); if (u < 0.88) O.set('flame', 3, 70).px(x + wind, y - 2); }
     }
     if (!g || !this.burnN) return; const st = g.state, mat = g.mat, bt = g.burnT, cw = g.cw, ch = g.ch, R = this.cells(F, g);
     for (let cy = R[2]; cy <= R[3]; cy++) for (let cx = R[0]; cx <= R[1]; cx++) {
@@ -508,14 +524,18 @@ class Fx {
         const k = y * cw + x; if (st[k] === 0 && mat[k] === GRASS) front = true; else if (st[k] === ASH) back = true;
       }
       const h = cellHash(i), age = wt - this.litAt[i], left = bt ? bt[i] : (st[i] - BURN) * 2;
-      let sz = front ? (age < 40 ? 3 : 2) : age < 24 ? 2 : back ? 0 : 1, p = front ? 0.55 : age < 24 ? 0.26 : back ? 0.07 : 0.1;
+      /* the fire is a line, not a field: tongues stand on the edge that is still eating grass; behind it the ground is char and embers with a rare low tongue,
+         from the first tick (a blast lights a whole disc at once, and a young tongue on every cell was a wall that hid whoever stood in it) */
+      let sz = front ? (age < 40 ? 2 : 1) : back ? 0 : (h & 3) === 1 ? 1 : 0, p = front ? 0.55 : back ? 0.06 : 0.1;
+      if (this.fault === 'wall') { sz = front ? (age < 40 ? 3 : 2) : age < 24 ? 2 : back ? 0 : 1; p = front ? 0.55 : age < 24 ? 0.26 : back ? 0.07 : 0.1; }
       if ((h & 7) === 0) sz--; if (left < 24 && sz > 1) sz = 1; if (left < 10) sz = 0;
       let x = cx * 4 + ((h >>> 9) % 4); const y = cy * 4 + 2 + ((h >>> 18) & 1);
       if (cy > 0 && st[i - cw] >= BURN && ((cellHash(i - cw) >>> 9) % 4) === x - cx * 4) x += (x & 3) < 2 ? 2 : -2; // never stack on the tongue above: their sides would line up
       if (age > 50 && ((wt + (h >>> 5)) % 56) < 18 && (h >>> 26) < 4) { const ph = (wt + (h >>> 5)) % 56, wy = y - 7 - ph * 0.5; F.set('smoke', ph < 9 ? 5 : 4, 0).px(x + wind * (ph >> 3), wy); if (ph < 12) F.px(x + wind * (ph >> 3), wy - 2); }
       if (sz < 0 || hr(i, 3, 3) >= p) continue;
       const hold = 4 + ((h >>> 4) & 3), fr = ((((wt + ((h >>> 8) & 31)) / hold) | 0) + (h >>> 13)) & 3, lean = wind !== 0 && (sz >= 2 || (h & 3) !== 0) ? 1 : 0;
-      F.cel(TONGUE[sz][lean][fr], x, y, lean ? wind < 0 : ((h >>> 20) & 1) === 1);
+      /* a tongue that would stand over a body lies on the ground layer under it: the fighters are drawn over the fire, never the fire over them */
+      lay(x, y, TONGUE_H[sz]).cel(TONGUE[sz][lean][fr], x, y, lean ? wind < 0 : ((h >>> 20) & 1) === 1);
       if (this.fault === 'tall') F.set('flame', 3, 80).px(x, y - 19);
     }
   }

@@ -634,6 +634,39 @@ function checkFireHeight(fault) {
   if (worst > 14) throw new Error(`a tongue pixel ${worst === 1e9 ? 'with no burning cell under it' : worst + ' px above its foot'} (${at}); 14 at most`);
   return `highest tongue pixel ${worst} px above its cell's foot (${at}); 14 at most`;
 }
+/** fx-language rule 9: a fire is a line with open ground behind it. The tongues cover at most a sixth of the burning ground on every tick that 80 cells or more burn, however the fire was lit */
+function checkFireOpen(fault) {
+  let worst = 0, at = '';
+  for (const [name, rects] of PATCHES) patchRun(rects, fault, (t, fx, sim) => {
+    const [, F] = fireLayers(fx, sim, true, false), g = sim.grid; let cells = 0, px = 0;
+    for (let i = 0; i < g.state.length; i++) if (g.state[i] >= 16) cells++;
+    if (cells < 80) return; /* a young or dying fire is all edge and tails: the bar is for ground a body can stand in */
+    for (let i = 0; i < F.ramp.length; i++) if (F.ramp[i] === FLAME) px++;
+    const share = px / (cells * 16); if (share > worst) { worst = share; at = `${name} t${t}, ${cells} cells`; }
+  });
+  if (worst > 1 / 6) throw new Error(`tongues cover ${Math.round(worst * 100)}% of the burning ground (${at}); 17% at most`);
+  return `tongues cover at most ${Math.round(worst * 100)}% of the burning ground (${at}); 17% at most`;
+}
+/** fx-language rule 8: nothing of the fire is drawn over a body. A crewman stands in a patch lit all at once: no flame pixel of the layer above the actors falls in his box */
+function checkFireBodies(fault) {
+  let worst = 0, at = '', seen = 0;
+  for (const seed of [21, 9, 14]) {
+    const sim = fakeSim(), fx = createFx({ seed, fault }); field(sim, [[20, 16, 12, 8]], 4, 40, 150); const cells = [];
+    for (let y = 16; y < 24; y++) for (let x = 20; x < 32; x++) cells.push(y * 64 + x);
+    const e = sim.enemies[enemy(sim, 'bulwark', 104, 88, { r: 9 })]; sim.player.x = 92; sim.player.y = 82;
+    for (let t = 0; t < 90; t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+      if (t === 0) lightCells(sim, cells);
+      fx.consume(sim); if (t % 3) continue;
+      const G = new Overlay(256, 192), F = new Overlay(256, 192); G.begin(0, 0); F.begin(0, 0); fx.drawFireTongues(F, sim, G); let n = 0, under = 0;
+      for (const [bx, by, w, h] of [[e.x, e.y, 14, 34], [sim.player.x, sim.player.y, 9, 32]]) for (let y = Math.round(by - h); y <= by - 2; y++) for (let x = Math.round(bx - w); x <= bx + w; x++) { if (F.ramp[y * 256 + x] === FLAME) n++; if (G.ramp[y * 256 + x] === FLAME) under++; }
+      seen += under; if (n > worst) { worst = n; at = `seed ${seed} t${t}`; }
+    }
+  }
+  if (worst > 0) throw new Error(`${worst} flame pixels drawn over a body (${at}); none allowed`);
+  if (fault !== 'firecover' && !seen) throw new Error('no tongue ever stood under the bodies: the check saw nothing');
+  return `no flame pixel over a body; ${seen} lay under them`;
+}
 
 // ------------------------------------------------------------------ r5-ranks: the animal ranks' attacks and warnings (src/fx/ranks.js). One block.
 import fs from 'node:fs';
@@ -825,7 +858,7 @@ const GUN = (() => { // r5-gun
 async function main() {
   if (CHECK) {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
-      ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'],
+      ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'], ['fire is open', checkFireOpen, 'wall'], ['fire under bodies', checkFireBodies, 'firecover'],
       ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog'],
       ['blast white first', checkBoomWhite, 'whitelong'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget'],
       ['contact is one piece', checkContactPiece, 'twinkle'], ['contact stroke', checkContactStroke, 'hair'], ['contact rim', checkContactRim, 'bare'], ['steel casts no light', checkSteelDark, 'steellamp']].concat(RANKS_TESTS); // r5-boom, r5-ranks

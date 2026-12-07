@@ -11,8 +11,10 @@ export const FLOOR_FS = HEAD + CLASSES + COLOR + SWAY + RAMPS + `
 uniform sampler2D uF0,uF1,uC0,uC1,uX0,uX1,uB0,uB1,uState; uniform ivec2 uCam,uSize,uBleed; uniform int uGridOn,uFire; uniform vec4 uRing; uniform float uT;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 int cellState(ivec2 c){ if(uGridOn==0||any(lessThan(c,ivec2(0)))||any(greaterThanEqual(c,textureSize(uState,0)))) return 0; return int(texelFetch(uState,c,0).r*255.+.5); }
+// the cell a floor pixel belongs to: its own, or a neighbour's where a hashed 2 px block leans over the line, so burnt, cut and bloomed ground end on a torn edge and not on 4 px steps
+ivec2 cellOf(ivec2 w){ ivec2 b=w>>1; float h=hash(b), g=hash(b+ivec2(37,11)); return (w+ivec2(h<.3?-2:h>.7?2:0,g<.3?-2:g>.7?2:0))>>2; }
 int lookOf(ivec2 w){
-  ivec2 c=w>>2; int st=cellState(c), lk=st==1?1:(st==2||st>=16)?2:st==3?3:0;
+  ivec2 c=cellOf(w); int st=cellState(c), lk=st==1?1:(st==2||st>=16)?2:st==3?3:0;
   if(uRing.w>0.){ float r=length(vec2(c*4+2)-uRing.xy); if(r<uRing.z-8.*bayer(c)) lk=3; } return lk;
 }
 void fetchLook(int lk,ivec2 w,out vec4 a,out vec4 b){
@@ -30,15 +32,15 @@ void main(){
   if(uWind>0.){ int k=swayAt(w); if(k!=0){ // blades lean with the wind: a pixel shows the blade that leans into it, the taller the further
     for(int m=2;m>=1;m--){ ivec2 q=clamp(w-ivec2(k*m,0),ivec2(0),uSize-1); vec4 a,b; fetchLook(lookOf(q),q,a,b); float h=m==2?7.:2.;
       if(tall(a,b,h)||tall(o0,o1,h)){ o0=a; o1=b; break; } } } }
-  int st=cellState(w>>2), cls=int(o0.g*255.+.5)&15;
-  // under a fire the ground is dark char; it pales to ash as the cell burns out (pale ash under a fire's light went peach and the flames lost their ground)
-  if(st>=16&&int(o0.r*255.+.5)==R_ASH){ int s=int(o0.g*255.+.5)>>4, left=st-16; s=max(1,s-(left>8?3:left>3?2:1)); o0.g=float((s<<4)|cls)/255.; }
+  int st=cellState(cellOf(w)), cls=int(o0.g*255.+.5)&15;
+  // under a fire the ground is char, two steps under the ash it will be, and pales as the cell burns out (pale ash under a fire's light went peach; three steps down swallowed the dark coats standing on it)
+  if(st>=16&&int(o0.r*255.+.5)==R_ASH){ int s=int(o0.g*255.+.5)>>4, left=st-16; s=max(1,s-(left>8?2:1)); o0.g=float((s<<4)|cls)/255.; }
   if(cls==C_WATER){ // sheen: short flat glints that step along the rows
     int ph=int(uT)/9; float h=hash(ivec2((w.x+ph*(1+(w.y&1)))/6,w.y)); int s=int(o0.g*255.+.5)>>4;
     if(h>.94){ o0.g=float((min(7,s+2)<<4)|C_WATER)/255.; o0.b=max(o0.b,.35); } else if(h<.04) o0.g=float((max(1,s-1)<<4)|C_WATER)/255.;
   }
   // fire: inside a burning cell the flame body; above one (a burning cell just below), its tongues. Three flat tones, no rim
-  int cel=int(uT)/8, sub=w.y&3, below=cellState((w>>2)+ivec2(0,1)); bool body=st>=16, lick=below>=16&&!body;
+  st=cellState(w>>2); int cel=int(uT)/8, sub=w.y&3, below=cellState((w>>2)+ivec2(0,1)); bool body=st>=16, lick=below>=16&&!body;
   if(uFire==1&&(body||lick)){
     int hgt=tongue(w.x,cel,(w>>2).y+(lick?1:0)), up=lick?4-sub:0; // up: px above the burning cell's top edge
     if(body||up<=hgt){
