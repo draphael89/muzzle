@@ -1,24 +1,27 @@
-// Shared painting helpers for effects: puffs that hollow and break, rings that break into arcs, cel stamping that breaks up.
+// Shared painting helpers for effects: puffs that billow, rise and thin into wisps, rings that break into arcs, cel stamping that breaks up.
 // Pure functions of their arguments (variety comes from rnd(seed, ...)), so drawing never touches an rng and frame rate changes nothing.
 import { R } from '../art/palette.js';
 import { rnd } from '../core/rng.js';
 import { TAU, dcos, dsin } from '../core/math.js';
+import { hr } from './blast.js';
+import { lobes, lobe, billow, put } from './smoke.js';
 
 /**
- * a puff of smoke or dust at u = 0..1 of its life: a lit disc (underside, body, highlight), then a hollow ring, then four lumps.
- * tones: ramp id and three steps (dark, mid, light)
+ * a puff of smoke or dust at u = 0..1 of its life: two to four overlapping lobes of different sizes (smoke.js billow) that spread, rise
+ * unevenly (the top lobe fastest, so it stretches into a wisp) and thin into holes, wisps and specks. No outline, no dark underside.
+ * tones: ramp id and three steps (lo: broken fringe, mid: body, hi: lit top); rise: px the top lobe climbs over the life
  */
-export function puff(ov, x, y, r, u, ramp, lo, mid, hi, seed, em = 0) {
-  x = Math.round(x); y = Math.round(y); const rr = Math.max(1, Math.round(r));
-  if (u < 0.55 || rr < 2) {
-    if (rr <= 1) { ov.set(ramp, u < 0.7 ? mid : lo, em).px(x, y); if (u < 0.4) ov.px(x + 1, y); return; }
-    ov.set(ramp, lo, em).disc(x, y + 1, rr); ov.set(ramp, mid, em).disc(x, y, rr);
-    if (rr >= 3) ov.set(ramp, hi, em).hline(x - rr + 1, x - 1, y - rr + 1).hline(x - rr + 2, x - rr + 2, y - rr + 2); // a lit top-left edge, not a sphere's highlight
-    return;
+export function puff(ov, x, y, r, u, ramp, lo, mid, hi, seed, em = 0, rise = 3) {
+  if (r < 1.6) { // a speck or two, thinning
+    if (u > 0.8) return; const X = Math.round(x), Y = Math.round(y); put(ov, X, Y, ramp, u < 0.5 ? hi : mid, em); if (u < 0.45 && r > 1.1) put(ov, X + 1, Y, ramp, mid, em); return;
   }
-  if (u < 0.8 && rr >= 4) { ov.set(ramp, lo, em).annulus(x, y + 1, rr, Math.max(0, rr - 2)); ov.set(ramp, mid, em).annulus(x, y, rr, Math.max(0, rr - 2)); return; }
-  const k = Math.max(1, Math.round(rr * 0.35)), a0 = rnd(seed, 7) * TAU;
-  for (let i = 0; i < 4; i++) { const a = a0 + i * (TAU / 4) + (rnd(seed, i) - 0.5), lx = x + dcos(a) * (rr - k * 0.5), ly = y + dsin(a) * (rr - k * 0.5); ov.set(ramp, i & 1 ? lo : mid, em).disc(lx, ly, u > 0.92 ? Math.max(0, k - 1) : k); }
+  const side = seed & 1 ? 1 : -1, sp = 1 + u * 0.7, th = u < 0.3 ? 0 : (u - 0.3) / 0.7, h1 = hr(seed, 1, 81), h2 = hr(seed, 2, 81);
+  lobes();
+  lobe(x, y, r * 0.78, 0.82);
+  lobe(x + side * r * (0.55 + 0.25 * h1) * sp, y + r * 0.2 - u * rise * 0.4, r * (0.5 + 0.15 * h2), 0.8);
+  lobe(x - side * r * 0.35 * sp, y - r * (0.45 + 0.2 * h2) - u * rise, r * (0.55 + 0.15 * h1), 0.85 + u * 0.6);
+  if (r >= 3) lobe(x + side * r * 0.15, y - r * 0.9 - u * rise * 1.6, r * 0.32, 1 + u * 0.8);
+  billow(ov, ramp, lo, mid, hi, th * th * 0.9 + th * 0.25, seed, em);
 }
 
 /** a thick ring broken into `segs` arcs, `fill` (0..1) of each arc drawn: outer half `so`, inner half `si` */

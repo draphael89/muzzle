@@ -12,6 +12,7 @@ Status: built and checked, but **not wired into the game**. The lead does that; 
 | `src/fx/cels.js` | Text-authored cels compiled to the overlay cel format: orb, diamond plus trail, hit stars, flame heights, casing, stun star, paper, leaf, petal, ash. |
 | `src/fx/muzzle.js` | The muzzle flash, built in a (forward, side) frame and re-rasterised once for 32 directions into cels. No finished pixels are ever rotated. |
 | `src/fx/paint.js` | Procedural helpers: `puff`, `brokenRing`, `celBroken`, `bars`. |
+| `src/fx/smoke.js` | Round 3: `billow` (the one smoke and dust painter), the hero guard `GUARD` / `put`, and the scorch mask (`scorchMask`, `scorchDraw`). |
 | `tools/fx-sheet.mjs` | `node tools/fx-sheet.mjs <outdir>` writes the strips. `--check` runs the proofs. |
 
 All of fx is DOM-free. It never calls `Math.random` and reads no clock; the only fault hook (`fault:'random'`) exists to prove the check. Time is counted in sim ticks. Nothing fades by alpha: effects end by shrinking, hollowing (ring phase), breaking (gaps that grow) or dropping a ramp step.
@@ -241,3 +242,85 @@ Final strips are in `.../scratchpad/fx2/final/`, with passes kept in `fx2/p1`–
 - Everything in round 1's integration list still applies. In particular, render must drop the floor shader's stand-in flame tongues, or they will double up with these.
 - The fire wants a "cell caught" tick from the sim. fx records one itself on first sight (`litAt`), which is exact from the moment fx starts watching, but a room loaded mid-burn shows every cell as young for one burn.
 - The six new planted faults (`disc`, `flat`, `ringfill`, `cells`, `checker`, `tall`) live in `blast.js` and `index.js` behind `createFx({fault})`, as round 1's did.
+
+---
+
+## Round 3: smoke, dust and the scorch mark
+
+The public contract is unchanged (`createFx`, `consume`, `draw`, `reset`, every output shape). One thing is new: `draw` now reads `sim.player` to guard Bram's body box.
+
+### What changed
+
+| file | change |
+|---|---|
+| `src/fx/smoke.js` (new) | **`billow`** is the one painter for every puff, dust cloud, blast cloud and the zone cloud. It sums a metaball field of up to 16 lobes into a reused 200×160 float buffer. A pixel is drawn where the density beats a threshold that two octaves of value noise move up and down. The noise comes from the world pixel and the seed, and is rotated off the 3 px lattice. Thinning raises that threshold, so holes open where the noise is high, and the rest comes apart into wisps and specks that hold still from tick to tick. Shading comes from the field's slope: every billow's crown is lit and the body takes one step. The fringe is broken on a checker, one step down. There is no outline and no dark underside. **`GUARD` / `guarded` / `put`** enforce rule C (below). **`scorchMask` / `scorchDraw`** draw the scorch. |
+| `src/fx/paint.js` | `puff` is now 2–4 lobes of different sizes. They spread, rise unevenly (the crown fastest, stretching into a wisp) and thin out. A new `rise` argument keeps dust low. |
+| `src/fx/blast.js` | `smokeCluster` is one billow of 4–5 lobes: a wide base, a crown and a shoulder lobe. Its crown climbs faster, and it thins into wisps. It uses smoke 3/4/6 while young, then 4/5/7. The old steps were 0/1/4, which was the boulder grey. |
+| `src/fx/index.js` | Puff tones `PT` no longer use smoke 0–2 (dust is loam 5/6/7, hit puffs smoke 3/4/6, muzzle puffs smoke 5/6/7). A rise per kind `PRISE` (dust 1 px, powder smoke 3–5). `drawClouds` (the zone cloud from the gun and the Surveyors) is one billow on the ground layer, inside about the zone's radius, with the noise sliding up through it so it churns. Its two wisps go through `put`. `drawDecals` draws the scorch mask. `draw` sets the guard from `sim.player` and clears it at the end. New planted faults: `cover` (no guard) and `scatter` (round 1's scorch). |
+| `tools/fx-sheet.mjs` | The fake sim's player now stands off every strip (-1000, -1000) unless a row places him. The new row `hero-smoke` paints a stand-in Bram between the layers and runs a shot beside him, a shove, a blast on him, a shot down across him, an enemy shot, a blast beside him, a roll and a hit puff, then walks him through what lingers. Two new checks, each with a planted fault. The real-sim check now also asserts rule C. `--new` runs only the round 3 checks. |
+
+### Rule C: Bram is never hidden
+
+On every tick, inside the 20 × 34 box on his feet, the smoke painters put nothing on the fx layer. Inside the box, plus a 2 px band and a further 0–3 px that varies by row and column (so the edge is never the rectangle's), every pixel a billow or `put` would write to `ov.fx` goes to `ov.ground` instead. The ground layer is drawn under actors, so the smoke passes behind him. Two details:
+- it goes one step paler, because that layer is lit;
+- it goes on a checker, because in shade the lit ground layer turned the routed part into grey chunks.
+
+### Checks added (`node tools/fx-sheet.mjs --check`, exit 0)
+
+| check | how it is measured | result | planted fault, and what it reported |
+|---|---|---|---|
+| hero box cover | A full `fx.draw` every tick of 10 runs: the script above, the script with him walking through lingering smoke, and a shot every 12 ticks in each of 8 directions with a shove and a blast beside him. Counts smoke, loam, ash and soot pixels on the fx layer in his box. | **2.1%** max (the rest comes from fx-layer pixels that do not pass through the guard, such as the shock ring's smoke-tone arcs; I did not break it down); 15% at most | `cover` (no guard): 59% |
+| scorch is ground | 12 seeds × 1- and 3-stack, every 10th tick of the decal's 320: the smallest 8-connected cluster, and the mean ash step | smallest cluster 3 px, mean step ≥ 3.5 | `scatter` (round 1): mean step 1.7, single pixels |
+| real sim (extended) | The 900-tick real-sim run now also measures rule C | **2.9%** max | relies on the cover fault |
+
+All of rounds 1 and 2's checks still pass with their faults. Determinism hash: 3e3d4efe. No growth: 211 arrays steady (the 32 new ones are the 16 scorch mask pairs, allocated once). Roundness is still 0.58.
+
+**Cost.** Median of 7, Node on an M-series Mac, a whole `fx.draw` with one blast in it:
+
+| blast | ticks 0–9 | ticks 10–45 |
+|---|---|---|
+| 1-stack | 0.150 → **0.081** ms | 0.057 → **0.058** ms |
+| 3-stack | 0.291 → **0.172** ms | 0.103 → **0.104** ms |
+
+The early ticks got cheaper because round 1's scorch called the allocating `rnd()` per pixel. The new mask is laid out once, in `consume`.
+
+### The scorch
+
+`scorchMask` runs once per blast, when it goes off:
+- **Shape.** A ragged patch (its radius wanders over 7 bins) plus 4–7 tapered tongues out to 0.6–1.0 r, squashed for the ground plane, with an edge roughened by noise.
+- **Tone.** Ash 4/5 charred in patches at the centre, browner out to the edge (ash 5/6). No near-black step.
+- **Pieces.** It lives and dies in whole 2×2 blocks of 3–4 pixels; blocks with fewer are dropped. So no piece is ever under 3 px.
+- **Ending.** From 55% of its life it breaks up block by block, the edge first, in blobs.
+
+### Look-and-fix passes
+
+Strips: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-fd33a0e4-9d7332469c8d4330/56ab87bc-198e-4602-8806-a8ddab871cb9/scratchpad/p1`–`p11` and `final`. Gate frames: before `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-fd33a0e4-9d7332469c8d4330/56ab87bc-198e-4602-8806-a8ddab871cb9/scratchpad/gate0`, after `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-fd33a0e4-9d7332469c8d4330/56ab87bc-198e-4602-8806-a8ddab871cb9/scratchpad/gate3` (seeds 1–4; seeds 1 and 2 are the brief's frames).
+
+| pass | what I saw | what I changed |
+|---|---|---|
+| p1 | Blast smoke pale now, but hearts and cotton balls with a crescent highlight on every lobe (grapes). The scorch was a black star splat. | Scorch: lighter steps, a bigger patch, fewer and fatter tongues. |
+| p2 | Smoke lobes were stacked clean circles: the noise barely touched the outline. | Metaball sum instead of max; the lit top belongs to the whole mass. |
+| p3 | Small popcorn: squared-off density shrank every lobe to 2/3. | Linear sum; a larger cluster with a wide base, a crown and a shoulder lobe. |
+| p4 | Reads as billows. The scorch was flat dark brown, like a hole. | Scorch charred in patches, browner edge. |
+| p5 | The zone cloud was a flat grey puddle with a hard bottom band. | Dropped the bottom band; the cloud is thinner and its noise slides upward (churn). |
+| p6–p7 | Still a puddle; then, with slope lighting, light top over dark bottom read as a lit rock. | Lighting from the field's slope, so each billow's crown is lit; the dark crease was dropped. |
+| p8 | Light top, pale body and a checker fringe: smoke at last. The scorch reads as burnt ground. | Wrote the rule C and scorch checks; a 2×2 block rule after a 1 px scorch piece. |
+| p9 (hero strip) | Smoke goes behind the stand-in; nothing is on his body. | none |
+| p10 (gate) | In engine: no stones; Bram plain in all four frames. The smoke was blocky along the 3 px noise lattice, and in shade the routed smoke turned grey. | Two octaves of rotated noise; one step paler under him. |
+| p11 | Rounder billows, edges off the lattice. | none |
+| p12–13 (gate) | Routed smoke was still chunky grey at his head in shade (seed 2). | Routed on a checker: it reads as a veil. |
+
+### Weak spots (honest)
+
+- **The smoke is clean white cotton.** It reads as smoke, not stone, at 1x and 3x. But on bright meadow it is close to cartoon puffs: bright, quite opaque, and with little sooty variety between a blast and a muzzle puff.
+- **Its late wisps are angular pieces** rather than curling strands.
+- **The veil under Bram is a checker.** At 3x it shows as a small dither patch at his shoulder, or wherever smoke meets his box. It is the lit ground layer that forces it. An unlit "behind actors" fx layer, or a per-actor occlusion mask, would let the smoke stay one tone (renderer work, outside fx).
+- **The zone cloud is on the lit ground layer.** In shade it greys, as it did before.
+- **The scorch is big** (it matches the blast radius) and fairly dark on lit grass. It reads as burnt ground, not static, but a 3-stack scorch on straw is a large brown blot.
+- **Enemies get no guard.** Smoke can still sit on a Surveyor.
+- **The fireball** (ticks 2–7) still covers Bram whole when a blast goes off on him. That is flame, not smoke, and outside rule C as written.
+
+### For the lead / other modules
+
+- Render: an unlit layer under actors (or a sprite occlusion mask) would remove the checker veil and the shade greying of the zone cloud.
+- The guard uses `sim.player.x/y` as the feet. If Bram's sprite anchor ever moves, so must the box in `smoke.js`.

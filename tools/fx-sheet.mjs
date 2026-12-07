@@ -21,7 +21,8 @@ const RES = ['danger', 'gold', 'flame', 'jade', 'glim'], RID = Object.fromEntrie
 function fakeSim(cw = 64, ch = 48) {
   const s = {
     tick: 0, worldSteps: 0, events: [], shots: Array.from({ length: 48 }, makeShot), zones: Array.from({ length: 8 }, makeZone), enemies: Array.from({ length: 8 }, makeEnemy),
-    player: { x: 128, y: 96 }, grid: { cw, ch, cell: 4, mat: new Uint8Array(cw * ch).fill(1), state: new Uint8Array(cw * ch), burnT: new Uint16Array(cw * ch), burning: 0 }, room: null, fx: { trauma: 0 }, serial: 0,
+    player: { x: -1000, y: -1000 }, // off every strip unless a row puts him in it (fx guards his body box)
+    grid: { cw, ch, cell: 4, mat: new Uint8Array(cw * ch).fill(1), state: new Uint8Array(cw * ch), burnT: new Uint16Array(cw * ch), burning: 0 }, room: null, fx: { trauma: 0 }, serial: 0,
   };
   return s;
 }
@@ -32,7 +33,7 @@ function shot(sim, kind, x, y, a, sp, friendly = false) {
   if (!friendly) ev(sim, 'shot', { x, y, dir: a, r: 4, id: sim.shots.indexOf(s), k: kind }); return s;
 }
 function enemy(sim, kind, x, y, o = {}) { const i = sim.enemies.findIndex((e) => !e.alive); Object.assign(sim.enemies[i], makeEnemy(), { alive: true, kind, x, y, r: 7, lift: 10, state: 'move' }, o); return i; }
-function zone(sim, x, y, r0, r1, grow, life) { const i = sim.zones.findIndex((z) => !z.alive); Object.assign(sim.zones[i], makeZone(), { alive: true, x, y, r: r0, r0, r1, grow, life, gen: ++sim.serial }); ev(sim, 'cloud', { x, y, r: r0, n: life, id: i }); return i; }
+function zone(sim, x, y, r0, r1, grow, life) { const i = sim.zones.findIndex((z) => !z.alive); if (i < 0) return -1; Object.assign(sim.zones[i], makeZone(), { alive: true, x, y, r: r0, r0, r1, grow, life, gen: ++sim.serial }); ev(sim, 'cloud', { x, y, r: r0, n: life, id: i }); return i; }
 /** what the sim itself does each tick that fx reads: shots fly, zones grow, burning cells burn down */
 function simStep(sim) {
   for (const s of sim.shots) if (s.alive) { if (s.stop > 0) { s.stop--; continue; } s.x += s.vx; s.y += s.vy; if (--s.life <= 0) { s.alive = false; ev(sim, 'shot_end', { x: s.x, y: s.y, n: 0, k: s.kind, id: sim.shots.indexOf(s) }); } }
@@ -100,6 +101,9 @@ const ROWS = [
     setup(s) { s.rng = new Rng(9, 'fire'); burnDisc(s, 120, 100, 9, s.rng, 8, 40); }, cam: () => [120, 94] },
   { name: 'smoke', allow: [], ticks: 160, every: 8, w: 72, h: 56, grounds: ['floor', 'dark'],
     setup(s) { zone(s, 120, 90, 16, 22, 30, 150); }, cam: () => [120, 92] },
+  { name: 'hero-smoke', allow: ['flame', 'glim', 'danger'], ticks: 90, every: 2, w: 128, h: 96, grounds: ['floor', 'dark', 'light'], hero: true,
+    setup(s) { s.player.x = 120; s.player.y = 112; },
+    tick(s, t) { heroScript(s, t, 120, 112); if (t > 60) s.player.x = 120 + (t - 60) * 0.6; }, cam: () => [124, 92] },
   { name: 'melee', allow: ['glim'], ticks: 24, every: 1, w: 72, h: 48, grounds: ['floor', 'dark'],
     setup(s) { s.e = enemy(s, 'surveyor', 124, 100); },
     tick(s, t) {
@@ -133,6 +137,18 @@ const ROWS = [
       if (t === 24) ev(s, 'clear', { x: 150, y: 110 });
     }, cam: () => [130, 98] },
 ];
+/** smoke on and round Bram: a shot to his right, a shove, a blast on him, a shot down across his body, a blast beside him, a roll; then he walks through what lingers */
+function heroScript(s, t, x, y) {
+  if (t === 1) fire(s, x + 6, y - 16, -0.15);
+  if (t === 4) ev(s, 'shove', { x, y, dir: 0 });
+  if (t === 8) ev(s, 'detonate', { x, y, n: 2, r: 38, d: 1, id: -1 });
+  if (t === 20) fire(s, x + 2, y - 12, PI / 2 - 0.2);
+  if (t === 26) ev(s, 'enemy_fire', { x: x - 14, y: y - 18, dir: 0.1, n: 3, id: -1 });
+  if (t === 30) ev(s, 'detonate', { x: x + 22, y: y - 4, n: 3, r: 44, d: 1, id: -1 });
+  if (t === 40) ev(s, 'roll', { x, y, dir: PI });
+  if (t === 46) fire(s, x - 4, y - 18, -PI / 2 + 0.3);
+  if (t === 50) ev(s, 'pellet_hit', { x: x + 3, y: y - 14, id: -1, n: 5, d: 1 });
+}
 function detAt(t) { return t <= 18 || (t > 18 && t % 3 === 0); }
 function fire(s, x, y, a) {
   ev(s, 'fire', { x, y, dir: a, n: 3, d: 7 }); for (let j = 0; j < 7; j++) shot(s, 'pellet', x, y, a + (j - 3) * (32 / 6) * DEG, 6, true).life = 18;
@@ -151,7 +167,7 @@ function runRow(row, opts = {}) {
     if ((row.at ? !row.at(t) : t % row.every) || t < (row.from || 0)) continue;
     const [cx, cy] = row.cam(sim, t); G.begin(Math.round(cx - row.w / 2), Math.round(cy - row.h / 2)); F.begin(Math.round(cx - row.w / 2), Math.round(cy - row.h / 2));
     const out = fx.draw(null, sim, { ground: G, fx: F }, 1), P = out.particles;
-    frames.push({ t, g: snap(G), f: snap(F), p: { n: P.n, x: P.x.slice(0, P.n), y: P.y.slice(0, P.n), z: P.z.slice(0, P.n), ramp: P.ramp.slice(0, P.n), step: P.step.slice(0, P.n) }, cx: G.cx, cy: G.cy, ring: out.bloomRing ? { ...out.bloomRing } : null, lights: out.lights.length, shake: { ...out.shake } });
+    frames.push({ hero: row.hero ? [Math.round(sim.player.x), Math.round(sim.player.y)] : null, t, g: snap(G), f: snap(F), p: { n: P.n, x: P.x.slice(0, P.n), y: P.y.slice(0, P.n), z: P.z.slice(0, P.n), ramp: P.ramp.slice(0, P.n), step: P.step.slice(0, P.n) }, cx: G.cx, cy: G.cy, ring: out.bloomRing ? { ...out.bloomRing } : null, lights: out.lights.length, shake: { ...out.shake } });
   }
   return frames;
 }
@@ -162,6 +178,10 @@ function paint(img, fr, ox, oy, k, bg, grey) {
   const w = fr.g.w, h = fr.g.h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) put(x, y, bg);
   for (let i = 0; i < w * h; i++) if (fr.g.ramp[i]) put(i % w, (i / w) | 0, RAMP_RGB[fr.g.ramp[i]][fr.g.step[i]]);
   const P = fr.p; for (let i = 0; i < P.n; i++) { const x = P.x[i] - fr.cx, y = P.y[i] - P.z[i] - fr.cy; if (x >= 0 && y >= 0 && x < w && y < h) put(x, y, RAMP_RGB[P.ramp[i]][P.step[i]]); }
+  if (fr.hero) { // a stand-in Bram between the layers: 14 x 31 dark body, a red scarf, standing on (x, y), so smoke under and over him shows
+    const [hx, hy] = fr.hero, body = RAMP_RGB[R.soot][2], scarf = RAMP_RGB[R.danger][4];
+    for (let y = hy - 31; y <= hy; y++) for (let x = hx - 7; x <= hx + 6; x++) { if ((y < hy - 25 && (x < hx - 4 || x > hx + 3)) || (y > hy - 8 && x > hx - 2 && x < hx + 1)) continue; const X = x - fr.cx, Y = y - fr.cy; if (X >= 0 && Y >= 0 && X < w && Y < h) put(X, Y, y > hy - 22 && y < hy - 18 ? scarf : body); }
+  }
   if (fr.ring) { const c = RAMP_RGB[R.jade][3]; for (let a = 0; a < 360; a += 2) { const x = Math.round(fr.ring.x + Math.cos(a * DEG) * fr.ring.r) - fr.cx, y = Math.round(fr.ring.y + Math.sin(a * DEG) * fr.ring.r) - fr.cy; if (x >= 0 && y >= 0 && x < w && y < h) put(x, y, c); } }
   for (let i = 0; i < w * h; i++) if (fr.f.ramp[i]) put(i % w, (i / w) | 0, RAMP_RGB[fr.f.ramp[i]][fr.f.step[i]]);
 }
@@ -265,6 +285,46 @@ function checkOutputs(fault) {
   });
   return 'lights, post, shake and flash keep the renderer\'s shapes over 400 busy ticks';
 }
+// ------------------------------------------------------------------ round 3: rule C, Bram is never hidden by smoke
+const COVER = new Set([R.smoke, R.loam, R.ash, R.soot]);
+/** share of Bram's body box (x-10..x+9, y-33..y) covered by smoke-family pixels on the layer above actors */
+function cover(F, p) { const x0 = Math.round(p.x) - 10, y0 = Math.round(p.y) - 33; let n = 0; for (let y = y0; y <= y0 + 33; y++) for (let x = x0; x < x0 + 20; x++) if (COVER.has(F.at(x, y))) n++; return n / 680; }
+function checkCover(fault) {
+  let worst = 0, at = '';
+  const runs = [['script', 0], ['script, him walking', 1]];
+  for (let a = 0; a < 8; a++) runs.push(['shot ' + a * 45 + ' deg', 2 + a]);
+  for (const [name, kind] of runs) {
+    const sim = fakeSim(), fx = createFx({ seed: 5 + kind, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200); sim.player.x = 120; sim.player.y = 112;
+    for (let t = 0; t < 120; t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+      if (kind < 2) heroScript(sim, t, 120, 112); else if (t % 12 === 1) { const a = (kind - 2) * PI / 4; fire(sim, 120 + dcos(a) * 6, 112 - 14 + dsin(a) * 6, a); if (t === 13) ev(sim, 'shove', { x: 120, y: 112, dir: a }); if (t === 25) ev(sim, 'detonate', { x: 120 + dcos(a) * 16, y: 112 + dsin(a) * 10, n: 1, r: 32, d: 1, id: -1 }); }
+      if (kind === 1 && t > 30) { sim.player.x = 90 + ((t * 0.9) % 70); sim.player.y = 112 - ((t * 0.4) % 20); }
+      fx.consume(sim); G.begin(0, 0); F.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1);
+      const c = cover(F, sim.player); if (c > worst) { worst = c; at = `${name} t${t}`; }
+    }
+  }
+  if (worst > 0.15) throw new Error(`smoke covers ${Math.round(worst * 100)}% of Bram's body box on the fx layer (${at}); 15% at most`);
+  return `smoke covers at most ${(worst * 100).toFixed(1)}% of Bram's body box on the fx layer (${at}); 15% at most`;
+}
+// ------------------------------------------------------------------ round 3: the scorch is burnt ground, not noise
+function checkScorch(fault) {
+  let worst = 99, at = '', px = 0;
+  for (let seed = 1; seed <= 12; seed++) for (const [n, r] of [[1, 32], [3, 44]]) {
+    const sim = fakeSim(), fx = createFx({ seed, fault });
+    for (let t = 0; t < 330; t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; } if (t === 0) ev(sim, 'detonate', { x: 128, y: 100, n, r, d: 1, id: -1 });
+      fx.consume(sim); if (t % 10) continue; const G = new Overlay(256, 200); G.begin(0, 0); fx.drawDecals(G);
+      const seen = new Uint8Array(G.ramp.length); let mean = 0, all = 0;
+      for (let i = 0; i < G.ramp.length; i++) { if (!G.ramp[i] || seen[i]) continue; const st = [i]; seen[i] = 1; let c = 0; while (st.length) { const j = st.pop(); c++; mean += G.step[j]; all++; const x = j % 256, y = (j / 256) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (y + dy) * 256 + x + dx; if ((dx || dy) && x + dx >= 0 && x + dx < 256 && y + dy >= 0 && y + dy < 200 && G.ramp[k] && !seen[k]) { seen[k] = 1; st.push(k); } } } if (c < worst) { worst = c; at = `${n}-stack seed ${seed} t${t}`; } }
+      if (all && mean / all < 3.5) throw new Error(`the scorch is near-black: mean ash step ${(mean / all).toFixed(1)} (${n}-stack seed ${seed} t${t}); 3.5 at least`);
+      px = Math.max(px, all);
+    }
+  }
+  if (worst < 3) throw new Error(`a scorch cluster of ${worst} px (${at}); 3 at least, no single-pixel scatter`);
+  return `smallest scorch cluster ${worst === 99 ? 'none' : worst} px (${at}); mean ash step 3.5 or more; largest patch ${px} px`;
+}
+
+let realCover = 0;
 async function checkRealSim() {
   const { createSim, NO_INPUT } = await import('../src/game/index.js'); const { greybox } = await import('../src/world/room.js');
   const sim = createSim({ seed: 3, room: greybox(), props: { dummy: true, pitcher: true } }); sim.setPitcher(true); sim.spawn('surveyor', sim.player.x + 110, sim.player.y - 20); sim.spawn('surveyor', sim.player.x - 100, sim.player.y + 30);
@@ -272,10 +332,11 @@ async function checkRealSim() {
   for (let t = 0; t < 900; t++) {
     const p = sim.player; const evs = sim.step({ ...NO_INPUT, mx: t % 200 < 100 ? 1 : -1, ax: p.x + 80, ay: p.y - 5, fire: t % 45 === 0, swing: t % 17 === 0, roll: t % 120 === 60, shove: t % 300 === 150 });
     for (const e of evs) types.add(e.type); fx.consume(sim); G.begin(p.x - 240, p.y - 135); F.begin(p.x - 240, p.y - 135); fx.draw({}, sim, { ground: G, fx: F }, 0.5);
-    if (t === 99) before = census(fx);
+    if (t === 99) before = census(fx); realCover = Math.max(realCover, cover(F, p));
   }
   const bad = grown(before, census(fx)); if (bad.length) throw new Error('the real sim run grew: ' + bad.slice(0, 4).join(', '));
-  return `900 ticks of the real sim (${types.size} event types) consumed and drawn`;
+  if (realCover > 0.15) throw new Error(`in the real sim smoke covered ${Math.round(realCover * 100)}% of Bram's body box`);
+  return `900 ticks of the real sim (${types.size} event types) consumed and drawn; smoke covers at most ${(realCover * 100).toFixed(1)}% of Bram's body box`;
 }
 
 
@@ -394,11 +455,12 @@ function checkFireHeight(fault) {
 async function main() {
   if (CHECK) {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
-      ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall']];
-    const only = argv.includes('--new') ? 4 : 0;
+      ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'],
+      ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter']];
+    const only = argv.includes('--new') ? 10 : 0;
     let fail = 0;
     for (const [name, f, fault] of tests.slice(only)) {
-      try { console.log('ok   ' + name + ': ' + f(null)); } catch (e) { fail++; console.log('FAIL ' + name + ': ' + e.message); }
+      try { console.log('ok   ' + name + ': ' + f(null)); } catch (e) { fail++; console.log('FAIL ' + name + ': ' + (process.env.FXDBG ? e.stack : e.message)); }
       try { f(fault); fail++; console.log('FAIL ' + name + ': the planted fault "' + fault + '" was not caught'); } catch (e) { console.log('ok   ' + name + ' catches the planted fault "' + fault + '": ' + e.message.slice(0, 90)); }
     }
     if (!only) try { console.log('ok   real sim: ' + await checkRealSim()); } catch (e) { fail++; console.log('FAIL real sim: ' + e.stack); }
