@@ -661,7 +661,8 @@ class Fx {
     const E = sim.enemies; if (!E) return; const room = sim.room, tick = sim.tick | 0;
     for (let i = 0; i < this.ne; i++) {
       if (!this.tellOn[i]) continue; const e = E[i]; if (!e.alive || (e.state && e.state !== 'aim')) { this.tellOn[i] = 0; continue; }
-      const a = e.state === 'aim' && e.aimA !== undefined && (e.aimA !== 0 || e.locked) ? e.aimA : this.tellDir[i], ux = dcos(a), uy = dsin(a), ex = e.x, ey = e.y - (e.lift || LIFT);
+      const a0 = e.state === 'aim' && e.aimA !== undefined && (e.aimA !== 0 || e.locked) ? e.aimA : this.tellDir[i];
+      const a = a0 + (this.eFlash[i] > 0 && !(this.lockT[i] > 0) ? ((this.wt & 1) ? 0.15 : -0.15) : 0), ux = dcos(a), uy = dsin(a), ex = e.x, ey = e.y - (e.lift || LIFT); // a blow rattles his aim line for as long as he is white (the sim's aim does not move; the lock line never rattles)
       const x0 = ex + ux * 8, y0 = ey + uy * 8; let L = 220;
       if (room) for (let s = 8; s < 220; s += 4) if (blocksShot(tileAtPx(room, x0 + ux * s, y0 + uy * s + LIFT))) { L = s; break; }
       const x1 = x0 + ux * L, y1 = y0 + uy * L, span = Math.max(1, this.tellLock[i] - this.tellStart[i]), p = Math.min(1, Math.max(0, (tick - this.tellStart[i]) / span));
