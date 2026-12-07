@@ -1,0 +1,8 @@
+[
+ {"name":"1-shot-and-kill","type":"fire","tick":216,"offs":[-2,-1,0,1,2,3,4,5,6,8,10,14]},
+ {"name":"2-cleaver-hit","type":"swing_hit","tick":256,"offs":[-8,-5,-2,-1,0,1,2,3,4,5,7,10]},
+ {"name":"3-powder-blast","type":"detonate","tick":114,"offs":[-2,-1,0,1,2,3,4,5,7,9,13,19]},
+ {"name":"4-strike-back","type":"parry","tick":195,"offs":[-5,-3,-1,0,1,2,3,4,5,7,10,14]},
+ {"name":"5-hero-hurt","type":"player_hurt","tick":428,"offs":[-3,-2,-1,0,1,2,3,5,7,9,12,18],"on":"event"},
+ {"name":"6-boar-slam","type":"slam","tick":619,"offs":[-30,-22,-14,-8,-4,-2,-1,0,1,2,5,11]}
+]
