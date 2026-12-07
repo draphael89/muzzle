@@ -55,22 +55,80 @@ export const TORSO = {
 };
 export const APRON = {};
 export const TANK = {
-  rest: { a: [7, 14], sx: [4, 10], sy: 9, v: [7, -1], d: [12, 13], m: [
-    '......gGh......',
-    '.....gGggh.....',
-    '....gGggggh....',
-    '..ggGgggggghh..',
-    '.gGggggggggghh.',
+  // back: the whole tank, a paper label (W) between the bands; the hose drops from the right of the base (d)
+  rest: { a: [7, 14], sy: 8, v: [7, -1], d: [13, 12], m: [
+    '....gGGgggh....',
+    '..gGggggghhhh..',
+    '.gGggggggghhh..',
+    '.Gggggggggghhh.',
     'gGggggggggggghh',
     'BBBBBBBBBBBBBbb',
-    'bbbbbbbbbbbbbbh',
-    'Ggggggggggggghh',
-    'gGgggggggggghhh',
+    'GgggWWWWWggghhh',
+    'gGggWWWWWgghhhh',
+    'ggggggggggggghh',
     'ggggggggggggghh',
     'BBBBBBBBBBBBBbb',
-    'bbbbbbbbbbbbbbh',
-    '.gggggggggghhh.',
-    '...gghhhhhhh...',
+    'gggggggggggghhh',
+    '.ggggggggggghh.',
+    '..gggggggghhh..',
+    '....hhhhhhh....',
+  ] },
+  sw1: { a: [8, 15], sy: 8, v: [8, -1], d: [15, 13], m: [
+    '.....gGGgggh.....',
+    '...gGgggggghhh...',
+    '.gGgggggggggghh..',
+    '.Gggggggggggghhh.',
+    'gGggggggggggggghh',
+    'ggggggggggggggghh',
+    '.BBBBBBBBBBBBBbb.',
+    'GggggWWWWWggghhhh',
+    'gGgggWWWWWgghhhhh',
+    'ggggggggggggggghh',
+    'ggggggggggggggghh',
+    '.BBBBBBBBBBBBBbb.',
+    'gggggggggggggghhh',
+    '.gggggggggggghhh.',
+    '...gggggggghhh...',
+    '.....hhhhhhh.....',
+  ] },
+  sw2: { a: [9, 16], sy: 8, v: [9, -1], d: [17, 14], m: [
+    '......gGGgggh......',
+    '...gGggggggghhhh...',
+    '..gGggggggggghhhh..',
+    '.gGgggggggggggghhh.',
+    'gGggggggggggggggghh',
+    'Gggggggggggggggghhh',
+    '.BBBBBBBBBBBBBBBbb.',
+    'GgggggWWWWWggggghhh',
+    'gGggggWWWWWgggghhhh',
+    'ggggggggggggggggghh',
+    'ggggggggggggggggghh',
+    'ggggggggggggggggghh',
+    '.BBBBBBBBBBBBBBBbb.',
+    'ggggggggggggggggghh',
+    '.gggggggggggggghhh.',
+    '...gggggggggghhh...',
+    '......hhhhhhh......',
+  ] },
+  sw3: { a: [10, 17], sy: 9, v: [10, -1], d: [19, 15], m: [
+    '.......gGGgggh.......',
+    '....gGggggggghhhh....',
+    '..gGggggggggggghhh...',
+    '.gGgggggggggggggghh..',
+    'gGgggggggggggggggggh.',
+    'Gggggggggggggggggghhh',
+    'gGggggggggggggggghhhh',
+    '..BBBBBBBBBBBBBBBbb..',
+    'GggggggWWWWWgggggghhh',
+    'gGgggggWWWWWggggghhhh',
+    'ggggggggggggggggggghh',
+    'ggggggggggggggggggghh',
+    'ggggggggggggggggggghh',
+    '..BBBBBBBBBBBBBBBbb..',
+    'ggggggggggggggggghhhh',
+    '.ggggggggggggggggghh.',
+    '...gggggggggggghhh...',
+    '.......hhhhhhh.......',
   ] },
 };
 export const FOOT = {
@@ -108,12 +166,12 @@ export const idle = [0, 1, 2, 3].map((i) => {
 // 0 contact (left foot down), 1 gather (lowest; the tank still up), 2 stretch (both feet up; the tank lands), 3..5 the right foot.
 const RB = [0, 2, -1, 0, 2, -1], RT = [-2, 1, 2, -2, 1, 2], LIFT = [0, 0, -2, -3, -3, -1];
 export const run = [0, 1, 2, 3, 4, 5].map((i) => {
-  const b = RB[i], tb = RT[i], lf = LIFT[i], rf = LIFT[(i + 3) % 6], sw = [0, 2, 3, 0, -2, -3][i];
+  const b = RB[i], tb = RT[i], lf = LIFT[i], rf = LIFT[(i + 3) % 6], sw = [2, 3, 2, -2, -3, -2][i]; // never straight down: the tail swings out and lies along the ground
   return {
     head: [0, -10 + [-1, 0, 2, -1, 0, 2][i]], torso: [0, -4 + b], tank: [0, -4 + tb], tilt: [1, 0, -1, -1, 0, 1][i],
     legs: [L([-2, -5 + b], [-2, -4 + lf], [-3, -2 + lf], lf ? 'heel' : 'flat'), L([2, -5 + b], [2, -4 + rf], [2, -2 + rf], rf ? 'heel' : 'flat', false, true)],
     hose: [[6, -5 + tb], [8, -3 + b], [7, -1]],
-    tail: [[0, -4], [sw >> 1, -1], [sw, 1], [sw * 2 - (sw >> 1), 3], [sw * 2, 5]],
+    tail: [[0, -4], [sw >> 1, -1], [sw, 1], [sw * 2, 2], [sw * 3, 1]],
     shadow: [[-5, -1, 10, 2]],
   };
 });
@@ -124,7 +182,7 @@ const WB = [0, 0, 1, 2, 3, 3];
 export const whistle = [0, 1, 2, 3, 4, 5].map((i) => {
   const d = WB[i], cover = i >= 4;
   return {
-    order: cover ? ['head', 'legF', 'legN', 'torso', 'hose', 'tank', 'strings', 'tail', 'armF', 'armN'] : undefined,
+    order: cover ? ['head', 'legF', 'legN', 'torso', 'armF', 'armN', 'hose', 'tank', 'strings', 'tail'] : undefined,
     head: i === 0 ? [0, -10] : i <= 2 ? [0, -11 + d, 'look'] : i === 3 ? [0, -10] : [0, -11, 'cover'],
     torso: [0, -5 + d], tank: [[0, -2], [0, -4], [0, -4 + d], [0, -4 + d], [0, -4 + d], [-2, -4 + d]][i].concat(['rest', [0, 0, 1, 2, 3, 3][i]]),
     level: [6, 6, 6, 7, 8, 8][i], boil: [0, 1, 2, 1, 2, 1][i], valve: ['rest', 'rest', 'hot', 'hot2', 'hot', 'hot2'][i],

@@ -6,7 +6,11 @@
 // For the Defoliant Intern (a rat under a tank): the same colour, lone-pixel and fade gates in all five views; danger only on whistle cels
 // 2..5 and present on each of them in every view (the jet over the valve faces the camera from all sides); the tank grows on every swell
 // cel (whistle 1 -> 2 -> 3 -> 4) in every view; the hurt opens on a flash cel (every pixel at its ramp's lightest allowed step); the feet
-// never move in the idle. Each of those has a planted fault.
+// never move in the idle. Each of those has a planted fault. Where his gates differ from the Surveyor's, and why:
+//   lone px < 4 % on posed cels (2.5 % on the standing idle): a small creature with thin limbs, ear tips and a string; the die is free.
+//   the flash cel is exempt from the light-ground fade gate only: a flash at L .78 on bright dry grass is the point of the cel.
+//   no planted-foot drift gate: he is quick (4-tick run cels) and his feet are typed per cel, not planted across a span.
+//   spurs (~13 %) are reported, not gated: they are the tail, the hose and the string, which are one pixel wide at their ends.
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -123,7 +127,7 @@ function internGates(M) {
   const idleOrphan = Math.max(...[0, 1, 2, 3, 4].map((f) => lint(flatten(M.frame('idle', 0, f))).orphanPct));
   if (idleOrphan >= 2.5) fail(`intern idle lone px ${idleOrphan} % (standing figure must be under 2.5)`);
   const px = [0, 1, 2, 3, 4].map((f) => [0, 1, 2, 3, 4, 5].map((i) => tankPx(M, i, f)));
-  const sw = swellFaults(px); if (sw.length) fail(`intern: the tank does not grow on every swell cel in facings ${sw.join(',')}`);
+  const sw = swellFaults(px); if (sw.length) fail(`intern: the tank does not grow on every swell cel in facings ${sw.map((f) => `${f} (${px[f].join('/')})`).join(', ')}`);
   const fl = [0, 1, 2, 3, 4].map((f) => unflashed(flatten(M.frame('hurt', 0, f)))); if (fl.some((n) => n)) fail(`intern: hurt 0 is not a flash (${fl.join(',')} px off)`);
   for (let f = 0; f < 8; f++) { const k = (i) => JSON.stringify(M.sockets('idle', i, f).feet); if ([1, 2, 3].some((i) => k(i) !== k(0))) fail(`intern idle facing ${f}: feet move`); }
   for (let f = 0; f < 8; f++) { const s = M.sockets('whistle', 2, f); if (!s.valve || !s.drip || !s.head || !s.feet.length) fail(`intern facing ${f}: a socket is missing`); }

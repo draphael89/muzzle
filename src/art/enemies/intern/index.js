@@ -39,7 +39,7 @@ export function frame(clip, cel, facing) {
   const { mirror, view, p } = look(clip, cel, facing), b = drawBody(p, VIEWS[view]), out = [mirror ? b.mirror() : b];
   cache.set(key, out); return out;
 }
-/** valve (top of the tank, where the blast and the whistle start), drip (the hose end), head (top of the skull), feet, in local px */
+/** valve (top of the tank, where the blast and the whistle start), drip (the nozzle tip; with no nozzle in view, the last point of the hose), head (top of the skull), feet, in local px */
 export function sockets(clip, cel, facing) {
   const { mirror, view, p } = look(clip, cel, facing), fx = (q) => q && (mirror ? [-q[0], q[1]] : [q[0], q[1]]);
   const t = tankSockets(p, VIEWS[view]);
@@ -47,7 +47,7 @@ export function sockets(clip, cel, facing) {
   const s = p.sock || {};
   const feet = s.feet || (p.legs || []).map((l) => [l.ankle[0], -1]);
   const head = s.head || (p.head ? [p.head[0], p.head[1] - VIEWS[view].HEAD[p.head[2] || 'rest'].a[1]] : [0, -8]);
-  return { valve: fx(s.valve || t.valve || head), drip: fx(s.drip || tip || t.hoseRoot || head), head: fx(head), feet: feet.map(fx) };
+  return { valve: fx(s.valve || t.valve || head), drip: fx(s.drip || tip || (p.hose && p.hose[p.hose.length - 1]) || t.hoseRoot || head), head: fx(head), feet: feet.map(fx) };
 }
 /** contact shadow: the floor's own shade (turf 2), under the feet and the tank's foot of shadow; flat under him once he is down */
 export function shadow(clip, cel, facing) {

@@ -12,18 +12,10 @@ export function stampAt(t, map, x, y, o = {}) {
   stamp(K, t, map.m, x - ax, y - map.a[1], { parts: GP, ...o });
 }
 
-// ---- the tank: swell, then the liquid laid into the glass -----------------------------------------------------------------------------
-// A tank map names two columns (sx) and one row (sy) inside its glass. Swell n repeats each of those columns n times and the row n times,
-// the way a hand redraws a bulging can: the curve of the corners is kept, the flat runs get longer. The anchor stays on the bottom middle,
-// so the tank grows up and out from the strap. Sockets in the map (v valve, g gauge, d hose root) move with it.
-function swellMap(T, n) {
-  if (!n) return T;
-  const [cl, cr] = T.sx, rep = (s, c, k) => s.slice(0, c + 1) + s[c].repeat(k) + s.slice(c + 1);
-  let m = T.m.map((r) => rep(rep(r, cr, n), cl, n));
-  m = [...m.slice(0, T.sy + 1), ...Array(n).fill(m[T.sy]), ...m.slice(T.sy + 1)];
-  const mv = (q) => q && [q[0] + (q[0] > cl ? n : 0) + (q[0] > cr ? n : 0), q[1] + (q[1] > T.sy ? n : 0)];
-  return { ...T, m, a: mv(T.a), v: mv(T.v), g: mv(T.g), d: mv(T.d) };
-}
+// ---- the tank: the swell maps are typed, then the liquid is laid into the glass -----------------------------------------------------------
+// A pose's tank is [x, y, map, swell, 'm'?]. swell 1..3 picks the view's own typed sw1..sw3 (the glass bulging past the bands), 0 the
+// named map. The anchor is the bottom middle of every map, so the tank grows up and out from the strap. v valve, g gauge, d hose root.
+const tankMap = (q, V) => V.TANK[q[3] ? 'sw' + q[3] : q[2] || 'rest'];
 /**
  * Lay the liquid into the glass glyphs ('g') of a tank map. level = rows of liquid above the lowest glass row; tilt = how many px the
  * surface climbs from left to right (negative: it climbs to the left), in even runs; boil = the surface heaves in 2 px humps.
@@ -40,11 +32,11 @@ function pour(T, level, tilt = 0, boil = 0) {
     if (boil) o -= (Math.floor((i - c0) / 2) + boil) & 1;
     return top + o;
   };
-  // the glass glyph under the surface becomes liquid; the sheen streak becomes the pale sheen; the lowest glass row is the amber dregs
+  // the glass glyph under the surface becomes the clover liquid and the surface row its amber meniscus; the sheen streak goes pale under it
   const m = T.m.map((r, j) => [...r].map((ch, i) => {
     if (ch === 'G') return j > surf(i) ? 'L' : ch;
     if (ch !== 'g') return ch;
-    return j === surf(i) ? 'L' : j > surf(i) ? (j === r1 ? 'm' : 'l') : 'g';
+    return j === surf(i) ? 'm' : j > surf(i) ? 'l' : 'g';
   }).join(''));
   return { ...T, m };
 }
@@ -80,7 +72,7 @@ function drawHose(t, pts) { limb(K, t, pts, pts.map(() => 1.05), pts.map(() => 0
 function drawStrings(t, s) { for (const pts of s) limb(K, t, pts, pts.map((_, i) => (i ? 0.8 : 1.0)), pts.map(() => 0.7), 't', null, P.string); }
 
 function drawTank(t, p, V) {
-  const q = p.tank, T0 = V.TANK[q[2] || 'rest'], T = pour(swellMap(T0, q[3] || 0), p.level, p.tilt || 0, p.boil || 0);
+  const q = p.tank, T = pour(tankMap(q, V), p.level, p.tilt || 0, p.boil || 0);
   const mir = q[4] === 'm', w = T.m[0].length;
   stampAt(t, T, q[0], q[1], { part: P.tank, mirror: mir, parts: { ...GP, B: P.band, b: P.band, L: P.liquid, l: P.liquid, m: P.liquid } });
   const at = (s) => (mir ? [q[0] + T.a[0] - s[0], q[1] - T.a[1] + s[1]] : [q[0] - T.a[0] + s[0], q[1] - T.a[1] + s[1]]);
@@ -91,7 +83,7 @@ function drawTank(t, p, V) {
 /** the valve and hose sockets of a pose, in local px (the same arithmetic drawTank does) */
 export function tankSockets(p, V) {
   if (!p.tank) return { valve: null, drip: null };
-  const q = p.tank, T = swellMap(V.TANK[q[2] || 'rest'], q[3] || 0), mir = q[4] === 'm';
+  const q = p.tank, T = tankMap(q, V), mir = q[4] === 'm';
   const at = (s) => s && (mir ? [q[0] + T.a[0] - s[0], q[1] - T.a[1] + s[1]] : [q[0] - T.a[0] + s[0], q[1] - T.a[1] + s[1]]);
   return { valve: at(T.v), hoseRoot: at(T.d) };
 }
