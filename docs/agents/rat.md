@@ -141,12 +141,13 @@ Passes, in order (silhouette, then value, colour, detail):
 - **Pass 10** (room clip, seed 21). The runners read as rats with cream cans, the whistle reads, and the bodies read as lying rats
   with their halves, including on scorched ground.
 - **Pass 11** (S tin, hose, grounds). The S tin moved 4 px to his left so it clears the shoulder. The hose was thinned. Checked turf,
-  dark, straw and ash: nothing fades more than 0.5 % on any ground.
+  dark, straw and ash: standing, nothing fades more than 0.5 % on any ground; the worst cel is the death's die:1 at 3 %.
 - **Pass 12** (gates). Added round-2 gates to `internGates`: the dark gap in S and SE idle, the N tin no wider than the S body + 2,
   the death (at least 14 px long, flatter than standing, halves within 12 px), an airborne run cel in S, SE and E, and no part that
   slides by exactly 1 px in idle or stun. Each gate has a planted fault that must fail. Stray pixels in the halves were removed.
-- **Pass 13** (final sheets at 1x and enlarged, beside Bram). In N and NE the hose now runs up the tin's side to the shoulder,
-  where the paw would take it, instead of trailing off. Nothing else was changed after this look.
+- **Pass 13** (final strips for every clip, N and NE rows). A late edit had replaced every N and NE hose with one fixed path up
+  the tin's side. On the strips it moved the drip socket to shoulder height and cut the hurt and stun hoses loose from their
+  lowered tins. Reverted to the per-clip hoses typed in pass 7, which trail low beside him to the nozzle point. Nothing else changed.
 
 **Facings drawn.** S, SE, E, NE and N are each typed. NW, W and SW mirror NE, E and SE; nothing on him is handed except the
 nozzle paw, so the gauge and valve change sides in the mirror.
@@ -160,6 +161,8 @@ nozzle paw, so the gauge and valve change sides in the mirror.
 - Seen top-down, the halves can read as floating above the body rather than beside it.
 - Stray pixels on the death cels are near 4 % (the standing figure is under 1.5 %).
 - In the E hunch the straps merge into one dark mass.
+- The worst spur reading is 14.4 % (thin tail and strap ends).
 
-**Doubts.** Nobody but the painter has looked at round 2; the blind read has not been rerun. The 12 px limit for the halves is
+**Doubts.** Nobody but the painter has looked at round 2; the blind read has not been rerun. The seed-21 room clip was shot at
+pass 10; the pass-11 S tin shift and later changes were checked on the sheets only, not re-shot in the room. The 12 px limit for the halves is
 measured from each half's centroid, not its farthest pixel.

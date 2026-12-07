@@ -130,7 +130,7 @@ export const STAND = {
   tank: [0, -3], valve: 'rest',
   legs: [{ hip: [-2, -6], knee: [-2, -4], ankle: [-3, -2], f: 'flat' }, { hip: [2, -6], knee: [2, -4], ankle: [2, -2], f: 'flat', mirror: true }],
   arms: [{ sh: [-4, -10], el: [-7, -8], paw: [-7, -5], f: 'grip' }, { sh: [4, -10], el: [7, -8], paw: [7, -5], f: 'grip' }],
-  hose: [[0, 0], [6, -5], [6, -8]],
+  hose: [[4, -4], [6, -3], [7, -1]],
   tail: [[0, -5], [1, -2], [3, 1], [6, 2], [9, 1]],
 };
 
@@ -161,7 +161,7 @@ export const run = [0, 1, 2, 3, 4, 5].map((i) => {
     head: [0, -11 + b], torso: [0, -5 + b], tank: [0, -3 + tb],
     legs: [leg(-2, -3, lf, false), leg(2, 2, rf, true)],
     arms: [{ sh: [-4, -10 + b], el: [-7, -8 + b - sw], paw: [-7, -6 + b - sw], f: 'grip' }, { sh: [4, -10 + b], el: [7, -8 + b + sw], paw: [7, -6 + b + sw], f: 'grip' }].map((a) => ({ ...a, el: [a.el[0], Math.min(a.el[1], -6 + b)], paw: [a.paw[0], Math.min(a.paw[1], -4 + b)] })),
-    hose: [[0, 0], [6, -5], [6, -8]],
+    hose: [[4, -4 + tb], [6, -3 + b], [7, -1]],
     tail: [[0, -4], [sw >> 1, -1], [sw, 1], [sw * 2, 2], [sw * 3, 1]],
     shadow: [[-5, -1, 10, 2]],
   };
@@ -179,7 +179,7 @@ export const whistle = [0, 1, 2, 3, 4, 5].map((i) => {
     level: [6, 6, 6, 7, 8, 8][i], boil: [0, 1, 2, 1, 2, 1][i], valve: ['rest', 'rest', 'hot', 'hot2', 'hot', 'hot2'][i],
     legs: i === 0 ? [L([-2, -5], [-3, -3], [-4, -1], 'heel'), L([2, -5], [3, -3], [3, -1], 'heel', false, true)] : st.legs,
     arms: cover ? [{ sh: [-4, -12], el: [-8, -14], paw: [-7, -17], f: 'grip' }, { sh: [4, -12], el: [8, -14], paw: [6, -17], f: 'grip' }] : st.arms,
-    hose: [[0, 0], [6, -5], [6, -8]],
+    hose: [[6, -5 + d], [8, -3], [7, -1]],
     tail: [[0, -5], [1 - (i & 1), -2], [3 - (i & 1) * 2, 1], [6 - (i & 1) * 3, 2], [9 - (i & 1) * 3, 1 + (i & 1)]],
   };
 });
@@ -189,18 +189,18 @@ export const whistle = [0, 1, 2, 3, 4, 5].map((i) => {
 export const hurt = [
   { head: [0, -9, 'cover'], torso: [0, -3], tank: [0, 0], tilt: 1, fx: 'flash',
     legs: [L([-2, -3], [-3, -2], [-4, 0], 'heel'), L([2, -3], [3, -2], [3, 0], 'heel', false, true)],
-    hose: [[0, 0], [6, -5], [6, -8]], tail: [[0, -1], [2, 2], [5, 4], [8, 4], [10, 2]], shadow: [[-6, 1, 12, 2]] },
+    hose: [[6, -2], [8, 0], [7, 2]], tail: [[0, -1], [2, 2], [5, 4], [8, 4], [10, 2]], shadow: [[-6, 1, 12, 2]] },
   { order: ['legF', 'legN', 'torso', 'hose', 'tank', 'head', 'tail'],
     head: [0, -10, 'look'], torso: [0, -6], tank: [0, 2], tilt: -2, valve: 'open',
     legs: [L([-2, -8], [-3, -11], [-4, -13], 'heel'), L([2, -8], [3, -11], [4, -12], 'heel', false, true)],
-    hose: [[0, 0], [6, -5], [6, -8]], tail: [[2, 0], [5, 2], [9, 2], [12, 1], [14, -1]], shadow: [[-7, 0, 14, 3]] },
+    hose: [[6, 0], [8, 2], [7, 3]], tail: [[2, 0], [5, 2], [9, 2], [12, 1], [14, -1]], shadow: [[-7, 0, 14, 3]] },
 ];
 
 // stun: sat down facing away, the tank set down behind him (between him and the camera): ears, stars, the valve cap rattling.
 export const stun = [0, 1].map((i) => ({
   order: ['head', 'torso', 'hose', 'tank', 'tail', 'stars'],
   head: [-1 + 2 * i, -9], torso: [0, -2], tank: [0, 1], tilt: i ? 1 : -1, valve: i ? 'open' : 'rest',
-  hose: [[0, 0], [6, -5], [6, -8]], tail: [[2, 0], [5, 2], [9, 2], [12, 1], [14 - i * 2, -1]],
+  hose: [[6, -1], [8, 1], [7, 2]], tail: [[2, 0], [5, 2], [9, 2], [12, 1], [14 - i * 2, -1]],
   stars: [0, -21, i ? 'b' : 'a'], shadow: [[-7, -1, 14, 3]],
 }));
 
