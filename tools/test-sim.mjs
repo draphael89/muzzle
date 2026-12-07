@@ -1208,7 +1208,7 @@ function rollLastCheck(fault) {
 group('roll last tick', rollLastCheck, [
   { name: 'the roll 10% faster than the content says', fault: { over: { bram: { roll: { speed: ref.bram.roll.speed * 1.1 } } } } },
   { name: 'a walk step on top of the roll\'s last move', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (b.state === 'roll' && s.player.state === 'free') s.player.x += s.player.vx; }) } },
-], { xfail: 'P2' });
+]);
 
 // 19e. the notice starts the fight: safe until Bram tears it down with E; then the crew, no dummy or pitcher, a lethal room
 const TEAR_AT = { x: 496, y: 66 }; // 22 px south of the barricade's centre, on the lane

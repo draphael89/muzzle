@@ -43,15 +43,16 @@ export function stepPlayer(sim, inp) {
   let mx = inp.mx || 0, my = inp.my || 0; const ml = Math.sqrt(mx * mx + my * my); if (ml > 0) { mx /= ml; my /= ml; }
 
   // a move pressed this tick runs its first tick this tick (no step of latency)
+  rolled = false;
   if (p.state === 'free') tryStart(sim, p, mx, my, false);
   if (p.state === 'roll') stepRoll(sim, p, mx, my);
   if (p.state === 'swing') stepSwing(sim, p);
   if (p.state === 'shove') stepShove(sim, p);
   if (p.bufT > 0 && --p.bufT === 0) p.buf = '';
 
-  // walking (free and swinging), recoil, then collision
+  // walking (free and swinging), recoil, then collision. Not on a roll's last tick: the roll made this tick's move
   const M = B.move;
-  if (p.state === 'free' || p.state === 'swing') {
+  if ((p.state === 'free' || p.state === 'swing') && !rolled) {
     const water = tileAtPx(sim.room, p.x, p.y) === SOLID.WATER ? M.waterMul : 1, mul = (p.state === 'swing' ? M.swingMul : 1) * water;
     const tx = mx * M.speed * mul, ty = my * M.speed * mul, acc = ml > 0 ? M.speed / M.accelTicks : M.speed / M.stopTicks;
     const dx = tx - p.vx, dy = ty - p.vy, dl = Math.sqrt(dx * dx + dy * dy);
@@ -94,8 +95,9 @@ function stepRoll(sim, p, mx, my) {
   const s = p.t <= R.immune ? R.speed : R.speed + (walk - R.speed) * ((p.t - R.immune) / (R.ticks - R.immune));
   p.vx = p.rollX * s; p.vy = p.rollY * s;
   moveCircle(sim.room, p, p.vx, p.vy, sim.C.bram.bodyR);
-  if (p.t >= R.ticks) { endRoll(sim, p); lastTick(p, 'roll'); p.state = 'free'; p.t = 0; }
+  if (p.t >= R.ticks) { endRoll(sim, p); lastTick(p, 'roll'); p.state = 'free'; p.t = 0; rolled = true; } // he is free from here, but this tick's move was the roll's
 }
+let rolled = false; // set on a roll's last tick: the walk does not move him again that tick
 
 // --- swing ---
 function startSwing(sim, p, n) {
