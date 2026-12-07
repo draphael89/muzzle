@@ -1,5 +1,6 @@
 // The Cinder Bailiff's tone table and part ids. Every pixel of the hound goes through these glyphs.
-// Glance read at 1x: a long plum coat, a tan muzzle in a raised collar, two dark lop ears, a small iron pistol in each paw.
+// Glance read at 1x: a long indigo coat, a tan muzzle in an iron collar, two dark lop ears, a brass pistol in each paw (one up by the
+// shoulder, one out from the hip), a paper armband.
 // Value plan: the head and muzzle light, the coat middle, the ears and the skirt's shade dark. Nothing above L .78; no red, orange,
 // white or gold. danger shows ONLY on the whistle in the `whistle` clip, reached by a swap on the whistle's glyphs, never typed.
 // Local coordinates: x right, y DOWN, (0, 0) = the ground point between the feet. A sole row is y = -1. He stands 38 px.
@@ -9,34 +10,38 @@ export const K = makeKit({
   tones: {
     // fawn fur: lit crown and muzzle bridge, the body of the fur, its shade (L .66 / .52 / .37)
     F: ['fawn', 6, 'u'], f: ['fawn', 4, 'f'], t: ['fawn', 2, 'r'],
-    // hide: the ears (lit L .34, shade L .23: the dark frame round the face, below the coat's value), the eyes and nose (the ear shade's dark). e and n are the same dark with their own glyphs so clean-up never eats them
+    // hide: the ears (lit L .34, shade L .23: the dark frame round the face), the eyes and nose and the pistol grips (the ear shade's
+    // dark). e and n are the same dark with their own glyphs so clean-up never eats them
     H: ['hide', 3, 'f'], h: ['hide', 1, 'r'], e: ['hide', 1, 'f'], n: ['hide', 1, 'f'],
-    // the plum coat: lit shoulder and lapel, cloth, skirt shade and folds (L .53 / .40 / .28)
-    C: ['plum', 6, 'u'], c: ['plum', 4, 'f'], p: ['plum', 2, 'r'],
-    // brass: badge, buttons, buckle, the whistle (W, w: its own glyphs so it can go hot)
+    // the indigo coat: lit shoulder and lapel, cloth, skirt shade and folds (L .52 / .39 / .27). Blue-violet: far from danger's magenta
+    // (so the whistle stays loud on him) and from the Surveyor's teal
+    C: ['indigo', 6, 'u'], c: ['indigo', 4, 'f'], p: ['indigo', 2, 'r'],
+    // iron: the stand-up collar, the cuffs and the belt (L .27 / .22), always laid on cloth 4 or lit 6, never on the coat's shade
+    J: ['iron', 2, 'f'], j: ['iron', 1, 'r'],
+    // paper: the armband (L .70), the light patch on the sleeve; its badge is brass
+    A: ['paper', 5, 'u'],
+    // brass: the badge and the whistle (W, w: their own glyphs so the whistle can go hot)
     B: ['brass', 5, 'u'], b: ['brass', 3, 'f'], W: ['brass', 5, 'u'], w: ['brass', 3, 'f'],
-    // patina: the armband and the back-belt tab
-    A: ['patina', 6, 'u'], a: ['patina', 4, 'f'],
-    // iron: the pistols' barrels and locks (the grip is the ear shade, hide 1)
-    I: ['iron', 7, 'u'], i: ['iron', 5, 'r'],
-    // the hot whistle (the tell), reached only by swap: one tone, so the tell stays inside 16 colours
-    X: ['danger', 5, 'f'],
-    // the hurt's flash, reached only by the flash pass: the fur to a pale paper (fawn's own light step melts into sunlit grass), the coat
-    // to its top step. Both stay under L .78
-    Q: ['paper', 6, 'u'], K: ['plum', 7, 'u'],
+    // the pistols' barrels and flared muzzles: brass, lit top and dark under (L .58 / .36: the dark row is what reads on straw), their own glyphs so they carry the gun part.
+    // Brass is fawn's twin in colour, so a barrel never lies on fur: a dark lock (h) sits between the paw and the barrel
+    G: ['brass', 5, 'u'], g: ['brass', 2, 'r'],
+    // the hot whistle (the tell), reached only by swap: one tone, a block of 3x3 or more
+    X: ['danger', 4, 'f'],
+    // the hurt's flash, reached only by the flash pass: the fur to a pale paper, the coat to its top step. Both stay under L .78
+    Q: ['paper', 6, 'u'], K: ['indigo', 7, 'u'],
   },
-  shade: ['Fft', 'Hhe', 'Ccp', 'Bb', 'Ww', 'Aa', 'Ii'],
-  far: { F: 'f', f: 't', H: 'h', C: 'c', c: 'p', I: 'i' },
-  size: [88, 88, 44, 66],
+  shade: ['Fft', 'Hhe', 'Ccp', 'Jj', 'Bb', 'Ww', 'Gg'],
+  far: { F: 'f', f: 't', H: 'h', C: 'c', c: 'p', J: 'j' }, // a far pistol keeps its lit brass: darkened it reads as a stick
+  size: [96, 96, 48, 72],
 });
 
 export const P = { tail: 2, legF: 3, legN: 4, armF: 5, armN: 6, skirt: 8, coat: 9, collar: 10, head: 11, earF: 12, earN: 13, paw: 14, foot: 15,
-  gun: 16, cord: 17, eye: 30, nose: 31, brass: 32, band: 33, whistle: 34 };
+  gun: 16, cord: 17, trim: 18, eye: 30, nose: 31, brass: 32, band: 33, whistle: 34 };
 /** parts clean-up must never touch: the few spots where the detail lives */
-export const KEEP = new Set([P.eye, P.nose, P.brass, P.band, P.whistle, P.gun, P.paw, P.cord]);
+export const KEEP = new Set([P.eye, P.nose, P.brass, P.band, P.whistle, P.gun, P.paw, P.cord, P.trim]);
 /** glyphs that carry their own part id wherever they are stamped */
-export const GP = { e: P.eye, n: P.nose, B: P.brass, b: P.brass, A: P.band, a: P.band, W: P.whistle, w: P.whistle };
+export const GP = { e: P.eye, n: P.nose, B: P.brass, b: P.brass, A: P.band, W: P.whistle, w: P.whistle, J: P.trim, j: P.trim };
 /** the whistle when it is blown: hot */
 export const HOT = { W: 'X', w: 'X' };
 /** the hurt's first cel: every tone to the lightest its ramp allows under L .78 */
-export const FLASH = { F: 'Q', f: 'Q', t: 'Q', C: 'K', h: 'H', e: 'H', n: 'H', c: 'K', p: 'K', b: 'B', w: 'W', a: 'A', i: 'I' };
+export const FLASH = { F: 'Q', f: 'Q', t: 'Q', C: 'K', h: 'H', e: 'H', n: 'H', c: 'K', p: 'K', b: 'B', w: 'W', g: 'G', j: 'J' };

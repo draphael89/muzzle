@@ -2,7 +2,7 @@
 // then the clean-up passes. The order depends on the view: from the front the collar is behind the head; from behind it is over it.
 import { layer, stamp, over, cast, limb, put, turnEdge, trim, islands, declutter } from '../../rig/index.js';
 import { K, P, KEEP, GP, HOT, FLASH } from './kit.js';
-import { HEAD, COAT, COLLAR, SKIRT, FOOT, PAW, GUN } from './maps.js';
+import { HEAD, COAT, COLLAR, SKIRT, FOOT, PAW, GUN, EAR } from './maps.js';
 
 export const BACK = new Set(['N', 'NE']);
 const LIMBS = new Set([P.legF, P.legN, P.armF, P.armN, P.tail, P.earF, P.earN]);
@@ -19,9 +19,11 @@ export function drawPistol(t, w, d, far = false) {
   return [x + (mir ? W - 1 - G.m[0] : G.m[0]), y + G.m[1]];
 }
 
-/** one ear: a leaf of hide from its root on the skull to its tip, broad in the middle, thin at the tip; the far ear one tone darker */
-function drawEar(t, pts, far, part) {
-  limb(K, t, pts, [1.5, 2.3, 1.4], [1.3, 1.9, 1.1], far ? 'h' : 'H', far ? null : 'h', part, 0.7);
+/** one ear. Hanging: a leaf of hide from its root on the skull to its tip, broad in the middle, thin at the tip, the far ear a tone darker.
+ *  Thrown up (e.m names an EAR map): the typed flap, placed by its root pixel at e.p[0]; e.mirror for the screen-right ear. */
+function drawEar(t, e, far, part) {
+  if (e.m) { const M = EAR[e.m], w = M.m[0].length, rx = e.mirror ? w - 1 - M.r[0] : M.r[0]; stamp(K, t, M.m, e.p[0][0] - rx, e.p[0][1] - M.r[1], { mirror: !!e.mirror, far, part }); return; }
+  limb(K, t, e.p, [1.5, 2.3, 1.4], [1.3, 1.9, 1.1], far ? 'h' : 'H', far ? null : 'h', part, 0.7);
 }
 /** the whip tail: tan, thick at the vent, a point at the tip, the saddle's dark along its top */
 function drawTail(t, pts) {
@@ -33,13 +35,17 @@ function drawArm(t, a) {
   const far = !!a.far, part = far ? P.armF : P.armN;
   limb(K, t, [a.sh, a.el, a.wr], [1.9, 1.6, 1.4], [1.8, 1.5, 1.3], far ? 'c' : 'C', far ? 'p' : 'c', part, 0.4);
   turnEdge(K, t, new Set([part]));
-  if (a.band) { // the teal band round the upper sleeve: the pixels a third to two thirds of the way from shoulder to elbow
-    const [ax, ay] = a.sh, dx = a.el[0] - ax, dy = a.el[1] - ay, l2 = dx * dx + dy * dy || 1;
-    for (let i = 0; i < t.ramp.length; i++) {
-      if (t.part[i] !== part) continue; const x = (i % t.w) - K.OX + 0.5, y = ((i / t.w) | 0) - K.OY + 0.5, u = ((x - ax) * dx + (y - ay) * dy) / l2;
-      if (u >= 0.42 && u <= 0.68) put(K, t, t.step[i] >= 5 ? 'A' : 'a', x, y, P.band);
-    }
+  // along the arm: u = 0 at the shoulder, 1 at the elbow, 2 at the wrist. The paper band round the upper sleeve (u .35-.7) with its brass
+  // badge at the middle of the band's lit side; the iron cuff over the last pixels before the paw (u > 1.72)
+  const at = (x, y) => { const seg = (p0, p1) => { const dx = p1[0] - p0[0], dy = p1[1] - p0[1], l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - p0[0]) * dx + (y - p0[1]) * dy) / l2));
+    return [u, Math.hypot(x - p0[0] - u * dx, y - p0[1] - u * dy)]; }; const [u1, d1] = seg(a.sh, a.el), [u2, d2] = seg(a.el, a.wr); return d1 <= d2 ? u1 : 1 + u2; };
+  let badge = null;
+  for (let i = 0; i < t.ramp.length; i++) {
+    if (t.part[i] !== part) continue; const x = (i % t.w) - K.OX + 0.5, y = ((i / t.w) | 0) - K.OY + 0.5, u = at(x, y);
+    if (a.band && u >= 0.35 && u <= 0.7) { put(K, t, 'A', x, y, P.band); if (!badge || x < badge[0] || (x === badge[0] && y < badge[1])) badge = [x, y]; }
+    else if (u > 1.72) put(K, t, t.step[i] >= 5 && !far ? 'J' : 'j', x, y, P.trim);
   }
+  if (badge && a.band) put(K, t, 'b', badge[0] + (a.badge || [1, 0])[0], badge[1] + (a.badge || [1, 0])[1], P.brass);
   if (a.gun) a.muzzle = drawPistol(t, a.paw || a.wr, a.gun, far);
   else stamp(K, t, PAW[far ? 'far' : 'near'], (a.paw || a.wr)[0], (a.paw || a.wr)[1], { part: P.paw });
 }
@@ -50,22 +56,23 @@ function drawLeg(t, l, view) {
   limb(K, t, side ? [l.hip, l.k, top] : l.kn ? [l.hip, l.kn, top] : [l.hip, top], [1.9, 1.5, 1.3], [1.8, 1.4, 1.2], lit, far ? null : 't', part, 0.9);
   stamp(K, t, m, side ? l.foot[0] - 1 : l.foot[0] - (w >> 1), l.foot[1] - m.length + 1, { far, part: P.foot, mirror: !!l.mirror });
 }
-/** the whistle on its cord: a dark cord from the neck to a two-pixel brass whistle that goes hot in the tell */
+/** the whistle on its cord: a dark cord from the neck to a small brass whistle. Blown (the tell) it is a block of 3x3 that goes hot, held
+ *  where it shows against fur or ground, never the coat: wh.m names the map, the cord is dropped (the paw holds it). */
 function drawWhistle(t, wh, hot) {
   const [a, b] = [wh.root, wh.at], n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1);
-  for (let i = 0; i < n; i++) put(K, t, 'h', Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n), P.cord);
-  stamp(K, t, wh.m || ['Ww'], b[0], b[1], { part: P.whistle, swap: hot ? HOT : null });
+  if (!hot) for (let i = 0; i < n; i++) put(K, t, 'h', Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n), P.cord);
+  stamp(K, t, hot ? ['WWw', 'WWw', 'www'] : wh.m || ['Ww'], b[0], b[1], { part: P.whistle, swap: hot ? HOT : null });
 }
 
 export function drawBody(p) {
   const v = p.view, back = BACK.has(v), side = v === 'E', b = layer(K);
   if (p.ball) { // a whole-figure map (the death's wrap, topple and heap); a pistol may lie beside it
-    const q = p.ball, t = layer(K); stamp(K, t, q.m, q.at[0], q.at[1], { part: P.coat, parts: { ...GP, I: P.gun, i: P.gun, H: P.earN, h: P.earN }, mirror: !!q.mirror }); over(K, b, t, { seam: false });
+    const q = p.ball, t = layer(K); stamp(K, t, q.m, q.at[0], q.at[1], { part: P.coat, parts: { ...GP, G: P.gun, g: P.gun, H: P.earN, h: P.earN }, mirror: !!q.mirror }); over(K, b, t, { seam: false });
     declutter(K, b, { max: 1, keep: KEEP }); return b;
   }
   const part = (fn, { seam = true, shadow = 0 } = {}) => { const t = layer(K); fn(t); if (shadow) cast(K, b, t, shadow, LIMBS); over(K, b, t, { seam }); };
   const map = (set, at, id, o = {}) => part((t) => { const m = pick(set, v, at[2]); stamp(K, t, m.m, at[0] - m.ax, at[1] - (m.ay ?? 0), { part: id, parts: GP, mirror: !!m.mirror }); }, { seam: false, ...o });
-  const ears = (far) => p.ears.forEach((e, i) => { if (!!e.far === far) part((t) => drawEar(t, e.p, !!e.far, e.far ? P.earF : P.earN), { seam: false }); });
+  const ears = (far) => p.ears.forEach((e, i) => { if (!!e.far === far) part((t) => drawEar(t, e, !!e.far, e.far ? P.earF : P.earN), { seam: false }); });
   const arms = (far) => p.arms.forEach((a) => { if (!!a.far === far) part((t) => drawArm(t, a)); });
   // the skirt: its typed map, with the hem of each half (left and right of the anchor column) carried by p.hem = [[dx, dy], [dx, dy]]:
   // the bottom three rows go the whole way, the three above them half (rounded towards zero), the top stays on the belt

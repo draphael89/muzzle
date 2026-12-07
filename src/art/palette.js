@@ -82,6 +82,7 @@ const DEF = {
   dun: [[0, ...INK], [2, 0.33, 0.025, 50], [4, 0.46, 0.03, 62], [6, 0.6, 0.035, 72], [7, 0.69, 0.035, 80]], // rat and mouse fur: dun taupe
   fawn: [[0, ...INK], [2, 0.37, 0.06, 55], [4, 0.52, 0.085, 68], [6, 0.66, 0.095, 78], [7, 0.74, 0.085, 84]], // hound coat: tan, livelier than leather
   flesh: [[0, ...INK], [2, 0.4, 0.05, 12], [4, 0.56, 0.065, 20], [6, 0.69, 0.065, 30], [7, 0.76, 0.055, 40]], // snouts, ears, tails, tongues: dull salmon, far under the scarf's chroma
+  indigo: [[0, ...INK], [2, 0.27, 0.075, 288], [4, 0.39, 0.105, 281], [6, 0.52, 0.11, 274], [7, 0.61, 0.1, 270]], // the Bailiff's coat: blue-violet, about 70 degrees from danger and from the Surveyor's patina
 };
 
 export const RAMP_NAMES = Object.keys(DEF);

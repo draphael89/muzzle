@@ -33,7 +33,7 @@ const TAX = { S: [1, 0], SE: [0, 1], E: [0, 1], NE: [1, 0], N: [1, 0] };
 /**
  * A pose from the standing one. o.body moves the whole upper figure (coat, skirt, head, ears, arms, tail, whistle, hips); o.head moves
  * the head, ears and a whistle at the mouth on top of that; o.ear = [[midDx, midDy, tipDx, tipDy], ...] per ear (one row serves all);
- * o.ears = absolute ear points; o.arms = per arm { sh?, el, wr, gun, far? } absolute (sh follows the body if left out); o.feet = per
+ * o.ears = absolute ear points, or { m, at, mirror } for a typed flung-up ear (maps.js EAR) rooted at `at` (moves with the head); o.arms = per arm { sh?, el, wr, gun, far? } absolute (sh follows the body if left out); o.feet = per
  * leg [dx, dy] off the standing sole; o.legs absolute; o.tail = px along the view's tail axis (the tip the whole way, the middle half);
  * o.hem, o.head2 (a head map name), o.whistle = { at } absolute, flags hot / whistleFront / armsFront.
  */
@@ -41,8 +41,8 @@ export function moved(view, b, o = {}) {
   const p = clone(b), d = o.body || [0, 0], h = add(d, o.head || [0, 0]), ax = TAX[view];
   p.view = view;
   p.head = add(b.head, h); if (o.head2) p.head[2] = o.head2;
-  p.coat = add(b.coat, d); if (b.collar) p.collar = add(b.collar, d); p.skirt = [b.skirt[0] + d[0], b.skirt[1] + d[1], o.skirt2 || b.skirt[2]];
-  p.ears = o.ears ? o.ears.map((q, i) => ({ ...b.ears[i], p: q })) : b.ears.map((e, i) => {
+  p.coat = add(b.coat, d); if (o.coat2) p.coat[2] = o.coat2; if (b.collar) p.collar = add(b.collar, d); p.skirt = [b.skirt[0] + d[0], b.skirt[1] + d[1], o.skirt2 || b.skirt[2]];
+  p.ears = o.ears ? o.ears.map((q, i) => (Array.isArray(q) ? { ...b.ears[i], p: q } : { ...b.ears[i], m: q.m, mirror: !!q.mirror, p: [add(q.at, h)] })) : b.ears.map((e, i) => {
     const r = o.ear ? o.ear[Math.min(i, o.ear.length - 1)] : [0, 0, 0, 0];
     return { ...e, p: [add(e.p[0], h), add(e.p[1], [h[0] + r[0], h[1] + r[1]]), add(e.p[2], [h[0] + r[2], h[1] + r[3]])] };
   });
@@ -108,7 +108,7 @@ const ball = (m, lift, extra = {}) => ({ view: 'S', ball: { m: m.m, at: [-m.ax, 
 const die = (v, b) => {
   const [a, c] = SPIN[v], fa = moved(a, V[a].STAND, { body: [0, 0], ear: [[2, -1, 4, -2]], hem: [[-2, 0], [2, 0]] });
   const fc = moved(c, V[c].STAND, { body: [0, 1], ear: [[3, -2, 5, -3]], skirt2: 'flare' });
-  return [fa, fc, ball(DIE.wrap, 0), ball(DIE.topple, 0), ball(DIE.heap, 1, { lying: [-11, 12] }), ball(DIE.heap, 0, { lying: [-11, 12] })];
+  return [fa, fc, ball(DIE.wrap, 0), ball(DIE.topple, 0), ball(DIE.lie, 1, { lying: [-15, 12] }), ball(DIE.lie, 0, { lying: [-15, 12] })];
 };
 
 const GEN = { idle, walk, stun, die };
