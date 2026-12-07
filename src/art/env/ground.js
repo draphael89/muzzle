@@ -90,7 +90,49 @@ export function paintGround(ctx) {
     floor.px(x, y);
   }
   meadowGrain(ctx);
-  void R; void hash;
+  dirtGrain(ctx, edgeD);
+}
+
+// stones on the dirt: a = the top in the light, b = its side, c = the dark it sits in
+const PEBBLES = [['ab', 'cc'], ['.a.', 'abb', 'ccc'], ['aab', 'ccc'], ['ab.', 'abb', '.cc'], ['aa', 'bb', 'cc']];
+/**
+ * The dirt's own grain, in the material (never dressing: the path stays walked ground): the turf comes over the edge of the path and the
+ * hearth in tongues, so neither has a drawn outline; stones lie where feet kick them, in drifts along the edges and a few on the crown;
+ * and feet have scuffed the bare earth in short strokes one step off it. (Before: three smooth bands. A blind reader: "one flat brown
+ * fill with a clean, smooth outline and almost no texture, pebbles or wear. It looks unpainted next to the textured grass.")
+ */
+function dirtGrain(ctx, edgeD) {
+  const { w, h, m, floor, room, seed } = ctx, s = seedOf(seed, 'dirtgrain'), F = room.features;
+  const dirt = (x, y) => x >= 0 && y >= 0 && x < w && y < h && (m.path[y * w + x] || m.hearth[y * w + x]) && floor.part[y * w + x] === PART.DIRT;
+  const byFire = (x, y) => (x - F.fire.x) ** 2 + ((y - F.fire.y) * 1.25) ** 2 < 24 * 24;
+  // tongues of turf over the edge, in the value of the turf beside them
+  for (let y = 2; y < h - 4; y += 4) for (let x = ((y >> 2) % 2) * 2; x < w - 5; x += 5) {
+    const jx = x + Math.floor(hash(x, y, s) * 4), jy = y + Math.floor(hash(y, x, s + 1) * 3); if (!dirt(jx, jy) || edgeD[jy * w + jx] > 3.4 || hash(jx, jy, s + 2) > 0.62) continue;
+    let tv = 0; for (let d = 1; d <= 5 && !tv; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) { const X = jx + dx, Y = jy + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = Y * w + X; if (floor.ramp[k] === R.turf && floor.part[k] === PART.FLOOR) { tv = floor.step[k]; break; } }
+    if (!tv) continue;
+    const mp = BLADES[Math.floor(hash(jx, jy, s + 3) * BLADES.length)], mw = mp[0].length, mir = hash(jx, jy, s + 4) < 0.5;
+    for (let j = 0; j < mp.length; j++) for (let q = 0; q < mw; q++) if (mp[j][mir ? mw - 1 - q : q] === '#') { const X = jx + q - (mw >> 1), Y = jy + j - mp.length + 1; if (dirt(X, Y) && edgeD[Y * w + X] < 5) floor.set('turf', tv, { n: N_UP, z: 0, em: 0, part: PART.FLOOR }).px(X, Y); }
+  }
+  // stones
+  for (let y = 3; y < h - 3; y += 6) for (let x = (((y / 6) | 0) % 2) * 4; x < w - 4; x += 8) {
+    const jx = x + Math.floor(hash(x, y, s + 5) * 7), jy = y + Math.floor(hash(y, x, s + 6) * 5); if (!dirt(jx, jy) || byFire(jx, jy)) continue;
+    const e = edgeD[jy * w + jx], drift = vnoise(jx / 30, jy / 26, s + 7), p = e < 2 ? 0 : e < 7 ? 0.08 + 0.5 * smooth(0.3, 0.7, drift) : 0.02 + 0.08 * smooth(0.45, 0.8, drift);
+    if (hash(jx, jy, s + 8) > p) continue;
+    const mp = PEBBLES[Math.floor(hash(jx, jy, s + 9) * PEBBLES.length)], mw = mp[0].length, mir = hash(jx, jy, s + 10) < 0.5; let fits = true;
+    for (let j = 0; j < mp.length && fits; j++) for (let q = 0; q < mw; q++) if (!dirt(jx + q, jy + j)) { fits = false; break; }
+    if (!fits) continue;
+    for (let j = 0; j < mp.length; j++) for (let q = 0; q < mw; q++) { const ch = mp[j][mir ? mw - 1 - q : q]; if (ch === '.') continue;
+      if (ch === 'c') floor.set('loam', 2, { n: N_UP, z: 0, em: 0, part: PART.DIRT }); else floor.set('stone', ch === 'a' ? 6 : 4, { n: N_UP, z: 1, em: 0, part: PART.STONE });
+      floor.px(jx + q, jy + j); }
+  }
+  // scuffs: where a foot turned, a short stroke one step off the earth under it
+  const r = rng(s + 11); let made = 0;
+  for (let k = 0; k < 900 && made < 16; k++) {
+    let x = r.int(0, w - 1), y = r.int(0, h - 1); if (!dirt(x, y) || edgeD[y * w + x] < 4.5 || byFire(x, y)) continue;
+    const base = floor.step[y * w + x], st = base >= 5 ? 4 : base + 1, len = r.int(6, 12), bend = r.range(-0.1, 0.1); let a = r.range(0, Math.PI), n = 0;
+    for (let q = 0; q < len; q++) { const wd = q < 2 || q > len - 3 ? 1 : 2; for (let t = 0; t < wd; t++) { const X = Math.round(x - Math.sin(a) * t), Y = Math.round(y + Math.cos(a) * t); if (dirt(X, Y) && floor.ramp[Y * w + X] === R.loam && floor.step[Y * w + X] === base && edgeD[Y * w + X] > 3) { floor.step[Y * w + X] = st; n++; } } x += Math.cos(a); y += Math.sin(a); a += bend; }
+    if (n > 4) made++;
+  }
 }
 
 // blade clumps seen from above: grass that stands a little longer (darker) or lies a little flatter (paler) than the mown turf round it

@@ -27,6 +27,11 @@ export function cutoverPlan(ctx) {
   const wallD = distTo(w, h, (i) => m.hedge[i] || m.slash[i] || m.crown[i]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, D = 7 + 16 * vnoise(x / 64, y / 52, s + 1); if (wallD[i] < D) t[i] = 4;
   }
+  // bleached (6): the open ground away from the walls, the track, the paths and the water, where the wind dries the dead grass pale. A few
+  // big shapes, one step up from plain, so the field has a light middle and darker edges and is not one tone (four blind readers of four:
+  // "one flat colour"). It never meets the damp 4: the plain 5 always lies between (.06 L rule)
+  const openD = distTo(w, h, (i) => m.hedge[i] || m.slash[i] || m.crown[i] || m.path[i] || m.pit[i] || m.water[i]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (t[i] === 5 && openD[i] > 11 + 9 * vnoise(x / 30, y / 26, s + 21) && vnoise(x / 80, y / 60, s + 22) * 0.6 + vnoise(x / 30, y / 26, s + 23) * 0.4 > 0.38) t[i] = 6; }
   const r = rng(s + 2), stamp = (x0, y0, k, mir) => { const mp = SCUFF[k]; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][mir ? mp[0].length - 1 - q : q] === '#') { const X = x0 + q, Y = y0 + j; if (X >= 0 && Y >= 0 && X < w && Y < h) t[Y * w + X] = 3; } };
   // work spots: [x, y, solid rx, ry, fade reach, scuffs]
   const T0 = F.tent, K = F.sawpit, S = F.stack, B = F.oak.spine[0];
@@ -39,6 +44,7 @@ export function cutoverPlan(ctx) {
     }
   }
   modeFilter(t, w, h, 1, 5);
+  for (let pass = 0; pass < 3; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (t[i] !== 6) continue; let bad = false; for (let dy = -2; dy <= 2 && !bad; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && t[Y * w + X] === 4) { bad = true; break; } } if (bad) t[i] = 5; }
   return t;
 }
 
