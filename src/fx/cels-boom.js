@@ -2023,6 +2023,17 @@ export const POP = set(PG, 'c',
   ['.......ww.......', '.......WW.......', '.......ww.......', '................', '...ww......ww...', '...w........w...', '................', 'wWw..........wWw',
    'w..............w', '................', '...w........w...', '...ww......ww...', '................', '.......ww.......', '.......WW.......', '.......w........']);
 
+/** the big bodies break with a bigger pop: 22 px, the same two ticks (solid, then only its points and corners) */
+export const POP_L = set(PG, 'c',
+  ['..........ww..........', '..........WW..........', '.........WWWW.........', '.........WWWW.........', '.........WWWW.........', '....w...WWWWWW...w....',
+   '.....WW.WWWWWW.WW.....', '.....WWWWWWWWWWWW.....', '...WWWWWWWWWWWWWWWW...', '.wWWWWWWWWWWWWWWWWWWw.', 'wWWWWWWWWWWWWWWWWWWWWw', 'wWWWWWWWWWWWWWWWWWWWWw',
+   '.wWWWWWWWWWWWWWWWWWWw.', '...WWWWWWWWWWWWWWWW...', '.....WWWWWWWWWWWW.....', '.....WW.WWWWWW.WW.....', '....w...WWWWWW...w....', '.........WWWW.........',
+   '.........WWWW.........', '.........WWWW.........', '..........WW..........', '..........ww..........'],
+  ['..........ww..........', '..........WW..........', '..........WW..........', '..........ww..........', '......................', '....ww..........ww....',
+   '....wW..........Ww....', '......................', '......................', '......................', 'wWWw..............wWWw', 'wWWw..............wWWw',
+   '......................', '......................', '......................', '....wW..........Ww....', '....ww..........ww....', '......................',
+   '..........ww..........', '..........WW..........', '..........WW..........', '..........ww..........']);
+
 const SG = {
   // each scrap has a lit top and a dark underside, so it reads on turf, straw and burnt ground alike
   P: ['patina', 7], p: ['patina', 4], q: ['patina', 2], B: ['brass', 7], A: ['brass', 5], b: ['brass', 2], I: ['iron', 6], i: ['iron', 2],

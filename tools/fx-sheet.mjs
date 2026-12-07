@@ -9,6 +9,7 @@ import { Overlay } from '../src/fx/overlay.js';
 import { createFx, LIGHT_KINDS, CAP } from '../src/fx/index.js';
 import { FLASH } from '../src/fx/muzzle.js';
 import { SMOKE_FROM, BLAST_LIFE } from '../src/fx/blast.js';
+import { partsOf, THROWN, PART_KINDS } from '../src/fx/parts.js';
 import { hitStar, HIT_LIFE } from '../src/fx/paint.js';
 import { PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, SCORCH, FLECK } from '../src/fx/cels.js';
 import { makeShot, makeZone } from '../src/game/shots.js';
@@ -170,6 +171,40 @@ function checkBoomWhite(fault) {
   }
   if (worst >= 0.62) throw new Error(`the white core fills ${worst.toFixed(2)} of its enclosing circle (${at}); must be under 0.62`);
   return `white only on ticks 0-1, tick 0 the biggest, the core fills at most ${worst.toFixed(2)} of its enclosing circle (${at})`;
+}
+/** a kill throws the figure's own pieces and nothing the death clip already draws; they come to rest near the body and stay; the pop is by rank */
+function checkKillPieces(fault) {
+  const CLIP_DRAWS = /^(pistol|tank)/; let lands = 0, far = 0, near = 1e9;
+  for (const k of PART_KINDS) for (const id of THROWN[k]) if (CLIP_DRAWS.test(id)) throw new Error(`${k} throws its ${id}, which its death clip already draws (the prop would be there twice)`);
+  const pop = {};
+  for (const kind of ['surveyor', 'bailiff', 'intern', 'bulwark']) for (let facing = 0; facing < 8; facing++) {
+    const sim = fakeSim(), fx = createFx({ seed: 40 + facing, fault }), want = (THROWN[kind] || []).length, e = enemy(sim, kind, 128, 110, { facing });
+    for (let t = 0; t < 120; t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+      if (t === 2) { ev(sim, 'enemy_die', { x: 128, y: 110, dir: 0.3 + facing, id: e, k: kind }); sim.enemies[e].state = 'die'; }
+      fx.consume(sim);
+      if (t === 2 && facing === 0) { const F = new Overlay(256, 200), G = new Overlay(256, 200); G.begin(0, 0); F.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1); pop[kind] = boomPts(F, [GLIM]).length; }
+    }
+    const Q = fx.kill.parts; let rest = 0;
+    for (let i = 0; i < Q.n; i++) { if (Q.life[i] <= 0) continue; if (!Q.rest[i]) throw new Error(`a ${kind}'s piece is still in the air 118 ticks after the kill (facing ${facing})`); rest++; const d = Math.hypot(Q.x[i] - 128, Q.y[i] - 110); far = Math.max(far, d); near = Math.min(near, d); }
+    if (rest !== want) throw new Error(`a ${kind} killed facing ${facing} left ${rest} of its own pieces on the floor; ${want} wanted`);
+    if (want) { const G = new Overlay(256, 200), F = new Overlay(256, 200); G.begin(0, 0); F.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1); let px = 0; for (const p of partsOf(kind, facing)) px += p.cel.n; let on = 0; for (let i = 0; i < G.ramp.length; i++) if (G.ramp[i]) on++; if (on < px * 0.8) throw new Error(`a ${kind}'s pieces (${px} px) are not drawn on the ground at rest (${on} px there)`); lands += rest; }
+  }
+  if (far > 90) throw new Error(`a piece came to rest ${far.toFixed(0)} px from the body; 90 at most (it must stay on the screen the kill was on)`);
+  if (near < 4) throw new Error(`a piece came to rest ${near.toFixed(1)} px from the body: under it`);
+  if (!(pop.surveyor >= pop.intern * 1.5 && pop.bulwark >= pop.intern * 1.5)) throw new Error(`the pop is not by rank: surveyor ${pop.surveyor} px, boar ${pop.bulwark} px, rat ${pop.intern} px of white on its first tick; the big bodies 1.5x the rat's at least`);
+  return `${lands} pieces thrown over 24 kills all lie ${near.toFixed(0)}..${far.toFixed(0)} px from the body; none is a prop the death clip draws; the pop is ${pop.surveyor} px for the big bodies, ${pop.intern} px for the rat`;
+}
+/** smoke ends by breaking into lumps, never by thinning to an outline: in every smoke cel of 8 px or more, at most 35% of the pixels sit in no 2 x 2 block */
+function checkSmokeLumps(fault) {
+  const SETS = { PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK }; let worst = 0, at = '', n = 0;
+  const thin = (c) => { const on = new Set(); for (let i = 0; i < c.n; i++) on.add(c.x[i] + ',' + c.y[i]); const has = (x, y) => on.has(x + ',' + y); let t = 0;
+    for (let i = 0; i < c.n; i++) { const x = c.x[i], y = c.y[i]; let block = false; for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (has(x + dx, y + dy) && has(x + dx + 1, y + dy) && has(x + dx, y + dy + 1) && has(x + dx + 1, y + dy + 1)) { block = true; break; } if (!block) t++; }
+    return t / c.n; };
+  for (const [name, set] of Object.entries(SETS)) set.forEach((c, k) => { if (c.n < 8) return; n++; const q = thin(c); if (q > worst) { worst = q; at = `${name}[${k}]`; } });
+  if (fault === 'smokeloop') { const px = []; ['.....ooo....', '..oo....oo..', '.o........o.', 'o..........o', 'o..........o', '.x........x.', '..xx....xx..'].forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') px.push([i, j]); }); const c = { n: px.length, x: px.map((p) => p[0]), y: px.map((p) => p[1]) }, q = thin(c); if (q > worst) { worst = q; at = 'the planted loop'; } }
+  if (worst > 0.35) throw new Error(`${(worst * 100).toFixed(0)}% of ${at} is a 1 px line; 35% at most (smoke breaks into lumps, it does not thin to an outline)`);
+  return `${n} smoke cels of 8 px or more: at most ${(worst * 100).toFixed(0)}% of any is 1 px thick (${at})`;
 }
 /** a blast ends as dark smoke that lifts off and is gone: from SMOKE_FROM its body holds no flame, it shrinks every tick it changes, and nothing is left at BLAST_LIFE */
 function checkBoomEnd(fault) {
@@ -916,7 +951,7 @@ async function main() {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
       ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'], ['fire is open', checkFireOpen, 'wall'], ['fire under bodies', checkFireBodies, 'firecover'],
       ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog'],
-      ['blast white first', checkBoomWhite, 'whitelong'], ['blast ends as smoke', checkBoomEnd, 'hotend'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget'],
+      ['blast white first', checkBoomWhite, 'whitelong'], ['blast ends as smoke', checkBoomEnd, 'hotend'], ['smoke ends as lumps', checkSmokeLumps, 'smokeloop'], ['kill pieces', checkKillPieces, 'nopieces'], ['kill pop by rank', checkKillPieces, 'smallpop'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget'],
       ['contact is one piece', checkContactPiece, 'twinkle'], ['contact stroke', checkContactStroke, 'hair'], ['contact rim', checkContactRim, 'bare'], ['rings are strokes', checkRingStroke, 'hairring'], ['steel casts no light', checkSteelDark, 'steellamp']].concat(RANKS_TESTS); // r5-boom, r5-ranks
     tests.push(...GUN); // r5-gun
     const only = argv.includes('--new') ? 10 : 0;

@@ -109,34 +109,35 @@ const SM = { o: ['smoke', 6], m: ['smoke', 5], x: ['smoke', 4] };
 export const PUFF_S = set(SM, 'c',
   ['.oo.', 'oooo', '.ox.'],
   ['.oo.o.', 'oooooo', 'ooooox', '.ooxx.'],
-  ['.oo.o.', 'o....o', 'o...xx', '.oxx..'],
-  ['.oo...', 'o...o.', 'x...xx', 'xx....'],
-  ['..o...', '......', '.....x']);
+  ['oo....', 'oo..oo', '....ox'],
+  ['oo....', 'oo....', '......', '....ox', '....xx'],
+  ['oo...', 'ox...']);
 /** about 9 px: the muzzle's one cloud */
 export const PUFF_M = set(SM, 'c',
   ['..oo.oo.', '.oooooo.', 'oooooooo', '.xooooxx', '..xx.x..'],
   ['......oo....', '..ooo.oooo..', '.ooooooooooo', 'oooooooooooo', '.oooooooooooo', 'oooooooooooox', '.xxoooooooxx.', '...xxx.xxx...'],
-  ['......oo....', '..ooo.oooo..', '.oooo...oooo', 'ooo......ooo', '.oo.......ooo', 'ooo.......oox', '.xxoo...ooxx.', '...xxx.xxx...'],
-  ['.....ooo....', '..oo....oo..', '.o........o.', 'o..........o', 'o..........o', '.x........x.', '..xx....xx..'],
-  ['......ooo...', '............', '.oo.......o.', 'o.........o.', '..........x.', '............', '..xx...xx...', '...x....x...'],
-  ['.......o....', '............', 'o...........', '...........o', '............', '.....x......']);
+  ['..ooo...oo...', '.ooooo.ooooo.', 'ooooo...ooooo', 'ooooo...ooooo', '.oooo...oooox', '.xxoo...ooxx.', '...xx....xx..'],
+  ['..ooo...oo..', '.oooo..oooo.', '.ooo....ooo.', '............', '.oo.....oox.', 'ooox...ooxx.', '.xx.....xx..'],
+  ['..oo....oo..', '.ooo....ooo.', '.oo......oo.', '............', '............', '.oo.....ox..', '.xx.....xx..'],
+  ['..oo........', '..oo........', '............', '............', '.........ox.', '.........xx.']);
 /** about 14 px: a foe going down, the second puff of a big blast */
 export const PUFF_L = set(SM, 'c',
   ['...oo.ooo..', '.ooooooooo.', 'oooooooooooo', 'oooooooooooo', '.xoooooooxxx', '..xxx.xxxx..'],
   ['.......oo.......', '...ooo.oooo.oo..', '..oooooooooooooo', '.oooooooooooooo.', 'oooooooooooooooo', '.ooooooooooooooo', 'oooooooooooooooo', 'ooooooooooooooox', '.xxooooooooooxx.', '...xxxx.xxxxx...'],
-  ['.......oo.......', '...ooo.oooo.oo..', '..ooooo....ooooo', '.oooo.......ooo.', 'ooo..........ooo', '.oo...........oo', 'ooo..........ooo', 'oooo........ooox', '.xxoooo...oooxx.', '...xxxx.xxxxx...'],
-  ['.......ooo......', '...oo......oo...', '..o..........o..', '.o............o.', 'o...............', 'o...............', 'o..............o', '.x.............x', '..xo.......oxxx.', '....xx...xx.....'],
-  ['.......ooo......', '..oo........o...', '.o...........o..', '..............o.', 'o...............', 'o...............', 'x.............x.', '.xxx.......xxx..'],
-  ['........o.......', '................', '..o.............', '...............o', '................', 'o...............', '................', '..........x.....']);
-/** about 26 px: the one cloud a blast leaves. It holds together as one mass with a clear outline, then opens, splits into curls and goes */
+  ['...ooo....oooo..', '..ooooo..oooooo.', '.oooooo...oooooo', 'oooooo.....ooooo', 'oooooo.....ooooo', '.ooooo.....oooox', '.xxoooo...oooxx.', '...xxxx...xxx...'],
+  ['....ooo....ooo..', '..ooooo...ooooo.', '..oooo.....oooo.', '..oo.........oo.', '................', 'oo............oo', 'ooo..........oox', '.xxoo......ooxx.', '...xxx....xxx...'],
+  ['....oo......oo..', '...ooo.....ooo..', '...oo.......oo..', '................', '................', 'oo............oo', 'oox..........oox', '.xx..........xx.'],
+  ['....oo..........', '....oo..........', '................', '................', '................', '.............ox.', '.............xx.']);
+/** about 26 px: the one cloud a blast leaves. It holds together as one mass with a clear outline, then opens and breaks into three lumps that shrink and go.
+ *  Smoke ends by breaking into lumps, never by thinning to an outline: a puff that opened into a 1 px loop was the last thing seen of every blast */
 export const CLOUD = set(SM, 'b',
   ['.......ooooo......', '......ooooooo.....', '.....ooooooooo....', '.....ooooooooo....', '...oommooooommooo.', '..ooooommmmmoooooo', '.ooooooooooooooooo', '.xooooooooooooooox', '..xooooooooooooox.', '...xxoooooooooxx..', '.....xxxxxxxxx....'],
   ['.........oooooo........', '......oooooooooo.......', '.....oooomooooomooo....', '.....oooooooooooooooo..', '.....oooooooooooommm...', '...oommmmoooooommooooo.', '..ooooooommmmmmoooooooo', '.oooooooooooooooooooooo', '.oooooooooooooooooooooo', '.xoooooooooooooooooooox', '..xoooooooooooooooooox.', '...xoooooooooooooooox..', '....xxxxooooooooxxxx...', '........xxxxxxxx.......'],
   ['..........ooooooo..........', '........ooooooooooo........', '......oooommooooommooo.....', '......oooooooooooooooooo...', '.....ooooooooooooooooooo...', '.....mmmooooooooooommmmo...', '...ooooommooooooommooooooo.', '..oooooooooooooooooooooooo.', '.oooooooooommmmmmoooooooooo', '.ooooooooooooooooooooooooox', '.ooooooooooooooooooooooooo.', '.xooooooooooooooooooooooox.', '..xooooooooooooooooooooox..', '...xooooooooooooooooooox...', '....xxxooooooooooooooxxx...', '.......xxxxxxxxxxxxx.......'],
   ['..........ooooooo..........', '........ooooooooooo........', '......oooommoooooo..ooo....', '......oooooooooooo.....oo..', '.....oooooooooooo.......o..', '.....mmmooooooooo......oo..', '...ooooommooooooomm..ooooo.', '..oooooooooooooooooooooooo.', '.ooooo....ommmmmmoooooooooo', '.oooo......oooooooooooooomx', '.oooo......ooooooooooooomx.', '.xoooo....ooooooooooooomx..', '..xooooooooooooooooooommx..', '...xooooooooooooooooomx....', '....xxxoooooooooooommx.....', '.......xxxxxxxxxxxx........'],
-  ['...........ooo.............', '........ooo...oo...........', '......oo.......oo..........', '......o.........o.....oo...', '...oo.o.........o...oo..o..', '..oo...o.......o...o.....o.', '..o.....oo...oo....o......o', '.o..................o.....o', '.o.......oooo........oo..om', 'xo......o....o.........ooxx', '.o.....o......o............', '.xo....o......oo...........', '..xo....o....ooox..........', '...xxo...oooommx...........', '.....xxx.......x...........'],
-  ['..........ooo..............', '.......ooo......ooo........', '......o...............o....', '.....o.................o...', '.......................o...', '.o.........................', '.o.....................oo..', '.o.......ooo...........m...', '...........................', '..mxx......................', '..........xxx..............'],
-  ['............o..............', '...........................', '.....o.....................', '.......................o...', '...........................', '.o.........................', '...........................', '..........o................', '.........................o.', '...........................', '...........................', '...x...........o...........']);
+  ['..........ooooo............', '........oooooooo...........', '.......ooommooooo....ooo...', '.......oooooooooo...ooooo..', '........ooooooo.....oooooo.', '..ooo.....ooo.......ooommo.', '.ooooo...............oooo..', 'oooommo....................', 'oooooooo.......oooo........', '.xoooooo......oooooo.......', '..xoooo......ooommoox......', '...xxx........xoooox.......', '...............xxxx........'],
+  ['..........oooo.............', '.........oooooo.......oo...', '.........oommoo......oooo..', '..........oooo.......oomo..', '......................oo...', '..oo.......................', '.oooo......................', '.oomo...........ooo........', '.xoox..........ooooo.......', '..xx...........xomox.......', '................xxx........'],
+  ['..........oo...............', '..........oo..........oo...', '......................oo...', '...........................', '...........................', '..oo.......................', '..ox.............oo........', '.................xx........']);
 
 /** the strokes inside the powder cloud on the ground: three open curves, each in two shapes it turns between (pairs). Never a ring */
 const WS = { o: ['smoke', 5], x: ['smoke', 4] };
@@ -147,9 +148,9 @@ export const WISP = set(WS, 'c',
 
 const DU = { d: ['loam', 6], e: ['loam', 5] };
 /** dust off a foot or a roll: three cels, a few ticks */
-export const DUST = set(DU, 'b', ['.dd.', 'ddde', '.ee.'], ['.d..d.', 'd....e', '.e.ee.'], ['d.....', '......', '...e..']);
+export const DUST = set(DU, 'b', ['.dd.', 'ddde', '.ee.'], ['dd....', 'de..dd', '....ee'], ['dd....', 'de....']);
 /** dust kicked to the left (mirror for right): the shove, the roll's push-off */
-export const KICK = set(DU, 'b', ['..dd.', 'dddde', '.eee.'], ['.dd.....', 'd..d.d..', '....e.ee'], ['.d......', '........', '......e.']);
+export const KICK = set(DU, 'b', ['..dd.', 'dddde', '.eee.'], ['dd......', 'de..dd..', '....de..'], ['dd......', 'de......']);
 
 // the scorch: burnt grass, a ragged patch in tones a step or two under the turf, with a few flecks thrown out. Typed, and broken from the
 // edge in, in four whole stages computed once from the typed shape: pixels nearest the edge go first, and no stage leaves a stray pixel
