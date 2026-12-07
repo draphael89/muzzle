@@ -81,7 +81,6 @@ function lightData(ctx) {
   O.push({ x: F.stack.x - (F.stack.w >> 1), y: F.stack.y - F.stack.d, w: F.stack.w, h: F.stack.d, height: 44 });
   O.push({ x: F.tree.x - 6, y: F.tree.y - 4, w: 12, h: 5, height: 70 });
   ctx.emitters.push({ kind: 'embers', x: F.kettle.x - 3, y: F.kettle.y - 2, w: 6, h: 4, rate: 3 });
-  ctx.emitters.push({ kind: 'pollen', x: F.sawpit.x - 30, y: F.sawpit.y - 10, w: 90, h: 40, rate: 1.5 }); // sawdust in the air over the pit
   ctx.emitters.push({ kind: 'leaves', x: 20, y: 300, w: 600, h: 40, rate: 0.35 }); // the wood's edge sheds onto the clear-cut
   ctx.sway.push({ kind: 'grass', part: PART.GRASS });
 }

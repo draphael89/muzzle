@@ -60,17 +60,17 @@ export function paintCutover(ctx) {
   // rain standing in the ruts: the overcast sky in it (pale grey-blue), deeper in the middle, a dark wet rim
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (!m.water[i]) continue; const d = distIn(m.water, w, h, x, y);
-    floor.set(d < 1.5 ? 'mire' : 'mist', d < 1.5 ? 2 : d < 3.5 ? 5 : 4, FL(PART.WATER)).px(x, y);
+    floor.set(d < 1.5 ? 'mire' : 'mist', d < 1.5 ? 2 : d < 3 ? 2 : 3, FL(PART.WATER)).px(x, y); // dark water: a mud shore, the dull sky only faint in the deepest middle
   }
   // glints: one short pale streak per puddle, along its length
-  for (const [px, py, rx] of F.puddles) { const l = Math.max(2, Math.round(rx * 0.35)), x0 = Math.round(px - rx * 0.3 + (px % 5) - 2); for (let q = 0; q < l; q++) if (m.water[(py - 1) * w + x0 + q] && distIn(m.water, w, h, x0 + q, py - 1) >= 2) floor.set('mist', 6, FL(PART.WATER)).px(x0 + q, py - 1); }
+  for (const [px, py, rx] of F.puddles) { const l = Math.max(2, Math.round(rx * 0.35)), x0 = Math.round(px - rx * 0.3 + (px % 5) - 2); for (let q = 0; q < l; q++) if (m.water[(py - 1) * w + x0 + q] && distIn(m.water, w, h, x0 + q, py - 1) >= 2) floor.set('mist', 5, FL(PART.WATER)).px(x0 + q, py - 1); }
   // the wet rim on the land: one px of dark mud round every puddle
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (m.water[i] || m.wall[i]) continue; if (m.water[i - 1] || m.water[i + 1] || m.water[i - w] || m.water[i + w]) floor.set('mire', 3, FL(PART.SHORE)).px(x, y); }
   // stones the wheels turned up: a few, in pairs of pixels, lit on top, a dark crumb under; never in water or the pit
   for (let gy = 6; gy < h - 4; gy += 11) for (let gx = 4; gx < w - 4; gx += 13) {
     const x = gx + Math.floor(hash(gx, gy, sm + 20) * 9), y = gy + Math.floor(hash(gy, gx, sm + 21) * 7), i = y * w + x;
-    if (!(m.lane[i] || m.ruts[i]) || hash(x, y, sm + 22) > 0.2 || wet[i] < 3 || edgeD[i] < 3 || m.pit[i]) continue; const wd = hash(x, y, sm + 23) < 0.4 ? 3 : 2;
-    for (let q = 0; q < wd; q++) { floor.set('stone', 5, FL(PART.STONE)).px(x + q, y); floor.set('stone', 3, FL(PART.STONE)).px(x + q, y + 1); floor.set('mire', 2, FL(PART.DIRT)).px(x + q + 1, y + 2); }
+    if (!(m.lane[i] || m.ruts[i]) || hash(x, y, sm + 22) > 0.09 || wet[i] < 3 || edgeD[i] < 3 || m.pit[i]) continue; const wd = hash(x, y, sm + 23) < 0.4 ? 3 : 2;
+    for (let q = 0; q < wd; q++) { floor.set('stone', 4, FL(PART.STONE)).px(x + q, y); floor.set('stone', 2, FL(PART.STONE)).px(x + q, y + 1); floor.set('mire', 2, FL(PART.DIRT)).px(x + q + 1, y + 2); }
   }
   lyingGrain(ctx);
 }
@@ -98,9 +98,10 @@ function lyingGrain(ctx) {
   const across = (x, y, r) => { const b = base[y * w + x]; for (let d = 1; d <= r; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0], [-d, -d], [d, d]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = Y * w + X; if (sedge(k) && base[k] !== b) return base[k]; } return 0; };
   for (let y = 2; y < h - 4; y += 5) for (let x = (((y / 5) | 0) % 2) * 3; x < w - 6; x += 7) {
     const jx = x + Math.floor(hash(x, y, s) * 5), jy = y + Math.floor(hash(y, x, s + 1) * 4), i = jy * w + jx; if (!sedge(i)) continue;
-    const b = base[i], drift = smooth(0.5, 0.82, vnoise(jx / 46, jy / 34, s + 2) * 0.75 + vnoise(jx / 14, jy / 12, s + 3) * 0.25), edge = across(jx, jy, 5);
+    const b = base[i], drift = smooth(0.58, 0.86, vnoise(jx / 46, jy / 34, s + 2) * 0.75 + vnoise(jx / 14, jy / 12, s + 3) * 0.25), edge = across(jx, jy, 5);
     let p, st;
-    if (edge) { p = 0.14 + 0.5 * drift; st = edge; } else { p = drift * (m.yard[i] ? 0.3 : 0.55); st = b >= 6 ? 5 : b <= 4 ? 5 : hash(jx, jy, s + 4) < 0.55 ? 6 : 4; }
+    // tongues across a value edge only where a drift lies: no even row of ticks along every contour
+    if (edge) { p = 0.55 * drift; st = edge; } else { p = drift * (m.yard[i] ? 0.2 : 0.4); st = b >= 6 ? 5 : b <= 4 ? 5 : hash(jx, jy, s + 4) < 0.55 ? 6 : 4; }
     if (hash(jx, jy, s + 5) > p) continue;
     const mp = LIE[Math.floor(hash(jx, jy, s + 6) * LIE.length)]; stamp(mp, jx - (mp[0].length >> 1), jy - (mp.length >> 1), st, hash(jx, jy, s + 7) < 0.25);
   }
@@ -128,7 +129,7 @@ export function dressCutover(ctx) {
     stampAt(floor, mp, lg, x, y, { mirror }); for (let j = 0; j < mh; j++) for (let q = 0; q < mw; q++) if (mp[j][q] !== '.') { dress.mark(x + q, y + j); floor.z[(y + j) * w + x + q] = mh - 1 - j; }
     return true;
   };
-  const clump = (jx, jy, n) => { for (let k = 0; k < n; k++) { const tx = jx + Math.round((hash(jx, k, s + 9) - 0.5) * (6 + n * 2)), ty = jy + Math.round((hash(jy, k, s + 10) - 0.5) * (4 + n)); if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue; tuft(tx, ty, TUFTS[Math.floor(hash(tx, ty, s + 4) * TUFTS.length)], floor.step[ty * w + tx], hash(tx, ty, s + 5) < 0.5); } };
+  const clump = (jx, jy, n) => { for (let k = 0; k < n; k++) { const tx = jx + Math.round((hash(jx, k, s + 9) - 0.5) * (6 + n * 2)), ty = jy + Math.round((hash(jy, k, s + 10) - 0.5) * (4 + n)); if (tx < 0 || ty < 0 || tx >= w || ty >= h || floor.ramp[ty * w + tx] !== R.sedge || floor.part[ty * w + tx] !== PART.FLOOR) continue; tuft(tx, ty, TUFTS[Math.floor(hash(tx, ty, s + 4) * TUFTS.length)], floor.step[ty * w + tx], hash(tx, ty, s + 5) < 0.5); } };
   for (let y = 0; y < h; y += 14) for (let x = (y * 7) % 17; x < w; x += 17) {
     const jx = x + Math.floor(hash(x, y, s) * 10), jy = y + Math.floor(hash(y, x, s + 2) * 9); if (jx >= w || jy >= h) continue;
     const f = fld.data[jy * w + jx] * smooth(0.45, 0.75, vnoise(jx / 40, jy / 40, s + 13)); if (hash(jx, jy, s + 3) > f * f * 0.9) continue; clump(jx, jy, 3 + Math.floor(f * 6 * hash(jx, jy, s + 8)));
@@ -137,7 +138,7 @@ export function dressCutover(ctx) {
   for (const st of room.stumps) if (hash(st.x, st.y, s + 11) < 0.55) clump(st.x + st.r - 2, st.y + 2, 2 + Math.floor(hash(st.y, st.x, s + 12) * 3));
   // a few quiet ones in the open so no big slab is left bare
   const r = rng(s + 7);
-  for (let y = 16; y < h; y += 56) for (let x = 12; x < w; x += 78) { const jx = x + r.int(-14, 14) + (((y / 42) | 0) % 2) * 26, jy = y + r.int(-10, 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h) continue; tuft(jx, jy, TUFTS[[3, 1, 5][r.int(0, 2)]], floor.step[jy * w + jx], r() < 0.5); }
+  for (let y = 16; y < h; y += 56) for (let x = 12; x < w; x += 78) { if (hash(x, y, s + 13) < 0.45) continue; const jx = x + r.int(-14, 14) + (((y / 42) | 0) % 2) * 26, jy = y + r.int(-10, 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h || floor.ramp[jy * w + jx] !== R.sedge || floor.part[jy * w + jx] !== PART.FLOOR) continue; tuft(jx, jy, TUFTS[[3, 1, 5][r.int(0, 2)]], floor.step[jy * w + jx], r() < 0.5); }
   const tilt = [nid(-0.35, 0, 0.94), nid(0, -0.35, 0.94), nid(0.3, 0.2, 0.93), nid(-0.2, 0.3, 0.93)];
   for (let i = 0; i < w * h; i++) if ((floor.part[i] === PART.FLOOR || floor.part[i] === PART.DIRT) && floor.n[i] === N_UP && hash(i, 77, s) < 1 / 165) floor.n[i] = tilt[Math.floor(hash(i, 78, s) * 4)];
   // last, the shade and lifts above can line up into a ruled edge: jog the floor's own values once more (only sedge against sedge changes)
@@ -154,7 +155,7 @@ export function dressCutover(ctx) {
  */
 export function paintSawdust(ctx) {
   const { w, h, m, floor, room, seed, dress } = ctx, F = room.features, s = seedOf(seed, 'sawdust');
-  const heaps = [[F.sawpit.x + 30, F.sawpit.y + 8, 18, 12, 1], [F.sawpit.x - 30, F.sawpit.y + 6, 14, 10, 0.8], [F.sawpit.x + 6, F.sawpit.y + 18, 22, 6, 0.6], [F.stack.x - 10, F.stack.y + 8, 30, 9, 0.6], [F.oak.spine[0][0] + 4, F.oak.spine[0][1] + 6, 20, 8, 0.8]];
+  const heaps = [...room.stumps.filter((st) => hash(st.x, st.y, s + 30) < 0.35 && !m.yard[st.y * w + st.x]).map((st) => [st.x + st.r + 3, st.y + 3, 6 + st.r * 0.4, 3, 0.55]), [F.sawpit.x + 30, F.sawpit.y + 8, 18, 12, 1], [F.sawpit.x - 30, F.sawpit.y + 6, 14, 10, 0.8], [F.sawpit.x + 6, F.sawpit.y + 18, 22, 6, 0.6], [F.stack.x - 10, F.stack.y + 8, 30, 9, 0.6], [F.oak.spine[0][0] + 4, F.oak.spine[0][1] + 6, 20, 8, 0.8]];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (m.wall[i] || m.water[i] || m.pit[i] || m.trunk[i] || !(floor.part[i] === PART.FLOOR || floor.part[i] === PART.DIRT)) continue;
     let v = 0; for (const [hx, hy, rx, ry, k] of heaps) { const dx = (x - hx) / rx, dy = (y - hy) / ry; v = Math.max(v, k * (1 - (dx * dx + dy * dy))); }

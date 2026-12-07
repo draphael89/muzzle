@@ -52,7 +52,7 @@ export const FEATURES = Object.freeze({
   stack: { x: 560, y: 118, w: 72, d: 26 },
   lane: { line: P([[398, 384], [403, 368], [400, 352], [404, 324], [408, 302]]), widths: [52, 50, 48, 52, 64] }, // a kink at the hedge mouth: no ruled edge
   landing: P([[368, 320], [380, 296], [414, 282], [446, 286], [452, 306], [430, 324], [400, 330]]),
-  ruts: { line: P([[404, 304], [428, 276], [462, 248], [506, 222], [556, 198], [600, 181], [652, 172]]), widths: [44, 38, 34, 32, 32, 34, 40], gauge: 7 },
+  ruts: { line: P([[404, 304], [428, 276], [462, 248], [506, 222], [556, 198], [600, 181], [652, 172]]), widths: [46, 34, 40, 28, 38, 30, 42], gauge: 7 }, // the track swells where carts stood and pinches where they ran
   paths: [ // trodden footpaths between the work spots: tent to landing, landing up to the sawpit
     { line: P([[306, 292], [340, 300], [378, 304]]), widths: [12, 10, 14] },
     { line: P([[430, 282], [448, 230], [468, 176], [480, 152]]), widths: [12, 9, 9, 12] },
@@ -113,8 +113,8 @@ export function stumpRows(m, w, h, f = FEATURES) {
   const clear = (x, y, r) => { for (let dy = -r - 6; dy <= r + 6; dy += 3) for (let dx = -r - 6; dx <= r + 6; dx += 3) { const X = Math.round(x + dx), Y = Math.round(y + dy); if (X < 0 || Y < 0 || X >= w || Y >= h) return false; const i = Y * w + X; if (m.wall[i] || m.path[i] || m.water[i] || m.trunk[i] || m.pit[i]) return false; } return true; };
   let n = 1;
   for (let j = 0; j < 8; j++) for (let i = 0; i < 13; i++) {
-    const x = 84 + 44 * i + Math.round((rnd(470, i, j) - 0.5) * 6), y = 70 + 38 * j + Math.round((rnd(471, i, j) - 0.5) * 4), r = 6 + Math.floor(rnd(472, i, j) * 6);
-    if (rnd(473, i, j) < 0.3) continue;
+    const x = 84 + 44 * i + Math.round((rnd(470, i, j) - 0.5) * 16), y = 70 + 38 * j + Math.round((rnd(471, i, j) - 0.5) * 10), r = 5 + Math.floor(rnd(472, i, j) ** 1.6 * 9);
+    if (rnd(473, i, j) < 0.14 + vn(i / 2.5, j / 2, 474) * 0.28) continue; // the crew worked in patches: thick here, thinned there, the rows bent round the ground
     if ((x - sp.x) ** 2 + (y - sp.y) ** 2 < 60 * 60) continue;
     if (crew.some(([cx, cy]) => (x - cx) ** 2 + (y - cy) ** 2 < 30 * 30)) continue;
     if (st.some(([sx, sy]) => (x - sx) ** 2 + ((y - sy) * 1.4) ** 2 < 22 * 22)) continue;
