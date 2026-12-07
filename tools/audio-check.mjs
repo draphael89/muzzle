@@ -64,7 +64,7 @@ const WARN_GAP = 12, MASK_DB = -3, PRE_CEIL_DB = -1, PRE_CEIL_BURST_DB = 0.5, GU
 const CEIL_LIN = 0.85; // engine.js CEIL
 const MIX_CEIL_DB = -0.5; // the audit plan P5: a fight at most -0.5 dB before the ceiling (+1.1 at eb6a6c9, +1.61 at 6b5d0f9)
 const HP_PROBE_DB = 12; // audio round 3: the filter itself: two Butterworth stages at 40 Hz put 25 Hz about 17 dB under 80 Hz; a corner let down to 10 Hz, about 0
-const HP_SHARE = 0.06; // audio round 3: the punch path under its corner (40 Hz): 39.6% with no high-pass (and the old slam), 2.9% with it, 11.7% let down to 10 Hz
+const HP_SHARE = 0.06; // audio round 3: the punch path under its corner (40 Hz): 39.6% with no high-pass (and the old slam); 1.1% with it now that the slam and the blasts are voiced above it
 /** the cues of audio round 3: length (s, from onset until it stays 40 dB under its own peak), peak (dBFS) and spectral centroid (Hz) bands, set from the brief and the first render */
 const CUES = {
   notice_torn: { len: [0.2, 0.32], peak: [-22, -6], centroid: [4000, 9000] }, // a fast dry rip, ~250 ms, bright, a knock at its end

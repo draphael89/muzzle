@@ -427,8 +427,8 @@ function propLeave(v, p) {
   const r = rate(p, 0.1), straw = p.k === 'dummy';
   for (let i = 0; i < 3; i++) {
     const at = 0.018 * i + 0.006 * (((i * 3 + Math.floor(p.h * 7)) % 4) / 4), k = 1 - i * 0.25;
-    v.tone('sine', (straw ? 260 : 380 + 70 * i) * r, 0.05 * k, 0.0008, 0.03, { at, glide: 0.8 });
-    v.burst(straw ? 'pink' : 'white', 'bandpass', (straw ? 600 : 820 + 120 * i) * r, straw ? 2 : 4, 0.05 * k, 0.0005, 0.02, { at });
+    v.tone('sine', (straw ? 260 : 380 + 70 * i) * r, 0.043 * k, 0.0008, 0.03, { at, glide: 0.8 });
+    v.burst(straw ? 'pink' : 'white', 'bandpass', (straw ? 600 : 820 + 120 * i) * r, straw ? 2 : 4, 0.043 * k, 0.0005, 0.02, { at });
   }
 }
 

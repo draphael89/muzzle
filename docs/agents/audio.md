@@ -66,15 +66,15 @@ the corner they barely test the filter, so the rule also feeds a 25 Hz and an 80
 (0.3 dB with the corner let down to 10 Hz, the plant).
 
 **The gun against the cleaver** (`swing_hit_3`, solo cases): rms 6.2 -> 7.9 dB ahead, rms@80 ms 4.7 -> 6.5, pre-ceiling peak 4.3 -> 5.1. The gun
-still leads every sound at rms@80 (-9.6 vs detonate_3_d6 -11.9). Weak spot: in the fight the close slam's *moment* tops the gun's by
-0.4 dB (the slam solo, centred: -3.3 to -2.8, under the gun's -3.2 to -1.5).
+still leads every sound at rms@80 (-9.6 vs detonate_3_d6 -11.9). Weak spot: in the fight the close slam's *moment* (slam+swing, -1.38) tops
+every shot (-1.74) by 0.4 dB, though solo the slam (-5.1 pre-ceiling) is well under the gun (-2.1).
 
 ### The loop's four sounds (alone, through the chain; length from onset to 40 dB under its own peak, and from the event's tick to the last sample over -60 dBFS, room tail included)
 | sound | length | tick to -60 dBFS | peak | centroid | built from |
 |---|---|---|---|---|---|
 | `notice_torn` | 259 ms | 0.35 s | -16.7 dBFS | 4.56 kHz | 26 high-passed noise grains (5.2-7 kHz) easing in and out over 210 ms, a 7.2 kHz hiss, a thin 900 Hz paper body; a 240 Hz knock with a 720 Hz click at 205 ms |
 | `fight_start` | 356 ms | 0.74 s | -7.5 dBFS | 87 Hz | waits 180 ms (the rip); a struck timber: 120 Hz strike and 68 Hz body on the punch path, brown thud, 520 Hz knock; a swell of D2 + A2 sines and dark brown noise opening 220 -> 420 Hz, 220 ms up, cut; room send 0.06 |
-| `prop_leave` | 145-183 ms | 0.06 s | -30 dBFS | 274 Hz (dummy), 416 Hz (pitcher) | three light knocks 18 ms apart (straw-pink for the dummy, wood-white for the pitcher) |
+| `prop_leave` | 145-183 ms | 0.06 s | -31 dBFS | 274 Hz (dummy), 416 Hz (pitcher) | three light knocks 18 ms apart (straw-pink for the dummy, wood-white for the pitcher) |
 | `clear` (was 1.70 s, a seven-note chord) | 704 ms | 0.79 s | -11.6 dBFS | 214 Hz | D4 -> A3 -> D3, 150 ms apart, each a sine with a soft octave and a slow beat under 1.1 kHz, one 5.3 kHz glint; room send 0.12 (was 0.3) |
 `fight_start` is under 600 ms by the 40 dB measure but its room tail reaches -60 dBFS 0.74 s after the tick (0.55 s after its own onset).
 The rip and the drum on one tick: each loses 0.0 / 0.07 dB in its own band (4.6-12 kHz, 40-400 Hz) against itself alone, and the other sits -44.4 / -16.0 dB under it there. The cue family is not
