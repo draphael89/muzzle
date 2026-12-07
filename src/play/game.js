@@ -21,7 +21,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   const sim = createSim({ seed, room, props });
   const p = sim.player, hud = createHud();
   const hero = { kind: 'bram', x: p.x, y: p.y, px: p.x, py: p.y, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'hero', cast: true, blob: BLOB.bram, see: true };
-  const foe = sim.enemies.map((_, i) => ({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'e' + i, cast: true, blob: null, on: false, hurtT: 0, gen: -1 }));
+  const foe = sim.enemies.map((_, i) => ({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'e' + i, cast: true, blob: null, on: false, hurtT: 0, gen: -1, tint: null }));
   const body = []; for (let i = 0; i < BODIES; i++) body.push({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'die', cel: 0, flash: 0, dissolve: 0, slot: 'k' + i, cast: false, blob: null, on: false, age: 0, tint: BODY_TINT });
   let bodyN = 0;
   const pitcher = sim.pitcher ? { kind: 'pitcher', x: sim.pitcher.x, y: sim.pitcher.y, z: 0, facing: 0, clip: 'off', cel: 0, flash: 0, dissolve: 0, slot: 'pitcher', cast: true, blob: BLOB.pitcher, throwT: 0 } : null;
@@ -60,7 +60,10 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     else { const moving = p.vx * p.vx + p.vy * p.vy > 0.04, name = moving ? 'run' : 'idle'; if (h.clip !== name) idleT = 0; idleT++; clip = name; t = idleT; }
     h.clip = clip; h.cel = celAt(ART.bram.clips[clip], t < 1 ? 1 : t); h.facing = ART.bram.facingOf(aim);
     h.aim = aim; h.kick = kickT < KICK.length && clip !== 'roll' ? KICK[kickT] : 0;
-    h.flash = hurtT < 3 ? 1 : p.immune > 0 && !p.dead && (((sim.tick / 3) | 0) & 1) ? 0.85 : 0; // white for three real ticks (the freeze used to hold it for fifteen), then he blinks three ticks on, three off, for as long as he cannot be hurt (at 0.6 every two ticks an outside read saw no blink)
+    // white for three real ticks (the freeze used to hold it for fifteen), then he blinks three ticks on, three off, for as long as he
+    // cannot be hurt. The blink is a lift of 0.6, which keeps his colours and his pose: at 0.85 it is the white of a hit, and a blind
+    // read saw him "hit ten times in a row" with his aim gone. (At 0.6 on every second tick the strips sampled one phase only.)
+    h.flash = hurtT < 3 ? 1 : p.immune > 0 && !p.dead && (((sim.tick / 3) | 0) & 1) ? 0.6 : 0;
   }
 
   function showFoes() {
@@ -77,6 +80,9 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
       if (!clips[clip]) clip = 'idle';
       a.clip = clip; a.cel = celAt(clips[clip], t < 1 ? 1 : t);
       a.dissolve = e.state === 'die' && !LIES[e.kind] ? Math.min(1, Math.max(0, (e.t - 18) / 12)) : 0;
+      // dead from its first tick: after the white of the blow a dying body is drawn in the dark of a lying one (it stood in its
+      // live colours for 8 ticks and more, and a blind read kept aiming at it)
+      a.tint = e.state === 'die' ? BODY_TINT : null;
     }
     for (let i = 0; i < BODIES; i++) { const b = body[i]; if (!b.on) continue; b.age++; if (b.age >= LIE) b.on = false; else b.dissolve = b.age > LIE - BREAK ? (b.age - (LIE - BREAK)) / BREAK : 0; }
   }

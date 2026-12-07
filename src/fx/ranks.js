@@ -219,10 +219,12 @@ export class Ranks {
     for (let i = 0; i < W.n; i++) { // the plant: the slam's real sector, a broken danger outline on the ground that blinks faster as the blow nears
       if (W.life[i] <= 0 || W.kind[i] !== WK.PLANT) continue; const e = this.live(i, sim); if (!e) continue;
       const K = (sim.C && sim.C.bulwark) || BULWARK, half = K.slam.width * PI / 360, R = K.r + K.slam.depth + hurtR, t = W.t[i] | 0, left = (W.dur[i] | 0) - t;
-      const P = Math.max(4, Math.round(16 - 12 * t / W.dur[i])), on = left <= 3 || (t % P) < Math.ceil(P * 0.6); if (!on) continue;
+      const P = Math.max(4, Math.round(16 - 12 * t / W.dur[i])), on = left <= 3 || (t % P) < Math.ceil(P * 0.6);
       const hot = left <= 3, a0 = e.face - half, a1 = e.face + half, x = e.x, y = e.y, march = hot ? 0 : -t;
-      G.set('danger', hot ? 6 : 4, hot ? 200 : 120); // never step 7: at L .96 it reads as white steel, not a warning
-      G.arc(x, y, R, a0, 2 * half, 5, 3, march); G.arc(x, y, R - 1, a0, 2 * half, 5, 3, march); // two px thick at the reach
+      // never step 7: at L .96 it reads as white steel, not a warning. Between pulses the outline stays, one px and two steps down
+      // (it used to go out, and a glance in the gap saw a raised shield with no ground under threat)
+      G.set('danger', hot ? 6 : on ? 4 : 2, hot ? 200 : on ? 120 : 40);
+      G.arc(x, y, R, a0, 2 * half, 5, 3, march); if (on) G.arc(x, y, R - 1, a0, 2 * half, 5, 3, march); /* two px thick at the reach on a pulse */
       const r0 = K.r + 2;
       G.line(x + dcos(a0) * r0, y + dsin(a0) * r0, x + dcos(a0) * R, y + dsin(a0) * R, 4, 3, march);
       G.line(x + dcos(a1) * r0, y + dsin(a1) * r0, x + dcos(a1) * R, y + dsin(a1) * R, 4, 3, march);

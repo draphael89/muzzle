@@ -181,12 +181,12 @@ Counts in the concept are ceilings. Nothing ships standing in.
   lights and the glow fall off in hard bands (two reads called the smooth halo wrong in kind for pixel art).
   More of A since (lead): a blow rattles the Surveyor's aim line while he is white (`a2a6d2d`); the cleaver's
   contact burst sits on the far side of the body with a bar star and 2 px sparks (`8115661`); the hound's shot is
-  drawn from just ahead of his pistol's muzzle for six ticks, then on its aim line (draw only, `c840c0d`); burnt
-  ground is one step darker, so the worst fade into it falls from 34 % (Bram) and 25 % (hound) to 11 % and 10 %
-  (`1e6dc15`; the boar is 16 % on its lighter patches, and in a lit frame the change is small).
-  B, the feel numbers, waits on branch `juice-b` (`de4601f`) until A has been compared: knockback 6/18 -> 10/24,
-  a kill 20 -> 28, a slug 4 -> 10; a hit on Bram freezes 4 ticks (was 7) and shoves him 12 px over 8 ticks. Roster of
-  20 seeds before and after: every fight cleared, nobody dead, unfair or trapped; mixed careful 9.0 -> 9.9 s.
+  drawn from just ahead of his pistol's muzzle for six ticks, then on its aim line (draw only, `c840c0d`). Burnt
+  ground was tried one step darker (`1e6dc15`) and put back (`f552ba7`): the measure that chose it compares palette
+  colours before light, and the second blind read said the near-black char loses Bram's dark legs in a lit frame.
+  B, the feel numbers (merged after the comparison, `407c345`): knockback 6/18 -> 10/24, a kill 20 -> 28, a slug
+  4 -> 10; a hit on Bram freezes 4 ticks (was 7) and shoves him 12 px over 8 ticks. Roster of 20 seeds before and
+  after: every fight cleared, nobody dead, unfair or trapped; mixed careful 9.0 -> 9.9 s.
 - 2026-12-06 (night's end): **merged into the pass.** Rat round 2 (`062cfa2`, 13 passes: a cream tin worn low on
   straps, a hose, a 17 px lying death with the tank in halves) and hound round 2 (`dc6661d`, 15 passes: indigo coat on
   a new `indigo` ramp, brass pistols 2 px thick, a 3x3 whistle off the coat, ears flung up as flaps, NE its own view,
