@@ -147,7 +147,7 @@ export const swing1 = [
   },
 ];
 
-// ---- typed maps for the second and third swings, the hurt and the shove (added to TORSOS below)
+// ---- torsos for the second and third swings, the hurt and the shove (dp and bg are 17 wide: the crouch and the barge spread the rump)
 Object.assign(TORSOS, {
   // tl: turned the other way from tr, for the backhand: the seam pulled left, the right shoulder broad and lit, the left one going away
   tl: { ax: 8, m: [
@@ -246,9 +246,9 @@ export const swing2 = [
 export const swing3 = [
   { // coil (the long one): wound back toward us and TALL, the far paw lifted off the ground, the cleaver hauled up high over his left
     // shoulder; chin up to look along the blow; the ribbons thrown to his right, away from the blade
-    head: [-2, -23, 'Nu'], collar: [-1, -24], torso: [-1, -22],
-    legs: [leg([3, -12], [6, -9], 5, -4, 'hang', true), leg([-4, -12], [-5, -6], -5, 1)],
-    swing: { sh: [-8, -21], pv: [-10, -33], off: -150, reach: 5, stage: -1, layer: 'front' }, gun: { sh: [6, -20], pv: [9, -20] },
+    head: [-1, -23, 'Nu'], collar: [0, -24], torso: [0, -22],
+    legs: [leg([3, -12], [6, -10], 6, -5, 'hang', true), leg([-4, -12], [-5, -6], -5, 1)],
+    swing: { sh: [-8, -21], pv: [-13, -33], off: -150, reach: 5, stage: -1, layer: 'front' }, gun: { sh: [6, -20], pv: [9, -20] },
     tails: [[[0, -22], [3, -21], [6, -20], [9, -20], [12, -21]], [[-1, -22], [1, -19], [4, -18], [7, -17], [9, -15]]], stub: [-3, -13],
   },
   { // strike: thrown down and away up the screen, turned with the blow, head bowed; the far paw lands well ahead, the near leg straight
@@ -267,7 +267,7 @@ export const swing3 = [
     head: [2, -16], collar: [1, -17], torso: [1, -15, 'dp'],
     legs: [leg([4, -7], [8, -5], 6, -5, 'front', true), leg([-4, -7], [-8, -4], -6, 1)],
     swing: { sh: [4, -12], pv: [2, -11], off: 130, reach: 6, stage: 2, layer: 'front' }, gun: { sh: [8, -13], pv: [11, -13] },
-    tails: [[[1, -17], [-3, -19], [-6, -22], [-8, -25], [-10, -27]], [[2, -17], [5, -16], [8, -15], [11, -14], [13, -12]]], stub: [-1, -7],
+    tails: [[[1, -17], [-3, -18], [-7, -19], [-10, -21], [-12, -23]], [[2, -17], [5, -16], [8, -15], [11, -14], [13, -12]]], stub: [-1, -7],
   },
   { // recover: rising to the ready crouch, the far paw stepping back level; the cleaver carried low on his left, point down
     head: [0, -20], collar: [0, -21], torso: [0, -19, 'lo'],
@@ -304,10 +304,10 @@ export const shove = [
   },
   { // barge: thrown 4 px away up the screen behind the hunched left shoulder, head ducked down behind it, the near leg straight
     // behind, the far paw landing well ahead; the cleaver paw punched out ahead, the blade held flat, pommel first
-    head: [2, -22, 'Nd'], collar: [0, -24], torso: [-1, -23, 'bg'],
-    legs: [leg([4, -13], [6, -10], 4, -6, 'front', true), leg([-3, -12], [-4, -6], -4, 1, 'tip')],
-    armC: { p: [[-8, -22], [-11, -26], [-12, -29]] }, cleaver: 175, gun: { sh: [7, -20], pv: [10, -20] },
-    tails: [[[0, -23], [-2, -20], [-4, -17], [-5, -14], [-5, -11]], [[1, -23], [3, -20], [4, -17], [4, -14], [3, -11]]], stub: [-1, -14],
+    head: [2, -20, 'Nd'], collar: [1, -22], torso: [-1, -21, 'bg'],
+    legs: [leg([4, -11], [7, -8], 5, -5, 'front', true), leg([-3, -10], [-4, -5], -4, 1, 'tip')],
+    armC: { p: [[-8, -20], [-10, -23], [-10, -25]] }, cleaver: 105, gun: { sh: [7, -18], pv: [10, -18] },
+    tails: [[[1, -21], [3, -18], [5, -16], [7, -14], [9, -12]], [[2, -21], [5, -19], [8, -17], [10, -15], [12, -14]]], stub: [-1, -12],
   },
   { // recover: 2 px along and rising, the far paw half back, the paw drawn back to his side; the ribbons swing back across late
     head: [0, -23], collar: [0, -24], torso: [0, -22, 'tl'],
