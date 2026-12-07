@@ -1,0 +1,100 @@
+// The Defoliant Intern's shared small maps: the valve, the gauge, the nozzle, the stars of a stun. One character per pixel.
+// A map is { a: [ax, ay], m }: the anchor pixel lands on the point the pose gives. Checked at load.
+import { checkMap } from '../../rig/index.js';
+import { K } from './kit.js';
+
+// The valve sits on the tank's crown (anchor = the stem, on the row just above the glass). rest: a brass cap. hot and hot2 alternate on
+// the whistle's last four cels: a danger jet over the cap, five wide and four tall, so it reads at 1x from across the room.
+export const VALVE = {
+  rest: { a: [1, 1], m: ['BBb', '.bb'] },
+  hot: { a: [2, 5], m: [
+    '.X.X.',
+    '..X..',
+    '.XXX.',
+    'XXXXX',
+    '.BBb.',
+    '..b..',
+  ] },
+  hot2: { a: [2, 5], m: [
+    'X...X',
+    '.XhX.',
+    'XhhhX',
+    '.XhX.',
+    '.BBb.',
+    '..b..',
+  ] },
+  open: { a: [1, 1], m: ['.BB.', '.bbb'] }, // the cap knocked loose (hurt, stun): no warning, the brass cap tipped
+};
+// The gauge: a pale face in a brass ring, the needle in the eye's dark. side = seen face on (E), edge = turned away (SE, NE).
+export const GAUGE = {
+  side: {
+    ok: { a: [0, 0], m: ['.bb.', 'beWb', 'bWWb', '.bb.'] },
+    up: { a: [0, 0], m: ['.bb.', 'bWeb', 'bWWb', '.bb.'] },
+    red: { a: [0, 0], m: ['.bb.', 'bWWb', 'bWeb', '.bb.'] },
+  },
+  edge: {
+    ok: { a: [0, 0], m: ['bb', 'eW', 'WW', 'bb'] },
+    up: { a: [0, 0], m: ['bb', 'We', 'WW', 'bb'] },
+    red: { a: [0, 0], m: ['bb', 'WW', 'We', 'bb'] },
+  },
+};
+// The spray wand's brass end, by the way it points. Anchor = the grip (under the paw)
+export const NOZZLE = {
+  r: { a: [0, 0], m: ['BBbb', '...b'] },
+  l: { a: [3, 0], m: ['bbBB', 'b...'] },
+  dr: { a: [0, 0], m: ['BB.', '.bb', '..b'] },
+  dl: { a: [2, 0], m: ['bB.', 'bb.', 'b..'].map((r) => [...r].reverse().join('')) },
+  d: { a: [0, 0], m: ['BB', 'bb'] },
+};
+// A stun's stars: two brass sparks that change places, so they wheel
+export const STARS = {
+  a: { a: [4, 2], m: ['.B......', 'BBB...b.', '.B...bbb', '......b.'] },
+  b: { a: [4, 2], m: ['......B.', '.b...BBB', 'bbb...B.', '.b......'] },
+};
+for (const set of [VALVE, NOZZLE, STARS, GAUGE.side, GAUGE.edge]) for (const [k, q] of Object.entries(set)) checkMap(K, k, q.m);
+
+// The fallen intern (die): whole-body maps, typed, shared by the views that lie him across the screen. Soot patches (S) are typed; the
+// rest of the soot is his own tones taken two steps down (figure.js). The tail is drawn apart, per cel.
+export const DOWN = {
+  // tumbling, curled tight: head tucked, ears out, the apron wrapped round him
+  ball: { a: [4, 7], m: [
+    '..fpp....',
+    '.fpPpFF..',
+    'fFFFFFFf.',
+    'fFSFFeFFP',
+    'fFFAAFFff',
+    '.fAAaFfkk',
+    '..pkkkpk.',
+    '....kk...',
+  ] },
+  // a quarter turn on: upside down, the ears at the bottom right, feet up
+  ball2: { a: [4, 7], m: [
+    '..pk.pk..',
+    '.kfFFFf..',
+    'kfAAFFFf.',
+    'kfAaFSFff',
+    'fFAFFFFff',
+    '.fFFeFFpf',
+    '..fFFfppf',
+    '....fpp..',
+  ] },
+  // landed: flat on his side, head to the right, the ear up; feet and paws poking out under him
+  flat: { a: [8, 5], m: [
+    '..........fpp....',
+    '...fFFSFFfpPpf...',
+    '.fFFFFFFSFFFFFFk.',
+    'fFFSFFAAAAFFFeFFP',
+    'fffffAAaAAffffffP',
+    '.kkpp.kkk.pp.kkk.',
+  ] },
+  // the same, one ear flopped down: the twitch
+  flat2: { a: [8, 5], m: [
+    '.................',
+    '...fFFSFFfffpp...',
+    '.fFFFFFFSFFFpPpk.',
+    'fFFSFFAAAAFFFeFFP',
+    'fffffAAaAAffffffP',
+    '.kkpp.kkk.pp.kkk.',
+  ] },
+};
+for (const [k, q] of Object.entries(DOWN)) checkMap(K, 'down ' + k, q.m);

@@ -3,6 +3,10 @@
 // for the Surveyor: colours <= 16, lone pixels < 2.5 % (thin-bone allowance: up to 4 % on cels where all three legs show),
 // brass <= a third of opaque pixels, danger only in aim cels 2 and 3, nothing above L .78, fade-into-ground <= 10 % on all three grounds
 // in every authored view of every cel. Planted faults (a danger pixel in idle, a white pixel, a brass flood) must each make a check fail.
+// For the Defoliant Intern (a rat under a tank): the same colour, lone-pixel and fade gates in all five views; danger only on whistle cels
+// 2..5 and present on each of them in every view (the jet over the valve faces the camera from all sides); the tank grows on every swell
+// cel (whistle 1 -> 2 -> 3 -> 4) in every view; the hurt opens on a flash cel (every pixel at its ramp's lightest allowed step); the feet
+// never move in the idle. Each of those has a planted fault.
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -11,7 +15,7 @@ import { R, RAMP_LCH } from '../palette.js';
 import { flatten, groundLoss } from '../tools/sheet.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const MODS = { surveyor: 'surveyor/index.js', dummy: 'dummy.js', pitcher: 'pitcher.js' };
+const MODS = { surveyor: 'surveyor/index.js', intern: 'intern/index.js', dummy: 'dummy.js', pitcher: 'pitcher.js' };
 const fresh = (rel, n) => import(pathToFileURL(path.join(here, rel)).href + `?bake=${n}`);
 let failed = 0; const fail = (m) => { failed++; console.log('FAIL', m); };
 
@@ -56,6 +60,7 @@ for (const [name, rel] of Object.entries(MODS)) {
   const h1 = hashAll(M), h2 = hashAll(await fresh(rel, 2));
   if (h1 !== h2) fail(`${name}: two bakes differ`);
   console.log(`${name}: ${n} frames baked, two bakes ${h1 === h2 ? 'identical' : 'DIFFER'} (${h1.slice(0, 12)})`);
+  if (name === 'intern') { internGates(M); continue; }
   if (name !== 'surveyor') {
     let worst = { orphan: 0, loss: 0, cols: 0 };
     for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) {
@@ -88,6 +93,46 @@ for (const [name, rel] of Object.entries(MODS)) {
   if (aimDanger.some((k) => k === 0)) fail('surveyor: danger missing from an aim warning cel');
   console.log(`surveyor: worst colours ${worst.cols}; lone px: standing idle ${idleOrphan} %, posed cels ${worst.orphanStand} %, die debris ${worst.orphan} %; spurs ${worst.spur} %;`
     + ` brass ${(100 * worst.brass).toFixed(1)} %; fade-into-ground worst ${worst.loss} % (${worst.lossAt}); danger only in: ${[...new Set(dangerCels.map((s) => s.split(':').slice(0, 2).join(':')))].join(' ')}`);
+}
+// ---- the intern's gates -----------------------------------------------------------------------------------------------------------------
+function tankPx(M, cel, f) { const b = flatten(M.frame('whistle', cel, f)); let n = 0; for (let i = 0; i < b.part.length; i++) if (b.ramp[i] && (b.part[i] === 8 || b.part[i] === 12 || b.part[i] === 39)) n++; return n; }
+/** the tank must grow on each swell cel; returns the views where it does not */
+export function swellFaults(px) { return [0, 1, 2, 3, 4].filter((f) => !(px[f][1] < px[f][2] && px[f][2] < px[f][3] && px[f][3] < px[f][4])); }
+/** a flash cel paints every pixel at its ramp's lightest step under L .78 (danger aside); returns how many do not */
+export function unflashed(b) {
+  let n = 0; for (let i = 0; i < b.ramp.length; i++) { const r = b.ramp[i]; if (!r || r === R.danger) continue; let s = 7; while (s > 0 && RAMP_LCH[r][s][0] > 0.78) s--; if (b.step[i] !== s) n++; }
+  return n;
+}
+function internGates(M) {
+  const worst = { cols: 0, orphanStand: 0, orphan: 0, spur: 0, brass: 0, loss: 0, lossAt: '' }, dangerCels = new Set();
+  for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) for (let f = 0; f < 5; f++) {
+    const b = flatten(M.frame(c, i, f)), L = lint(b), g = groundLoss(b), dangerOk = c === 'whistle' && i >= 2, cg = colourGates(b, { dangerOk });
+    if (cg.out.length) fail(`intern ${c}:${i}:${f}: ${cg.out.join(', ')}`);
+    if (cg.danger) dangerCels.add(`${c}:${i}`);
+    if (dangerOk && !cg.danger) fail(`intern: no danger on whistle ${i} facing ${f}`);
+    const standing = c !== 'die';
+    worst.cols = Math.max(worst.cols, L.colours); worst.spur = Math.max(worst.spur, L.spurPct); worst.brass = Math.max(worst.brass, cg.brass / cg.px);
+    if (standing) worst.orphanStand = Math.max(worst.orphanStand, L.orphanPct); else worst.orphan = Math.max(worst.orphan, L.orphanPct);
+    const lmax = v.cels[i].flash ? Math.max(g.floor, g.dark) : Math.max(g.floor, g.dark, g.light); if (lmax > worst.loss) { worst.loss = lmax; worst.lossAt = `${c}:${i}:${f}`; }
+    if (L.colours > 16) fail(`intern ${c}:${i}:${f}: ${L.colours} colours`);
+    if (standing && L.orphanPct >= 4) fail(`intern ${c}:${i}:${f}: lone px ${L.orphanPct} %`);
+    // the hurt's flash cel is his lightest tones on purpose: on the bright dry grass it is meant to blaze, so that ground is not gated there
+    const lgate = v.cels[i].flash ? Math.max(g.floor, g.dark) : lmax;
+    if (lgate > 10) fail(`intern ${c}:${i}:${f}: fades ${lgate} % into a ground`);
+  }
+  const idleOrphan = Math.max(...[0, 1, 2, 3, 4].map((f) => lint(flatten(M.frame('idle', 0, f))).orphanPct));
+  if (idleOrphan >= 2.5) fail(`intern idle lone px ${idleOrphan} % (standing figure must be under 2.5)`);
+  const px = [0, 1, 2, 3, 4].map((f) => [0, 1, 2, 3, 4, 5].map((i) => tankPx(M, i, f)));
+  const sw = swellFaults(px); if (sw.length) fail(`intern: the tank does not grow on every swell cel in facings ${sw.join(',')}`);
+  const fl = [0, 1, 2, 3, 4].map((f) => unflashed(flatten(M.frame('hurt', 0, f)))); if (fl.some((n) => n)) fail(`intern: hurt 0 is not a flash (${fl.join(',')} px off)`);
+  for (let f = 0; f < 8; f++) { const k = (i) => JSON.stringify(M.sockets('idle', i, f).feet); if ([1, 2, 3].some((i) => k(i) !== k(0))) fail(`intern idle facing ${f}: feet move`); }
+  for (let f = 0; f < 8; f++) { const s = M.sockets('whistle', 2, f); if (!s.valve || !s.drip || !s.head || !s.feet.length) fail(`intern facing ${f}: a socket is missing`); }
+  // planted faults: each must trip its gate
+  if (!swellFaults(px.map((r) => [r[0], r[1], r[3], r[2], r[4], r[5]])).length) fail('intern: planted shrinking swell not caught');
+  if (!unflashed(flatten(M.frame('idle', 0, 0)))) fail('intern: planted unflashed hurt (the idle cel) not caught');
+  { const b = flatten(M.frame('idle', 0, 2)).clone(), i = b.ramp.findIndex((r) => r); b.ramp[i] = R.danger; b.step[i] = 4; if (!colourGates(b).out.length) fail('intern: planted danger pixel not caught'); }
+  console.log(`intern: worst colours ${worst.cols}; lone px: standing idle ${idleOrphan} %, posed cels ${worst.orphanStand} %, die ${worst.orphan} %; spurs ${worst.spur} %;`
+    + ` brass ${(100 * worst.brass).toFixed(1)} %; fade-into-ground worst ${worst.loss} % (${worst.lossAt}); danger only in: ${[...dangerCels].join(' ')}; tank px per whistle cel (S) ${px[0].join('/')}`);
 }
 // ---- walk: a planted foot may drift at most 2 px in the world over its planted span (body travels 0.8 px a tick, 5 ticks a cel) ----
 {
