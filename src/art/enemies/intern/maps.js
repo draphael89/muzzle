@@ -57,52 +57,56 @@ for (const set of [VALVE, NOZZLE, STARS, GAUGE.side, GAUGE.edge]) for (const [k,
 // two-steps-down soot turned him into a grey smear); his own fur, the pink ear, snout, feet and tail stay, with two typed soot patches
 // (S). The tail is drawn apart, per cel.
 export const DOWN = {
-  // tumbling, curled tight: head tucked, ears out, the apron wrapped round him
-  ball: { a: [4, 7], m: [
-    '..fpp....',
-    '.fpPpFF..',
-    'fFFFFFFf.',
-    'fFSFFeFFP',
-    'fFFAAFFff',
-    '.fAAaFfkk',
-    '..pkkkpk.',
-    '....kk...',
+  // tumbling, curled: the apron wrapped round him, the paws tucked, the head out to the right with its round ear up and the snout and nose
+  // out, so the ball reads as a rat at 1x and not a ball of fur (round 3)
+  ball: { a: [7, 8], m: [
+    '....ffff...pp...',
+    '..ffFFFFf.pPPp..',
+    '.fFFFFFFFfpPPp..',
+    'fFAAAAFFFFFppf..',
+    'fAAaAAAFFFFeFF..',
+    'fAAAAAAfFFFFFFP.',
+    'kfAAAAffkffff...',
+    '.kfffffpp.pp....',
+    '..kkkk..........',
   ] },
-  // a quarter turn on: upside down, the ears at the bottom right, feet up
-  ball2: { a: [4, 7], m: [
-    '..pk.pk..',
-    '.kfFFFf..',
-    'kfAAFFFf.',
-    'kfAaFFFff',
-    'fFAFFFFff',
-    '.fFFeFFpf',
-    '..fFFfppf',
-    '....fpp..',
+  // a quarter turn on: upside down, the feet up, the head down at the right with the ear under it
+  ball2: { a: [7, 8], m: [
+    '..pp.pp.........',
+    '.fFFFFFff.......',
+    'fFAAAAFFFFFff...',
+    'fAAaAAAFFFFFFFP.',
+    'fAAAAAAfFFFeFf..',
+    'kfAAAAfffffppf..',
+    '.kffffffkfpPPp..',
+    '..kkkkkk..pPPp..',
+    '..........pp....',
   ] },
-  // landed: on his back, head to the right, the grey apron up, the four pink feet in the air; the big round ear on the ground behind the
-  // head, the eye shut (k), the nose at the end. Read at 1x by the feet and the ear: a rat on his back, not a strip of fur.
-  flat: { a: [11, 8], m: [
-    '.............ffff.......',
-    '..PP....PP..fpPPpf......',
-    '..pp....pp..fpPppf......',
-    '...f.....f..fppppf......',
-    '..fFFFFFFFFffFppfFFFF...',
-    '.fFAAAAAAAAFFFFFFFFFFF..',
-    'fFAAAAaAAAAAFFFFFkkFFFP.',
-    'kfffSSffffffffffffffffPP',
-    '.kkkk...kkkkkkkkkkkkkk..',
+  // landed: on his back, head to the right, the belly up under the grey apron; the hind legs bent up at the tail end with the big pink
+  // feet at the top, the fore paws curled at the chest, the round ear up behind the skull, the eye shut (kk), the snout tapering to the
+  // nose. Round 3: the outside read called round 2 'a slab with pegs', so the belly domes, the legs bend and the head tapers.
+  flat: { a: [12, 8], m: [
+    'pPPp...pPp.................',
+    '.PPp...PPp........fpPf.....',
+    '..fFk..fk....Pp..fpPPp.....',
+    '...fFk.fFAAAAfk..fpPPpf....',
+    '...ffFAAAAAAaAAFFfFFFFF....',
+    '..fFAAAAaAAAAAAFFFFFFFkkF..',
+    '.fFFAAAAAAAAFFFFFFFFFFFFFFP',
+    '.kfffSSffffffffffffffffkk..',
+    '..kkkk..kkkkkkkkkkkkkkk....',
   ] },
-  // the twitch: the fore paws have dropped, the ear flopped forward over the eye
-  flat2: { a: [11, 8], m: [
-    '........................',
-    '..PP....................',
-    '..pp....PP..............',
-    '...f....pp..............',
-    '..fFFFFFFfFf...fffFFF...',
-    '.fFAAAAAAAAFFFfpPPpfFF..',
-    'fFAAAAaAAAAAFFfpPppfFFP.',
-    'kfffSSffffffffffppfffFPP',
-    '.kkkk...kkkkkkkkkkkkkk..',
+  // the twitch: the fore paws have dropped onto the belly, the hind feet sag, the ear flopped forward over the eye
+  flat2: { a: [12, 8], m: [
+    '...........................',
+    'pPPp.......................',
+    '.PPp...pPp.................',
+    '..fFk..PPp.................',
+    '...ffFAAAAAAafpFFfFfpPPf...',
+    '..fFAAAAaAAAAAAFFFFFfpPPpF.',
+    '.fFFAAAAAAAAFFFFFFFFFFFFFFP',
+    '.kfffSSffffffffffffffffkk..',
+    '..kkkk..kkkkkkkkkkkkkkk....',
   ] },
 };
 for (const [k, q] of Object.entries(DOWN)) checkMap(K, 'down ' + k, q.m);
