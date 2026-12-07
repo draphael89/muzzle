@@ -490,17 +490,15 @@ Object.assign(COAT, {
     '......ppcccJcccccpptt.',
     '........pppbpppppp....',
   ] },
-  // on his side, settled (round 4: the blind read called the old one "a coat with a head"): the back (lit) up, the belt across the waist,
-  // the collar at the neck end; the skirt spread under him and out behind to the left as one dark shape with one fold (the p crease),
-  // stopping at the collar so the head lies clear of it
+  // on his side, settled (round 4: a blind read called the old one "a coat with a head", the next "a blue blob"): the back (lit) up, the
+  // belt across the waist, the collar at the neck end; the skirt a short flap spread under his hips and out behind as one dark shape with
+  // one fold (the p crease), seven rows in all so the legs show long below it, stopping at the collar so the head lies clear of it
   'E.lie': { ax: 0, m: [
     '.....cCCCCCJCCCCCCJJ.',
     '...cCCCcccCJcCCCCcJJj',
     '..cCcccccccJcccccccjJ',
-    '.cCccccpcccJcccccccjJ',
-    'cCcccccpcccJccccccpjj',
-    'ccccccpccccbcccccpp..',
-    'pcccccpccppppppppp...',
+    'pcCccccpcccJccccccpjJ',
+    'ppcccccpccpbppppppjj.',
     '.ppcccpcpp...........',
     '...pppp..............',
   ] },
@@ -644,44 +642,45 @@ export const GUN = {
 
 // ---- a pistol out of his paw (the death's toss, and pieces() for the effects layer): the same barrel and flared mouth as GUN, the dark
 // lock and grip closed into one shape where the paw held it. Keys as GUN; a = where the paw's top-left pixel was (so it leaves from the
-// paw), m = the muzzle. West-pointing ones are these mirrored.
+// paw), m = the muzzle. West-pointing ones are these mirrored. Round 4 (a blind read called the flying pistols "sticks or arrows"): the four
+// the death throws have a chunky grip, a lit and a dark column of hide with a brass butt cap, so the L of a pistol shows in flight.
 export const LOOSE = {
-  '1,0': { a: [0, 1], m: [9, 1], g: [
-    '.h.......G',
-    'hhGGGGGGGG',
-    'hhgggggggg',
-    'hh.......g',
-    'h.........',
+  '1,0': { a: [0, 1], m: [10, 1], g: [
+    '..h.......G',
+    'HHhGGGGGGGG',
+    'HHhgggggggg',
+    'HHh.......g',
+    'BB.........',
   ] },
-  '2,1': { a: [0, 1], m: [10, 4], g: [
-    '.h.........',
-    'hhGG.......',
-    'hhggGG.....',
-    'hh..ggGG...',
-    'h.....ggGGG',
-    '........ggg',
+  '2,1': { a: [0, 1], m: [11, 4], g: [
+    '..h.........',
+    'HHhGG.......',
+    'HHhggGG.....',
+    'HHh..ggGG...',
+    'BB.....ggGGG',
+    '.........ggg',
   ] },
-  '1,1': { a: [0, 0], m: [8, 5], g: [
-    'hh.......',
-    'hhG......',
-    'hhgGG....',
-    'h.ggGG...',
-    '....ggGG.',
-    '.....ggGG',
-    '....gggg.',
-    '.......g.',
+  '1,1': { a: [0, 0], m: [9, 5], g: [
+    'HHh.......',
+    'HHhG......',
+    'HHhgGG....',
+    'BB.ggGG...',
+    '.....ggGG.',
+    '......ggGG',
+    '.....gggg.',
+    '........g.',
   ] },
-  '1,-1': { a: [0, 7], m: [7, 0], g: [
-    '.......G.',
-    '......GGG',
-    '.....GGg.',
-    '....GGg..',
-    '...GGg...',
-    '..GGg....',
-    'hGGg.....',
-    'hhg......',
-    'hh.......',
-    'h........',
+  '1,-1': { a: [0, 7], m: [8, 0], g: [
+    '........G.',
+    '.......GGG',
+    '......GGg.',
+    '.....GGg..',
+    '....GGg...',
+    '...GGg....',
+    'HHGGg.....',
+    'HHhg......',
+    'HHh.......',
+    'BB........',
   ] },
   '0,-1': { a: [0, 6], m: [1, 0], g: [
     'GGgg',
@@ -708,15 +707,16 @@ export const LOOSE = {
     'ggg',
   ] },
 };
-// ---- a pistol lying flat on the ground (die cels 4 and 5): an L, the brass barrel 8 px (lit top, dark under) with its flared mouth, the dark
-// grip turned down 4 px under the hammer, the lock where barrel and grip meet, the trigger guard a dark tooth under it. Points right; a left-pointing one is this mirrored. a = the grip's
+// ---- a pistol lying flat on the ground (die cels 4 and 5): an L, the brass barrel 7 px (lit top, dark under) with its flared mouth, the
+// grip raked back and down 4 px under the hammer (lit hide and dark, with a brass butt cap), the trigger guard a dark tooth under the lock. Points right; a left-pointing one is this mirrored. a = the grip's
 // heel (the bottom-left pixel), where it is placed.
-export const LIE = { a: [0, 4], g: [
-  '.h.......G',
-  'hhGGGGGGGG',
-  'hhhggggggg',
-  'hh.h.....g',
-  'hh........',
+export const LIE = { a: [0, 5], g: [
+  '...h......G',
+  '..HHGGGGGGG',
+  '.HHhggggggg',
+  '.HHh.h.....',
+  'HHh........',
+  'BBh........',
 ] };
 /** the brass whistle with its cord torn loose (pieces): a loop of dark cord ending in the whistle, lit top left */
 export const WHISTLE = [

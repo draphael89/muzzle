@@ -109,7 +109,7 @@ const stun = (v, b) => [1, -1].map((sx, i) => {
 //      and the tail streaming up behind, the skirt trailing.
 //   c4 down on his side: the impact, the body on the ground, the skirt end, the hind legs, the tail and the ear thrown up by it.
 //   c5 settled: a hound on his side, long and low, four legs out stiff (front paws forward, hind paws back), the ear spilled over his
-//      neck, the tail out flat; the pistol he dropped and the armband's badge on the ground beside him.
+//      neck, the tail out flat; the two pistols he dropped lying flat on the ground beside him.
 // The pistols are gone from his paws from c2 (muzzleL and muzzleR null): they fall on their own arcs, one behind him and one past his
 // nose, turning, land in c4 and lie there in c5, each on its own shadow row. pieces() gives the effects layer both to throw instead.
 const SPIN = { S: ['E', 'N'], SE: ['NE', 'S'], E: ['N', 'SE'], NE: ['S', 'E'], N: ['SE', 'NE'] };
@@ -149,18 +149,18 @@ const DEAD = [
     legs: [{ far: true, hip: [-6, -6], k: [-10, -9], foot: [-14, -9], mirror: true }, { hip: [-7, -5], k: [-11, -6], foot: [-16, -5], mirror: true }],
     arms: [{ far: true, sh: [4, -4], el: [6, -1], wr: [8, 0], side: 'L' }, { sh: [6, -4], el: [9, -1], wr: [11, 0], band: true, side: 'R' }],
     ears: [{ p: [[11, -10], [8, -13], [5, -14]] }], tail: [[-11, -7], [-15, -9], [-18, -11], [-21, -11]],
-    drop: [{ lie: -1, at: [-2, 5] }, { lie: 1, at: [24, 4] }],
-    shade: [[-12, -2, 35, 2], [-6, 0, 20, 3], [-11, 6, 9, 1], [25, 5, 9, 1]] }),
+    drop: [{ lie: -1, at: [-2, 6] }, { lie: 1, at: [24, 5] }],
+    shade: [[-12, -2, 35, 2], [-6, 0, 20, 3], [-12, 7, 10, 1], [25, 6, 10, 1]] }),
   // c5 settled: a hound on his side. The head lies clear of the coat, past the collar, the long muzzle along the ground with the eye shut;
-  // the ear dropped back onto the ground behind the skull; the forelegs out together in front under the muzzle, the hind legs together
+  // the ear dropped back onto the ground behind the skull; the forelegs out stiff together in front under the muzzle, the hind legs together
   // behind, the tail out; the coat one dark shape spread under and behind him with one fold. The pistols lie flat as Ls, apart from each
-  // other and from his paws; the armband's badge by his belly.
-  dead({ head: [8, -6, 'E.dead'], headAt: [10, -11], coat: [-13, -10, 'lie'],
-    legs: [{ far: true, hip: [-9, -4], k: [-14, -2], foot: [-19, 0], mirror: true }, { hip: [-10, -3], k: [-15, 0], foot: [-21, 2], mirror: true },
-      { far: true, hip: [2, -3], k: [6, -1], foot: [10, 2] }, { hip: [4, -3], k: [8, 0], foot: [13, 3] }],
-    arms: [], ears: [{ p: [[10, -9], [7, -11], [3, -11]] }], tail: [[-12, -7], [-16, -8], [-20, -8], [-24, -7]],
-    drop: [{ lie: -1, at: [-2, 5] }, { lie: 1, at: [24, 4] }, { badge: [19, 1] }],
-    shade: [[-21, -2, 40, 2], [-14, 0, 30, 2], [-11, 6, 9, 1], [25, 5, 9, 1]] }),
+  // other and from his paws. The brass he keeps is the belt's buckle (round 4 dropped the loose badge: a read called it a stray pixel).
+  dead({ head: [8, -6, 'E.dead'], headAt: [10, -11], coat: [-13, -9, 'lie'],
+    legs: [{ far: true, hip: [-9, -5], k: [-15, -3], foot: [-21, -2], mirror: true }, { hip: [-10, -4], k: [-16, 0], foot: [-22, 2], mirror: true },
+      { far: true, hip: [2, -3], k: [7, 0], foot: [12, 2] }, { hip: [4, -3], k: [9, 1], foot: [14, 4] }],
+    arms: [], ears: [{ p: [[10, -9], [7, -11], [3, -11]] }], tail: [[-12, -8], [-17, -10], [-22, -10], [-27, -9]],
+    drop: [{ lie: -1, at: [-2, 6] }, { lie: 1, at: [24, 5] }],
+    shade: [[-22, -2, 41, 2], [-14, 0, 30, 2], [-12, 7, 10, 1], [25, 6, 10, 1]] }),
 ];
 const die = (v, b) => {
   const [a, c] = SPIN[v], fa = moved(a, V[a].STAND, { body: [0, 0], ear: [[2, -1, 4, -2]], hem: [[-2, 0], [2, 0]] });

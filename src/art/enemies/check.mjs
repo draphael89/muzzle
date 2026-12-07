@@ -3,7 +3,7 @@
 // for the Bailiff (bailiffGates below): colours <= 16, lone px on the body (the pistols, eyes, nose, brass and whistle are thin detail
 // and left out) under 2.5 % standing and 4 % posed, brass <= a third, nothing above L .78, no gold anywhere, danger only on the whistle
 // in whistle cels 1 and 2 and there in every authored view, fade-into-ground <= 10 % (on the three grounds and the shaded oak floor), idle feet still, the hurt's first cel a flash,
-// the death's last cel lower and flatter than he stood (his body: the pistols and badge lying by him are left out of the box), and the vault's apex off the ground with its shadow on the ground and smaller.
+// the death's last cel lower and flatter than he stood (his body: the pistols lying by him are left out of the box), and the vault's apex off the ground with its shadow on the ground and smaller.
 // for the Surveyor: colours <= 16, lone pixels < 2.5 % (thin-bone allowance: up to 4 % on cels where all three legs show),
 // brass <= a third of opaque pixels, danger only in aim cels 2 and 3, nothing above L .78, fade-into-ground <= 10 % on all three grounds
 // in every authored view of every cel. Planted faults (a danger pixel in idle, a white pixel, a brass flood) must each make a check fail.
@@ -99,7 +99,7 @@ export function bailiffGates(M) {
   for (let f = 0; f < 5; f++) {
     const stand = flatten(M.frame('idle', 0, f)), last = flatten(M.frame('die', M.clips.die.cels.length - 1, f)), hit = flatten(M.frame('hurt', 0, f));
     if (!(M.clips.hurt.cels[0].flash && meanL(hit) > meanL(stand) + 0.06)) fails.push(`bailiff hurt:0:${f}: not a flash`);
-    // the body's own box: what he dropped (the pistols lying flat in front of him and the badge, parts gun 16 and brass 32) is left out,
+    // the body's own box: what he dropped (the pistols lying flat in front of him, part gun 16; and brass, part 32) is left out,
     // since round 4 lays them on the ground below him, where they are not the body ending flat
     const a = box(stand), z = bodyBox(last);
     if (!(z.h * 2 < a.h && z.w > z.h && z.y + z.h - last.oy >= -1)) fails.push(`bailiff die facing ${f}: does not end lower and flatter than he stood (${z.w}x${z.h} vs ${a.w}x${a.h})`);
@@ -111,7 +111,7 @@ export function bailiffGates(M) {
     if (!(s2.w < s0.w)) fails.push(`bailiff vault facing ${f}: the shadow does not shrink at the apex`);
   }
   // round 2: the whistle's danger is a block of at least 3x3 and touches no coat (indigo) pixel; the death ends at least 26 px long with a
-  // pistol (gun part) and the badge (brass part) on the ground beside him; NE is its own drawing, not N's; each standing view shows two
+  // pistol (gun part) on the ground beside him and brass on him (round 4: the belt's buckle; the loose badge is gone); NE is its own drawing, not N's; each standing view shows two
   // pistols' worth of brass barrel (2 px thick, 7 or more long: 14 px a pistol, 20 for the pair since the far one may be cut)
   for (const i of [1, 2]) for (let f = 0; f < 5; f++) {
     const b = flatten(M.frame('whistle', i, f)), W = b.w, D = (j) => b.ramp[j] === R.danger; let sq = false, coat = 0;

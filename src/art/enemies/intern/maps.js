@@ -74,30 +74,32 @@ export const DOWN = {
   ] },
   // landed on his side (cel 2): the squash, a pixel lower and two longer than at rest, the ear knocked flat back along the skull
   land: { a: [10, 9], m: [
-    '.....fFFFFf...........',
-    '...fFFFFFFFFf.........',
-    '.fFFFFFFFFFFFFf..ffff.',
-    'fFFFFFFFFFFFFFFffpPPpf',
-    'fFFFFFFFFFFFFFFFFfppff',
-    'fFFFFFFFFFFFFFFFFFeeFf',
-    'kfffffAAAAAAAfffffffpP',
-    '.kffAAAAaAAAAAffffffpP',
-    '..kpPPpaaaaaakpPPpkkk.',
-    '...pp............pp...',
+    '..fFFFFFFFFf.........',
+    'fFFFFFFFFFf......ff..',
+    'fFFFFFfFFFFf....fpPf.',
+    'fFFFFFFfFFFFf...fpPPf',
+    'fFFFFFFFffFFFf.fFfpf.',
+    'kFFFFFFFffFFFFfFFFFf.',
+    'kfFFFFFFffFFFFFFFeeFf',
+    'kfffffffffAAAAffFFFfP',
+    '.kfffffAAAAaAAffffpPP',
+    '..kkkpPPppaaakpPpkk..',
   ] },
-  // at rest on his side (cels 3 and 4): 11 px high at the haunch, 20 long, curled a little (the nose tucked towards the paws)
+  // at rest on his side (cels 3 and 4): 11 px high at the haunch, 20 long. Round 5 (a blind read called round 4's body "loaf-like"): the
+  // back slopes from the high haunch to the shoulder, the thigh is a crease (f) on the haunch with the hind foot under the knee, a notch
+  // at the neck parts the shoulder from the head, the head a wedge under its ear with the shut eye and the nose at the ground
   side: { a: [10, 10], m: [
     '...fFFFf............',
     '.fFFFFFFFf..........',
-    'fFFFFFFFFFf...fff...',
-    'fFFFFFFFFFFf.fpPPf..',
-    'fFFFFFFFFFFFffpPPpf.',
-    'fFFFFFFFFFFFFfpPpf..',
-    'fFFFFFFFFFFFFFfppfF.',
-    'kfFFFFFFFFFFFFFFFFFf',
-    'kfffffAAAAAfffFeeFFf',
-    '.kffAAAAaAAAffffffpP',
-    '..pPPpaaaaakkpPpkkpP',
+    'fFFFFFFFFf......ff..',
+    'fFFFFFfFFFf....fpPf.',
+    'fFFFFFFfFFFf...fpPPf',
+    'fFFFFFFFfFFFf.fFfpf.',
+    'kFFFFFFFfFFFFfFFFFf.',
+    'kfFFFFFFfFFFFFFFeeFf',
+    'kffffffffAAAAffFFFfP',
+    '.kfffffAAAaAAffffpPP',
+    '..kkkpPPpaaakpPpkk..',
   ] },
 };
 for (const [k, q] of Object.entries(DOWN)) checkMap(K, 'down ' + k, q.m);
