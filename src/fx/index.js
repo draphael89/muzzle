@@ -45,6 +45,7 @@ const PRISE = [0.12, 0.12, 0.12, 0.2, 0, 0]; // px a tick it climbs
 const GRASS = 1, ASH = 2, BURN = 16; // grid: MAT.GRASS, CS.ASH, first burning state (src/game/grid.js)
 // ring kinds
 const RK = { PARRY: 0, DUST: 1 };
+const MUZ_T = 6; // ticks a pistol's shot takes from the drawn muzzle to its aim line
 const LIGHT_KINDS = new Set(['campfire', 'fire', 'flame', 'lamp', 'ember', 'glow', 'water', 'muzzle', 'shot', 'spark', 'bloom', 'blast']);
 
 const ZFILL = 3; // the zone's body: one flat smoke step under the rim (2 read as a slab, none as chalk rings)
@@ -105,7 +106,7 @@ class Fx {
       this.lockT = new Float32Array(ne); this.stunT = new Float32Array(ne); this.numT = new Float32Array(ne).fill(-1); this.numV = new Float32Array(ne); this.pipT = new Float32Array(ne); this.out.flash = new Float32Array(ne);
     }
     const ns = sim.shots ? sim.shots.length : 0, T = CAP.trail;
-    if (ns !== this.ns) { this.ns = ns; this.trId = new Float64Array(ns).fill(-1); this.trN = new Uint8Array(ns); this.trH = new Uint8Array(ns); this.trX = new Float32Array(ns * T); this.trY = new Float32Array(ns * T); }
+    if (ns !== this.ns) { this.ns = ns; this.trId = new Float64Array(ns).fill(-1); this.trN = new Uint8Array(ns); this.trH = new Uint8Array(ns); this.trX = new Float32Array(ns * T); this.trY = new Float32Array(ns * T); this.mzId = new Float64Array(ns).fill(-1); this.mzX = new Float32Array(ns); this.mzY = new Float32Array(ns); this.mzT = new Float64Array(ns); }
     const g = sim.grid, gn = g ? g.cw * g.ch : 0;
     if (gn !== this.gridN) {
       this.gridN = gn; this.burnList = new Int32Array(gn); this.burnN = 0; this.litAt = new Int32Array(gn); this.prevB = new Uint8Array(gn); this.prevN = 0; // tick each cell caught; burning last tick
@@ -691,7 +692,8 @@ class Fx {
   drawHostile(F, sim, alpha) {
     const S = sim.shots; if (!S) return; const wt = this.wt;
     for (let i = 0; i < S.length; i++) {
-      const s = S[i]; if (!s.alive || s.friendly) continue; const b = s.stop > 0 ? 0 : 1 - alpha, x = Math.round(s.x - s.vx * b), y = Math.round(s.y - s.vy * b), ph = wt + (s.id | 0) * 5;
+      const s = S[i]; if (!s.alive || s.friendly) continue; const b = s.stop > 0 ? 0 : 1 - alpha, ph = wt + (s.id | 0) * 5; let x = Math.round(s.x - s.vx * b), y = Math.round(s.y - s.vy * b);
+      if (this.mzId[i] === s.id) { const k = Math.min(1, 1 - (wt - this.mzT[i] - b) / MUZ_T); if (k > 0) { x = Math.round(x + this.mzX[i] * k); y = Math.round(y + this.mzY[i] * k); } else this.mzId[i] = -1; } // a pistol's shot leaves the muzzle and drops to its aim line (draw only: the sim's shot and its shadow are where they were)
       if (s.kind === 'gold') { // the one to strike back (the sim's kind is still 'gold'): a pale ball in a turning gold ring, two quiet dots behind it
         const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy), ux = sp > 0.01 ? s.vx / sp : 0, uy = sp > 0.01 ? s.vy / sp : 1, flown = this.trN[i] * sp;
         if (flown >= 18) F.set('glim', 4, 30).px(Math.round(x - ux * 17), Math.round(y - uy * 17));

@@ -159,6 +159,11 @@ export class Ranks {
     const c = en.anim && en.anim.clip === 'fire' ? celOf(HOLDS.fire, en.anim.t) : (e.d === 2 ? 2 : e.d === 3 ? 4 : 0), f = en.facing & 7;
     const L = S.mL[c][f], Rr = S.mR[c][f], both = e.k === 'both';
     if (both) { this.flash(en, L, 1); this.flash(en, Rr, 1); } else this.flash(en, e.k === 'muzzleR' ? Rr : L, 0);
+    { // the shot this event fired (spawned just before it): it is drawn from a burr's width ahead of the muzzle for its first ticks (fx.drawHostile), so the flash at the muzzle shows behind it
+      const SH = sim.shots, fx = this.fx, m0 = e.k === 'muzzleR' ? Rr : L, m1 = both ? Rr : null;
+      if (SH && m0 && fx.mzId) for (let i = 0; i < SH.length && i < fx.mzId.length; i++) { const q = SH[i]; if (!q.alive || q.friendly || q.owner !== e.id || q.id !== sim.shotSerial) continue;
+        const mx = m1 ? (m0[0] + m1[0]) / 2 : m0[0], my = m1 ? (m0[1] + m1[1]) / 2 : m0[1]; fx.mzId[i] = q.id; fx.mzX[i] = en.x + mx + dcos(e.dir) * 6 - q.x; fx.mzY[i] = en.y + my + dsin(e.dir) * 5 - q.y; fx.mzT[i] = fx.wt; break; }
+    }
     const s = (e.k === 'muzzleR' ? Rr : L) || Rr; if (s) { const p = this.puffs.take(18); this.puffs.x[p] = en.x + s[0] + dcos(e.dir) * 5; this.puffs.y[p] = en.y + s[1] + dsin(e.dir) * 4; }
     return true;
   }
