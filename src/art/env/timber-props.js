@@ -1,7 +1,7 @@
 // Props of the Timberline: stumps with chalk numbers, survey stakes with ribbons, the sawpit (pit, log on trestles, the two-man saw),
 // the site tent (canvas, poles, the lantern post), the trestle table (a rolled plan, an ink stamp), the kettle on its small fire, the
 // chained log stack with stamped ends, the north fence and the gate. Each draw returns a Buf anchored at its ground point. Memoised.
-import { Buf, PART, N_UP, N_SOUTH, N_BILL, nid, rng, seedOf, fromMap, leg, stampAt, hash, dsin, dcos, despeckle, vnoise } from './kit.js';
+import { Buf, PART, N_UP, N_SOUTH, N_BILL, nid, rng, seedOf, fromMap, leg, stampAt, hash, dsin, dcos, despeckle, vnoise, cluster, LEAF } from './kit.js';
 
 const memo = new Map();
 const once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
@@ -13,56 +13,113 @@ const DIGITS = {
 };
 
 // ---------------------------------------------------------------- stumps
-/** a sawn stump: a short bark cylinder with root flares, a pale ringed face, a chalk number on the side toward the viewer */
+const P_ = (n, z, part = PART.PROP) => ({ n, z: Math.max(0, Math.round(z)), em: 0, part });
+// a crayon hand for the numbers on a cut face: 3 px wide, 4 tall, drawn quickly
+const SLANT = { 0: ['.#.', '#.#', '#.#', '.#.'], 1: ['.#', '##', '.#', '.#'], 2: ['##.', '..#', '.#.', '###'], 3: ['##.', '.##', '..#', '##.'], 4: ['#.#', '###', '..#', '..#'], 5: ['###', '##.', '..#', '##.'], 6: ['.##', '#..', '###', '.##'], 7: ['###', '..#', '.#.', '#..'], 8: ['.#.', '###', '#.#', '.#.'], 9: ['.##', '###', '..#', '.#.'] };
+
+/**
+ * One stump as the crew left it: girth class (r 5 / 9 / 14), its own height, a lean, the cut face (rings round an off-centre heart; old
+ * ones weathered grey), a torn hinge where the tree broke away before the cut was through, bark stripped off one flank, the trunk section
+ * lying beside it, and the Authority's mark on the face in teal crayon (a tally, a slanted number, a cross). Or, where two stumps would
+ * have been alike, something else: a root plate, a brush pile, a cord of split wood. Anchor at the ground point.
+ */
 export function stump(seed, st) {
-  return once(`stump-${seed}-${st.x}-${st.y}-${st.r}-${st.n}-${!!st.big}`, () => {
-    const r = rng(seedOf(seed, 'tstump', st.x, st.y)), R0 = st.r, ry = Math.max(3, Math.round(R0 * 0.55)), top = st.big ? 12 : 3 + Math.round(R0 * 0.45);
-    const W = R0 * 2 + 12, H = top + ry * 2 + 8, cx = W >> 1, fy = H - 3, b = new Buf(W, H, cx, fy);
-    // root flares at the foot, toward the viewer's side and the flanks
-    const flares = st.big ? [[-2.8, 8], [-0.5, 7], [0.6, 9], [2.3, 7], [1.5, 6], [-1.6, 5]] : [[-2.7, 3], [0.5, 4], [2.3, 3], [1.4, 2 + r.int(0, 2)]];
-    for (const [a, l] of flares) for (let k = 0; k < l; k++) {
-      const x = Math.round(cx + dcos(a) * (R0 - 1 + k)), y = Math.round(fy + dsin(a) * (ry + k * 0.45)), wd = Math.max(1, (st.big ? 3 : 2) - (k >> 1));
-      for (let q = 0; q < wd; q++) b.set('bark', q === 0 ? 4 : 3, { n: nid(dcos(a), dsin(a) + 0.4, 0.5), z: Math.max(0, 2 - (k >> 2)), em: 0, part: PART.PROP }).px(x, y - q);
+  return once('stump-' + seed + JSON.stringify(st), () => {
+    if (st.kind === 'rootplate') return rootPlate(seed, st);
+    if (st.kind === 'brush') return brushPile(seed, st);
+    if (st.kind === 'cord') return cordwood(seed, st);
+    const r = rng(seedOf(seed, 'tstump', st.x, st.y)), R0 = st.r, ry = Math.max(3, Math.round(R0 * 0.55)), top = st.big ? 12 : st.top || 3 + Math.round(R0 * 0.45);
+    const lean = st.lean || 0, sh = (k) => Math.round((lean * k) / 4), logL = st.log ? 12 + R0 : 0;
+    const W = R0 * 2 + 14 + logL + 4, H = top + ry * 2 + 10, cx = (W >> 1) - (st.log || 0) * ((logL + 2) >> 1), fy = H - 3, b = new Buf(W, H, cx, fy);
+    // the section lying beside: a short trunk on its side, bark on top, its sawn end toward the viewer's side pale
+    if (st.log) {
+      const lr = Math.max(3, Math.round(R0 * 0.62)), x0 = st.log > 0 ? cx + R0 + 2 : cx - R0 - 2 - logL, x1 = x0 + logL, yb = fy + 1;
+      for (let x = x0; x <= x1; x++) for (let k = -lr; k <= lr; k++) { const u = k / lr; let s2 = u < -0.4 ? 4 : u < 0.3 ? 3 : 2; if ((x * 3 + k * 5) % 13 === 0) s2 = Math.max(1, s2 - 1); b.set('bark', s2, P_(nid(0, u, Math.sqrt(Math.max(0.05, 1 - u * u))), lr - k)).px(x, yb - lr + k); }
+      const ex = st.log > 0 ? x1 : x0; for (let k = -lr; k <= lr; k++) for (let q = 0; q < 2; q++) { const d = Math.abs(k) / lr; b.set(d > 0.8 ? 'bark' : 'wood', d > 0.8 ? 3 : d < 0.3 ? 4 : 6, P_(nid(st.log, 0.2, 0.4), lr - k)).px(ex + st.log * q, yb - lr + k); }
     }
-    // the side: a cylinder lit from the upper left, bark plates (a groove every 4-5 px), dark where it meets the ground
+    // root flares at the foot
+    const flares = st.big ? [[-2.8, 8], [-0.5, 7], [0.6, 9], [2.3, 7], [1.5, 6], [-1.6, 5]] : R0 > 10 ? [[-2.8, 5], [-0.3, 4 + r.int(0, 2)], [0.9, 5], [2.4, 4], [1.6, 3]] : R0 > 6 ? [[-2.7, 3], [0.4, 3 + r.int(0, 1)], [2.3, 3]] : [[-2.6, 2], [0.6, 2]];
+    for (const [a, l] of flares) for (let k = 0; k < l; k++) {
+      const x = Math.round(cx + dcos(a) * (R0 - 1 + k)), y = Math.round(fy + dsin(a) * (ry + k * 0.45)), wd = Math.max(1, (R0 > 10 ? 3 : 2) - (k >> 1));
+      for (let q = 0; q < wd; q++) b.set('bark', q === 0 ? 4 : 3, P_(nid(dcos(a), dsin(a) + 0.4, 0.5), 2 - (k >> 2))).px(x, y - q);
+    }
+    // the side: a bark cylinder lit from the upper left, plates and grooves, dark where it meets the ground; a stripped flank shows wood
+    const strip0 = st.stripped ? -0.15 + r() * 0.3 : 9, strip1 = strip0 + 0.45 + r() * 0.3, gap = R0 > 10 ? 5 : 4, g0 = r.int(0, gap - 1);
     for (let x = cx - R0; x <= cx + R0; x++) {
       const u = (x + 0.5 - cx) / R0; if (Math.abs(u) > 1) continue; const dy = Math.round(Math.sqrt(1 - u * u) * ry), yTop = fy - top + dy, yFoot = fy + dy;
-      const groove = (x - cx + 41) % (st.big ? 5 : 4) === 0 && Math.abs(u) < 0.9;
-      for (let y = yTop; y <= yFoot; y++) { let s = u < -0.45 ? 4 : u < 0.4 ? 3 : 2; if (groove && y > yTop + 1) s -= 1; if (y >= yFoot - 1) s = Math.min(s, 2); b.set('bark', Math.max(1, s), { n: nid(u * 0.95, Math.sqrt(1 - u * u), 0.1), z: yFoot - y, em: 0, part: PART.PROP }).px(x, y); }
+      const groove = (x - cx + 40 + g0) % gap === 0 && Math.abs(u) < 0.9, bare = u > strip0 && u < strip1;
+      for (let y = yTop; y <= yFoot; y++) {
+        const k = yFoot - y, X = x + sh(k);
+        if (bare) { let s2 = u < 0.2 ? 5 : 4; if (y >= yFoot - 1) s2 = 3; if ((x * 7 + y * 3) % 11 === 0) s2 -= 1; b.set('wood', s2, P_(nid(u * 0.95, Math.sqrt(1 - u * u), 0.1), k)).px(X, y); continue; }
+        let s2 = u < -0.45 ? 4 : u < 0.4 ? 3 : 2; if (groove && y > yTop + 1) s2 -= 1; if (y >= yFoot - 1) s2 = Math.min(s2, 2);
+        b.set('bark', Math.max(1, s2), P_(nid(u * 0.95, Math.sqrt(1 - u * u), 0.1), k)).px(X, y);
+      }
     }
-    // the face: fresh-sawn, pale, rings round a darker heart, a bark rim lit on its far (north-west) edge
-    const fcy = fy - top;
-    // each tree grew its own way: the heart off centre, its own count of rings, some faces weathered grey, some torn where the hinge broke
-    const cu = (r() - 0.5) * 0.45, cv = (r() - 0.5) * 0.45, rings = st.big ? 9 : 3.2 + r() * 2.8, kind = st.big ? 'clean' : r() < 0.28 ? 'torn' : r() < 0.35 ? 'old' : 'clean';
-    const [lo, hi] = kind === 'old' ? [4, 5] : [5, 6];
-    for (let y = fcy - ry; y <= fcy + ry; y++) for (let x = cx - R0; x <= cx + R0; x++) {
-      const u = (x + 0.5 - cx) / R0, v = (y + 0.5 - fcy) / (ry + 0.3), d = Math.sqrt(u * u + v * v); if (d > 1) continue;
-      let rp = 'wood', s;
-      if (d > 0.84) { rp = 'bark'; s = u + v < -0.5 ? 5 : 3; }
-      else { const dh = Math.sqrt((u - cu) ** 2 + (v - cv) ** 2); const ring = Math.floor(dh * rings + (hash(Math.round(u * 6), Math.round(v * 6), st.n) < 0.12 ? 1 : 0)); s = ring % 2 ? lo : hi; if (dh < 0.14) s = lo - 1; }
-      b.set(rp, s, { n: N_UP, z: top, em: 0, part: PART.PROP }).px(x, y);
+    // the face, shifted by the lean: rings round an off-centre heart, a bark rim lit on its far edge
+    const fcy = fy - top, fx = cx + sh(top), cu = (r() - 0.5) * 0.5, cv = (r() - 0.5) * 0.45, rings = st.big ? 9 : R0 > 10 ? 6 + r() * 3 : R0 > 6 ? 3.5 + r() * 2 : 2 + r();
+    const old = st.old || (!st.big && r() < 0.2), [lo, hi] = old ? [4, 5] : [5, 6];
+    for (let y = fcy - ry; y <= fcy + ry; y++) for (let x = fx - R0; x <= fx + R0; x++) {
+      const u = (x + 0.5 - fx) / R0, v = (y + 0.5 - fcy) / (ry + 0.3), d = Math.sqrt(u * u + v * v); if (d > 1) continue;
+      let rp = 'wood', s2;
+      if (d > 0.84) { rp = 'bark'; s2 = u + v < -0.5 ? 5 : 3; }
+      else { const dh = Math.sqrt((u - cu) ** 2 + (v - cv) ** 2); const ring = Math.floor(dh * rings + (vnoise(u * 3, v * 3, st.x) - 0.5) * 0.7); s2 = ring % 2 ? lo : hi; if (dh < 0.13) s2 = lo - 1; }
+      b.set(rp, s2, P_(N_UP, top)).px(x, y);
     }
-    if (st.big) { // the felling cut: the face steps down along a hinge line toward the viewer, a dark strip of the back cut
-      for (let x = cx - R0 + 3; x <= cx + R0 - 3; x++) { const y = fcy + Math.round(ry * 0.35) + ((x * 7) % 11 === 0 ? 1 : 0); b.set('wood', 3, { n: N_SOUTH, z: top, em: 0, part: PART.PROP }).px(x, y); }
-    } else if (R0 >= 7 && r() < 0.5) { const a = r() * 6.283; for (let k = 1; k < R0 - 2; k++) b.set('wood', 3, { n: N_UP, z: top, em: 0, part: PART.PROP }).px(cx + Math.round(dcos(a) * k), fcy + Math.round(dsin(a) * k * 0.55)).px(cx + Math.round(dcos(a) * k) + 1, fcy + Math.round(dsin(a) * k * 0.55)); } // a drying check across the face
-    if (kind === 'torn') { // the holdback: splinters left standing along the hinge where the tree tore away
-      const x0 = cx - Math.round(R0 * (0.3 + r() * 0.3)), x1 = cx + Math.round(R0 * (0.2 + r() * 0.3));
-      for (let x = x0; x <= x1; x++) { const hh = 2 + Math.floor(hash(x, st.x, st.y) * 3); for (let k = 1; k <= hh; k++) b.set('wood', k === hh ? 6 : x < cx ? 5 : 3, { n: k === hh ? N_UP : N_SOUTH, z: top + k, em: 0, part: PART.PROP }).px(x, fcy - k); }
+    if (st.big) for (let x = fx - R0 + 3; x <= fx + R0 - 3; x++) { const y = fcy + Math.round(ry * 0.35) + ((x * 7) % 11 === 0 ? 1 : 0); b.set('wood', 3, P_(N_SOUTH, top)).px(x, y); } // the felling step
+    else if (R0 > 6 && !st.torn && r() < 0.55) { const y = fcy + Math.round(ry * (0.2 + r() * 0.3)); for (let x = fx - R0 + 2; x <= fx + R0 - 2; x++) if (r() < 0.85) b.set('wood', lo - 1, P_(N_SOUTH, top)).px(x, y); } // the back cut met the front a little off level
+    if (st.torn) { // the holdback: splinters standing along the hinge where the tree tore away
+      const x0 = fx - Math.round(R0 * (0.35 + r() * 0.25)), x1 = fx + Math.round(R0 * (0.15 + r() * 0.35));
+      for (let x = x0; x <= x1; x++) { const hh = 2 + Math.floor(hash(x, st.x, st.y) * (R0 > 10 ? 5 : 3)); for (let k = 1; k <= hh; k++) b.set('wood', k === hh ? 6 : x < fx ? 5 : 3, P_(k === hh ? N_UP : N_SOUTH, top + k)).px(x, fcy - 1 - k); }
     }
-    despeckle(b); // lone ring and bark pixels go to their neighbours' tone before the chalk goes on
-    // the chalk number on the side, a little off centre, mist 6 on the dark bark
-    //   written by a hand in a hurry: the digits climb to the right, the second one a pixel off its line, some underscored; the
-    //   smallest stumps get only a tick (the tally counts them, the number is in the book)
-    if (st.n && R0 >= 7) {
-      const ds = String(st.n).split('').map((c) => DIGITS[c]), wds = ds.map((d) => d[0].length), tw = wds.reduce((a, v) => a + v, 0) + ds.length - 1;
-      let x0 = cx - (tw >> 1) - 2 + r.int(0, 3); const y0 = fy - top + ry + 1 + Math.max(0, ((top - 5) >> 1)), climb = r() < 0.6 ? -1 : 0, under = r() < 0.4;
-      const ch = (x, y) => b.set('mist', 6, { n: N_SOUTH, z: Math.max(1, fy + ry - y - ry), em: 0, part: PART.PAPER }).px(x, y);
-      const xs = x0;
-      for (let k = 0; k < ds.length; k++) { const d = ds[k], oy = k * climb + (k === 1 && st.n % 3 === 0 ? 1 : 0); for (let j = 0; j < d.length; j++) for (let q = 0; q < d[j].length; q++) if (d[j][q] === '#') ch(x0 + q, y0 + j + oy); x0 += wds[k] + 1; }
-      if (under) for (let x = xs - 1; x < x0; x++) ch(x, y0 + 6 + (ds.length - 1) * climb + (x > (xs + x0) / 2 ? climb : 0));
-    } else if (st.n) { const tx = cx - 1 + r.int(-1, 1), ty = fy - top + ry + 2 + ((top - 3) >> 1); for (let k = 0; k < 3; k++) b.set('mist', 6, { n: N_SOUTH, z: 2, em: 0, part: PART.PAPER }).px(tx + k, ty + (k < 1 ? 0 : 1 - k + 1)).px(tx + k, ty + 1 + (k < 1 ? 0 : 1 - k + 1)); }
-    return b;
+    despeckle(b);
+    // the Authority's mark, on the face, in teal crayon: never centred, never the same twice
+    const ink = (x, y, k = 4) => b.set('patina', k, P_(N_UP, top, PART.PAPER)).px(x, y);
+    const ox = fx + Math.round((cu - 0.1) * R0 * 0.5) + r.int(-1, 1), oy = fcy + Math.round(cv * ry * 0.4) - 1;
+    if (st.mark === 'tally' && st.n !== undefined) { // strokes leaning right, 1 px apart; four and the slash for the fifth is never reached on one stump
+      const n = st.tally || 1, x0 = ox - n + 1; for (let k = 0; k < n; k++) for (let j = 0; j < 3; j++) ink(x0 + k * 2 + (j === 0 ? 1 : 0), oy - 1 + j);
+    } else if (st.mark === 'num' && st.n) {
+      const ds = String(st.n).split('').map((c) => SLANT[c]); let x0 = ox - ds.length * 2; const slant = r() < 0.5 ? 1 : 0;
+      for (let k = 0; k < ds.length; k++) { const d = ds[k], oyk = oy - 2 + (k === 1 ? r.int(0, 1) : 0); for (let j = 0; j < 4; j++) for (let q = 0; q < 3; q++) if (d[j][q] === '#') ink(x0 + q + (slant && j < 2 ? 1 : 0), oyk + j); x0 += 4; }
+    } else if (st.mark === 'cross') { const s2 = R0 > 6 ? 2 : 1; for (let k = -s2; k <= s2; k++) { ink(ox + k, oy + k); ink(ox - k + 1, oy + k); } }
+    return despeckle(b, (i) => b.part[i] === PART.PAPER);
   });
+}
+
+/** a stump the crew pulled whole: its root plate standing on edge, earth still in it, roots broken off round the rim, the hole in front */
+function rootPlate(seed, st) {
+  const r = rng(seedOf(seed, 'rootplate', st.x, st.y)), R0 = st.r + 4, Hh = Math.round(R0 * 0.85), W = R0 * 2 + 10, H = Hh + 10, cx = W >> 1, fy = H - 4, b = new Buf(W, H, cx, fy);
+  // the hole: a dark scoop in front of the plate
+  for (let y = fy - 1; y <= fy + 3; y++) for (let x = cx - R0 + 2; x <= cx + R0 - 2; x++) { const u = (x - cx) / (R0 - 2), v = (y - fy - 1) / 2.6; if (u * u + v * v <= 1) b.set('mire', u * u + v * v < 0.4 ? 1 : 2, P_(N_UP, 0, PART.DIRT)).px(x, y); }
+  // the plate: a ragged disc on edge, earth on it, lit from the upper left
+  for (let y = fy - Hh * 2; y <= fy; y++) for (let x = cx - R0 - 2; x <= cx + R0 + 2; x++) {
+    const u = (x + 0.5 - cx) / R0, v = (y + 0.5 - (fy - Hh)) / Hh, e = u * u + v * v + (vnoise(x / 3, y / 3, st.x) - 0.5) * 0.35; if (e > 1 || y > fy - 1) continue;
+    const s2 = e > 0.8 ? 2 : u + v < -0.5 ? 5 : u + v < 0.3 ? 4 : 3; b.set('loam', s2, P_(nid(u * 0.4, 0.8, 0.4), fy - y)).px(x, y);
+  }
+  // roots: broken stubs radiating from the rim, and a few strands across the face
+  for (let k = 0; k < 11; k++) { const a = -3.1 + k * 0.33 + (r() - 0.5) * 0.2, l = 3 + r.int(0, 4); for (let q = 0; q < l; q++) { const x = Math.round(cx + dcos(a) * (R0 - 1 + q)), y = Math.round(fy - Hh + dsin(a) * (Hh - 1 + q * 0.8)); if (y >= fy) continue; b.set('bark', q === l - 1 ? 5 : 3, P_(N_SOUTH, fy - y)).px(x, y); } }
+  for (let k = 0; k < 4; k++) { const a = r() * 6.28; for (let q = 2; q < R0 - 2; q++) b.set('bark', 4, P_(N_SOUTH, Hh)).px(Math.round(cx + dcos(a) * q), Math.round(fy - Hh + dsin(a) * q * Hh / R0)); }
+  return despeckle(b);
+}
+/** a heap of lopped brushwood: a few clear limbs laid crossways, twigs, leaves gone brown */
+function brushPile(seed, st) {
+  const r = rng(seedOf(seed, 'brush', st.x, st.y)), R0 = st.r + 6, W = R0 * 2 + 8, H = R0 + 12, cx = W >> 1, fy = H - 3, b = new Buf(W, H, cx, fy);
+  for (let k = 0; k < 6; k++) {
+    const a = (r() - 0.5) * 0.9 + (k % 2 ? 3.14 : 0), l = R0 + r.int(-3, 4), y0 = fy - 1 - r.int(0, Math.round(R0 * 0.55)), x0 = cx - Math.round(dcos(a) * l * 0.5);
+    for (let q = 0; q < l; q++) { const x = Math.round(x0 + dcos(a) * q), y = Math.round(y0 + dsin(a) * q * 0.4); b.set('bark', 5, P_(nid(-0.3, -0.5, 0.8), fy - y + 3)).px(x, y); b.set('bark', 3, P_(N_SOUTH, fy - y + 2)).px(x, y + 1); if (q === l - 1) b.set('wood', 6, P_(N_UP, fy - y + 3)).px(x, y); }
+    if (r() < 0.7) { const q0 = Math.round(l * 0.5), x = Math.round(x0 + dcos(a) * q0), y = Math.round(y0 + dsin(a) * q0 * 0.4); for (let f = 1; f < 5; f++) { b.set('bark', 4, P_(N_SOUTH, fy - y + 3 + f)).px(x + f * (k % 2 ? -1 : 1), y - f); } }
+  }
+  for (let k = 0; k < 5; k++) cluster(b, LEAF.small[k % 4], cx - R0 + r.int(2, R0 * 2 - 4), fy - r.int(3, Math.round(R0 * 0.7)), 'loam', 5 + (k % 2), P_(nid(-0.2, -0.3, 0.9), 6, PART.FOLIAGE), r() < 0.5);
+  return despeckle(b);
+}
+/** a cord of split wood between two stakes: the ends toward the viewer, halves and quarters, bark on their backs */
+function cordwood(seed, st) {
+  const r = rng(seedOf(seed, 'cord', st.x, st.y)), Wd = st.r * 2 + 8, W = Wd + 6, H = 22, cx = W >> 1, fy = H - 3, b = new Buf(W, H, cx, fy), x0 = cx - (Wd >> 1);
+  for (let row = 0; row < 3; row++) for (let x = x0 + (row % 2) * 2; x < x0 + Wd - 3; x += 5) {
+    const y0 = fy - 1 - row * 4, kind = r.int(0, 2);
+    for (let j = 0; j < 4; j++) for (let q = 0; q < 4; q++) { const edge = j === 0 || q === (kind === 1 ? 0 : 3); if (kind === 2 && j === 0 && q > 1) continue; b.set(edge ? 'bark' : 'wood', edge ? 3 : (q + j) % 3 ? 6 : 5, P_(N_SOUTH, row * 4 + 4 - j)).px(x + q, y0 - 3 + j); }
+  }
+  for (const sx of [x0 - 2, x0 + Wd - 2]) for (let k = 0; k < 15; k++) { b.set('wood', 4, P_(nid(-0.7, 0.6, 0.3), k)).px(sx, fy - k); b.set('wood', 2, P_(N_SOUTH, k)).px(sx + 1, fy - k); }
+  return despeckle(b);
 }
 
 // ---------------------------------------------------------------- survey stakes
@@ -84,50 +141,49 @@ export function stake(seed, k) {
 }
 
 // ---------------------------------------------------------------- the sawpit
-/** the pit, baked into the floor: a dark hole, its far wall faced with planks (lit, so it reads as a drop), spoil heaped on the north lip */
+/**
+ * The pit, baked into the floor: a dark rectangular hole; its far wall shored with planks (three courses, lit on their top edges, two
+ * posts holding them), the floor of the pit in its own shade, a heap of pale sawdust under the cut, a crumbling lip on the near edge.
+ */
 export function sawpitFloor(floor, K, dress, m, w) {
-  const x0 = K.x - (K.w >> 1), y0 = K.y - (K.h >> 1), o = (part, n = N_UP, z = 0) => ({ n, z, em: 0, part });
-  // spoil: a low ridge of dug mud along the north lip, two values
-  for (let y = y0 - 12; y < y0; y++) for (let x = x0 - 4; x < x0 + K.w + 5; x++) {
-    const u = (x - (K.x)) / (K.w / 2 + 5), v = (y - (y0 - 4) + (vnoise(x / 6, 0.5, 33) - 0.5) * 6) / 4.5, d = u * u * 0.7 + v * v; // the heap's crest rises and dips along its length
-    if (d > 1 + (vnoise(x / 5, y / 4, 31) - 0.5) * 0.5) continue;
-    floor.set('mire', d < 0.35 && u < 0.2 ? 5 : 4, o(PART.DIRT, d < 0.4 ? nid(-0.2, -0.3, 0.9) : N_UP, 2)).px(x, y); dress.mark(x, y);
-  }
+  const x0 = K.x - (K.w >> 1), y0 = K.y - (K.h >> 1), o = (part, n = N_UP, z = 0) => ({ n, z, em: 0, part }), kerf = Math.round(x0 + K.w * 0.62);
   for (let y = y0; y < y0 + K.h; y++) for (let x = x0; x < x0 + K.w; x++) {
     const i = y * w + x; if (!m.pit[i]) continue; const dy = y - y0;
-    if (dy < 8) { const plank = dy % 3 === 2; floor.set('wood', plank ? 1 : dy < 3 ? 3 : 2, o(PART.PROP, N_SOUTH, 8 - dy)).px(x, y); } // the far wall's planks, facing the viewer
-    else floor.set('mire', dy > K.h - 4 ? 3 : 2, o(PART.DIRT)).px(x, y); // the pit floor in its own shade, a lit lip at the near edge
+    if (dy < 9) { const c = dy % 3; floor.set('wood', c === 2 ? 1 : c === 0 ? 4 : 3, o(PART.PROP, N_SOUTH, 9 - dy)).px(x, y); } // the shoring, facing the viewer
+    else floor.set('mire', dy < 12 ? 1 : 2, o(PART.DIRT)).px(x, y); // the pit floor, darkest under the far wall
     dress.mark(x, y);
   }
-  // the near lip: a bright crumb edge where the cut ground breaks
-  for (let x = x0 + 1; x < x0 + K.w - 1; x++) { const y = y0 + K.h - 1; if (m.pit[y * w + x]) floor.set('mire', 4, o(PART.DIRT)).px(x, y); }
+  for (const px of [x0 + 4, x0 + K.w - 6]) for (let dy = 0; dy < 10; dy++) floor.set('wood', 2, o(PART.PROP, N_SOUTH, 9 - dy)).px(px, y0 + dy).px(px + 1, y0 + dy); // the posts
+  // sawdust fallen through the cut: a pale cone on the pit floor under the kerf
+  for (let y = y0 + K.h - 6; y < y0 + K.h - 1; y++) { const hw = 3 + (y - (y0 + K.h - 6)) * 2 + ((y * 5) % 3); for (let x = kerf - hw + 1; x <= kerf + hw + 2; x++) if (m.pit[y * w + x]) floor.set('wood', y === y0 + K.h - 6 || Math.abs(x - kerf) > hw - 2 ? 5 : 6, o(PART.LITTER)).px(x, y); }
+  for (let x = x0 + 1; x < x0 + K.w - 1; x++) { const y = y0 + K.h - 1; if (m.pit[y * w + x] && (x * 7) % 5) floor.set('mire', 4, o(PART.DIRT)).px(x, y); } // the near lip
 }
-/** the log across the pit on two trestles, sawn half through; the two-man saw standing in the cut. -> sprites */
+/** the log across the pit, resting low on two cross timbers; the long saw standing in its cut, the tiller handle on top, the box below */
 export function sawpit(seed, K) {
   const parts = once('sawpit-' + seed, () => {
-    const W = K.w + 22, F = 46, H = F + 4, b = new Buf(W, H, W >> 1, F), r0 = 5, TZ = 14, LZ = TZ + r0, x0 = 4, x1 = W - 5, cy = F - LZ - 6;
+    const W = K.w + 24, F = 34, H = F + 18, b = new Buf(W, H, W >> 1, F), r0 = 4, LZ = 1 + r0, xL = 1, xR = W - 2, cy = F + 2 - LZ, ox = (W >> 1) - K.x;
     const put = (rp, st, n, z, x, y, part = PART.PROP) => b.set(rp, st, { n, z: Math.max(0, Math.round(z)), em: 0, part }).px(x, y);
-    // trestles on the pit's two ends, standing back on the far lip: an X of legs and a cap
-    for (const tx of [x0 + 5, x1 - 6]) {
-      for (let k = 0; k <= TZ; k++) { put('wood', 3, N_SOUTH, k, tx - 3 + Math.round(k * 0.4), F - 6 - k); put('wood', 3, N_SOUTH, k, tx + 3 - Math.round(k * 0.4), F - 6 - k); }
-      for (let q = -3; q <= 3; q++) { put('wood', 5, N_UP, TZ, tx + q, F - 6 - TZ - 1); put('wood', 2, N_SOUTH, TZ, tx + q, F - 6 - TZ); }
-    }
-    // the log: a bark cylinder lying east-west on the trestles, lit along its top, sawn ends pale, a pale kerf two thirds along
-    const kerf = Math.round(x0 + (x1 - x0) * 0.62);
-    for (let x = x0; x <= x1; x++) for (let k = -r0; k <= r0; k++) {
+    const x0 = K.x - (K.w >> 1) + ox, y0 = F - (K.h >> 1), kerf = Math.round(x0 + K.w * 0.62);
+    // the cross timbers: two squared beams lying north-south over the hole, the log rests on them
+    for (const tx of [x0 + 7, x0 + K.w - 10]) { for (let y = y0 - 2; y <= y0 + K.h + 1; y++) for (let q = 0; q < 4; q++) put('wood', q === 3 ? 2 : q === 0 ? 4 : 3, q === 3 ? nid(0.8, 0.2, 0.4) : N_UP, 1, tx + q, y - 1); for (let q = 0; q < 4; q++) put('wood', q === 3 ? 3 : 5, N_SOUTH, 1, tx + q, y0 + K.h + 1); } // flat beams, their sawn ends toward the viewer
+    // the saw below the log, down in the pit, and its box handle
+    for (let y = cy + r0 + 1; y <= F + 12; y++) { put('iron', 3, nid(-0.6, 0.6, 0.3), 2, kerf, y, PART.METAL); put('iron', 2, N_SOUTH, 2, kerf + 1, y, PART.METAL); }
+    for (let q = -2; q <= 3; q++) put('wood', 3, N_SOUTH, 1, kerf + q, F + 13);
+    // the log: bark lit along its top, darker on its belly, sawn ends pale, a pale kerf two thirds along where the saw stands
+    for (let x = xL; x <= xR; x++) for (let k = -r0; k <= r0; k++) {
       const u = k / r0; let st = u < -0.45 ? 5 : u < 0.2 ? 4 : u < 0.7 ? 3 : 2; if ((x * 5 + Math.round(k * 3)) % 23 === 0) st = Math.max(1, st - 1);
       put('bark', st, nid(0, u, Math.sqrt(Math.max(0.05, 1 - u * u))), LZ - k, x, cy + k);
     }
-    for (const ex of [x0, x1]) for (let k = -r0; k <= r0; k++) { const d = Math.abs(k) / r0; put(d > 0.8 ? 'bark' : 'wood', d > 0.8 ? 3 : d < 0.25 ? 4 : 6, nid(ex === x0 ? -0.8 : 0.8, 0.3, 0.3), LZ - k, ex, cy + k); }
-    for (let k = -r0 + 1; k <= r0; k++) put('wood', 6, N_SOUTH, LZ - k, kerf + 1, cy + k);
-    // the saw: a narrow iron blade standing in the kerf, the tiller handle across its top, the box handle down in the pit
-    const yT = cy - 16, yB = F - 4;
-    for (let y = yT; y <= yB; y++) { const z = F - y; put('iron', y < yT + 4 ? 5 : 4, nid(-0.6, 0.6, 0.3), z, kerf, y, PART.METAL); put('iron', 2, N_SOUTH, z, kerf + 1, y, PART.METAL); }
-    for (let q = -5; q <= 6; q++) { put('wood', 5, N_UP, F - yT + 1, kerf + q, yT - 1); put('wood', 3, N_SOUTH, F - yT, kerf + q, yT); }
-    for (let q = -3; q <= 4; q++) put('wood', 4, N_UP, 3, kerf + q, yB);
+    for (const ex of [xL, xR]) for (let k = -r0; k <= r0; k++) { const d = Math.abs(k) / r0; put(d > 0.8 ? 'bark' : 'wood', d > 0.8 ? 3 : d < 0.25 ? 4 : 6, nid(ex === xL ? -0.8 : 0.8, 0.3, 0.3), LZ - k, ex, cy + k); }
+    for (let k = -r0 + 1; k <= r0; k++) put('wood', 6, N_SOUTH, LZ - k, kerf + 2, cy + k);
+    // the saw above the log, and the tiller: a crossbar the top sawyer holds
+    const yT = cy - r0 - 13;
+    for (let y = yT; y < cy - r0 + 1; y++) { put('iron', y < yT + 3 ? 5 : 4, nid(-0.6, 0.6, 0.3), F - y, kerf, y, PART.METAL); put('iron', 2, N_SOUTH, F - y, kerf + 1, y, PART.METAL); }
+    for (let q = -4; q <= 5; q++) { put('wood', 5, N_UP, F - yT + 2, kerf + q, yT - 2); put('wood', 3, N_SOUTH, F - yT + 1, kerf + q, yT - 1); }
+    put('wood', 4, N_SOUTH, F - yT, kerf, yT); put('wood', 4, N_SOUTH, F - yT, kerf + 1, yT);
     return despeckle(b, (i) => b.part[i] === PART.METAL);
   });
-  return [{ id: 'sawpit', kind: 'sawpit', buf: parts, gx: K.x, gy: K.y + (K.h >> 1) + 4 }];
+  return [{ id: 'sawpit', kind: 'sawpit', buf: parts, gx: K.x, gy: K.y + 2 }];
 }
 
 // ---------------------------------------------------------------- the site tent

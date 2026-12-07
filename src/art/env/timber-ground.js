@@ -1,111 +1,136 @@
 // The Timberline's ground: the cutover (dead grass trodden flat, sedge 3/4/5 in a few big shapes), cold mud on the lane, the cart track
 // and the footpaths (mire), the ruts with rain standing in them, sawdust where the saws work, and the clear-cut going on past the fence.
 // Nothing here is light: pale (bleached, trodden flat), plain and dark (damp, in the lee of walls) are materials.
-import { PART, N_UP, N_BILL, nid, vnoise, smooth, seedOf, hash, rng, distTo, stampAt, TUFTS, clamp } from './kit.js';
+import { PART, N_UP, N_BILL, nid, vnoise, smooth, seedOf, hash, rng, distTo, stampAt, TUFTS, clamp, dsin, dcos } from './kit.js';
+import { breakStairs } from './stair.js';
 import { modeFilter, dropIslands, jogRuns, segDist } from './ground.js';
 import { R } from '../palette.js';
-import { rutTracks, stakes } from '../../world/rooms/timberline.js';
+import { rutTracks, stakes, track } from '../../world/rooms/timberline.js';
 import { curve } from '../../world/rooms/shapes.js';
 
 const FL = (part = PART.FLOOR) => ({ n: N_UP, z: 0, em: 0, part });
 
-/** sedge value per pixel: 4 damp, 5 plain, 6 bleached and trodden. Big shapes, neighbours one step apart. -> Uint8Array */
+// hand-cut scuffs: the ground a boot or a hoof turned over, in a few shapes (any of them mirrored); # = trodden
+const SCUFF = [
+  ['.###.', '#####', '.###.'], ['.##..', '####.', '.####', '..##.'], ['###', '###', '.#.'], ['..##', '.###', '###.', '##..'],
+  ['.####.', '######', '..##..'], ['##.', '###', '.##'], ['.##', '###', '##.', '#..'], ['####', '.###'],
+];
+const MAXSTAIR = 12; // px: the longest staircase a floor boundary may keep (the old thresholded floor measured 26-38)
+
+/**
+ * Sedge value per pixel: 5 plain dead grass, 4 where something happened. Damp in the lee of the hedge, the slash and the crown (a band
+ * whose width breathes slowly); trodden bare round the tent door, the kettle, the table, the sawpit, the stack and the oak's butt, solid
+ * at the heart and fading by breaking into scuffs, never by getting paler; the drag grooves. Two tones, big clusters. -> Uint8Array
+ */
 export function cutoverPlan(ctx) {
-  const { w, h, m, room, seed } = ctx, s = seedOf(seed, 'cutover'), F = room.features, v = new Float32Array(w * h);
-  const wallD = distTo(w, h, (i) => m.hedge[i] || m.slash[i] || m.crown[i]), mudD = distTo(w, h, (i) => m.path[i]);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, n = vnoise(x / 70, y / 48, s) * 0.62 + vnoise(x / 28, y / 24, s + 1) * 0.38;
-    const wob = (vnoise(x / 16, y / 16, s + 7) - 0.5) * 10 + (vnoise(x / 6, y / 6, s + 8) - 0.5) * 3;
-    // trodden pale beside the mud (feet and wheels spill off the track), and over the working ground in drifts
-    const trod = (1 - smooth(2, 26, mudD[i] + wob)) * 0.7 + smooth(0.55, 0.8, vnoise(x / 34, y / 26, s + 3)) * 0.5 * (m.yard[i] ? 1 : 0.5);
-    // damp and dark in the lee of the hedge, the slash and the crown, and in a low band under the wood's edge
-    const damp = (1 - smooth(4, 40, wallD[i] + wob * 1.4)) * 0.9 + smooth(296, 334, y + wob * 1.5) * 0.3;
-    v[i] = (n - 0.5) * 0.5 + trod * 0.6 - damp * 0.75;
-    void F;
+  const { w, h, m, room, seed } = ctx, s = seedOf(seed, 'cutover'), F = room.features, t = new Uint8Array(w * h).fill(5);
+  const wallD = distTo(w, h, (i) => m.hedge[i] || m.slash[i] || m.crown[i]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, D = 7 + 16 * vnoise(x / 64, y / 52, s + 1); if (wallD[i] < D) t[i] = 4; }
+  const r = rng(s + 2), stamp = (x0, y0, k, mir) => { const mp = SCUFF[k]; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][mir ? mp[0].length - 1 - q : q] === '#') { const X = x0 + q, Y = y0 + j; if (X >= 0 && Y >= 0 && X < w && Y < h) t[Y * w + X] = 4; } };
+  // work spots: [x, y, solid rx, ry, fade reach, scuffs]
+  const T0 = F.tent, K = F.sawpit, S = F.stack, B = F.oak.spine[0];
+  const spots = [[T0.x - 8, T0.y + 6, 13, 6, 26, 46], [F.kettle.x, F.kettle.y + 2, 12, 7, 24, 40], [F.table.x, F.table.y + 4, 8, 4, 16, 16], [K.x, K.y + K.h / 2 + 5, 26, 6, 26, 50], [K.x - K.w / 2 - 6, K.y, 6, 9, 16, 16], [S.x - 6, S.y + 6, 30, 6, 22, 40], [B[0] + 10, B[1] + 8, 14, 6, 22, 30]];
+  for (const [cx, cy, rx, ry, reach, n] of spots) {
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const u = (x - cx) / rx, v = (y - cy) / ry; if (u * u + v * v <= 1 && x >= 0 && y >= 0 && x < w && y < h) t[y * w + x] = 4; }
+    for (let k = 0; k < n; k++) { // scuffs: thick at the rim, thinning out to the reach
+      const a = r() * 6.2832, d = Math.pow(r(), 1.6), x = Math.round(cx + dcos(a) * (rx + d * reach) - 2), y = Math.round(cy + dsin(a) * (ry + d * reach * 0.55) - 1);
+      stamp(x, y, r.int(0, SCUFF.length - 1), r() < 0.5);
+    }
   }
-  const t = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) t[i] = v[i] > 0.24 ? 6 : v[i] > -0.26 ? 5 : 4;
-  modeFilter(t, w, h, 3, 3);
-  dropIslands(t, w, h, 1400);
-  for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x; if (t[i] !== 6) continue;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && t[Y * w + X] === 4) t[Y * w + X] = 5; }
-  }
-  jogRuns(t, w, h, 16);
+  modeFilter(t, w, h, 1, 5);
   return t;
 }
 
+/** the wheel beds, the verge between them and the track's own crown, rasterised once: bed 2 core / 3 edge, verge 1. -> Uint8Array */
+function trackRaster(ctx) {
+  const { w, h, room } = ctx, T = track(room.features), r = new Uint8Array(w * h);
+  // the verge: every quad between the two beds
+  for (let k = 1; k < T.C.length; k++) {
+    const q = [T.A[k - 1], T.A[k], T.B[k], T.B[k - 1]]; const x0 = Math.floor(Math.min(...q.map((p) => p[0]))), x1 = Math.ceil(Math.max(...q.map((p) => p[0]))), y0 = Math.floor(Math.min(...q.map((p) => p[1]))), y1 = Math.ceil(Math.max(...q.map((p) => p[1])));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < w && y < h && inQuad(q, x + 0.5, y + 0.5)) r[y * w + x] = 1;
+  }
+  for (const bed of [T.A, T.B]) for (const [bx, by, hw] of bed) for (let y = Math.floor(by - hw - 1); y <= by + hw + 1; y++) for (let x = Math.floor(bx - hw - 1); x <= bx + hw + 1; x++) {
+    if (x < 0 || y < 0 || x >= w || y >= h) continue; const d = Math.sqrt((x + 0.5 - bx) ** 2 + (y + 0.5 - by) ** 2), i = y * w + x;
+    if (d < hw - 0.7) r[i] = 2; else if (d < hw + 0.3 && r[i] !== 2) r[i] = 3;
+  }
+  return r;
+}
+function inQuad(q, x, y) { let c = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = q[i], [xj, yj] = q[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; }
+
 export function paintCutover(ctx) {
   const { w, h, m, floor, room, seed } = ctx, plan = cutoverPlan(ctx), F = room.features, sm = seedOf(seed, 'mire'); ctx.turf = plan;
-  const edgeD = distTo(w, h, (i) => !(m.path[i] || m.pit[i])), wet = distTo(w, h, (i) => m.water[i]);
-  const [tA, tB] = rutTracks(F), rutD = (x, y) => Math.min(polyDist(tA, x, y), polyDist(tB, x, y));
-  const crownLine = curve(F.ruts.line, false, 6), laneLine = curve(F.lane.line, false, 6);
+  const edgeD = distTo(w, h, (i) => !(m.path[i] || m.pit[i])), wet = distTo(w, h, (i) => m.water[i]), TR = trackRaster(ctx);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x;
     if (m.path[i] || m.pit[i]) {
-      // cold mud: plain 4, the trodden crown of the lane and the track a step paler, dark at the edges and where water stands
-      let st = 4; const e = edgeD[i] + (vnoise(x / 6, y / 6, sm) - 0.5) * 3;
-      const onTrack = segPolyDist(crownLine, x, y) < 22, onLane = segPolyDist(laneLine, x, y) < 30;
-      const crown = onTrack ? segPolyDist(crownLine, x, y) : onLane ? segPolyDist(laneLine, x, y) : 99;
-      if (crown < 3 + vnoise(x / 10, y / 10, sm + 3) * 4) st = 5;
-      const rd = onTrack ? rutD(x, y) : 99;
-      if (rd < 2.6 + vnoise(x / 8, y / 8, sm + 4) * 0.8) st = rd < 1.3 + vnoise(x / 5, y / 5, sm + 6) * 0.9 ? 2 : 3; // the wheels' cut, darkest in its bed
-      if ((e < 1.6 && vnoise(x / 7, y / 7, sm + 8) < 0.62) || wet[i] < 2.5) st = Math.min(st, 3); // the wet edge, broken where grass was trodden in
-      if (m.paths[i] && !m.lane[i] && !m.ruts[i]) st = e < 2.2 ? 5 : 6; // a footpath is trodden grass worn to the earth, paler than the cart track
-      if (edgeD[i] < 4 && (m.lane[i] || m.ruts[i]) && !m.paths[i] && !m.pit[i] && wet[i] > 3 && vnoise(x / 9, y / 6, sm + 9) > 0.64) { floor.set('sedge', plan[i] === 6 ? 5 : plan[i], FL()).px(x, y); continue; } // dead grass creeping in over the verge in tongues
-      floor.set('mire', st, FL(PART.DIRT));
+      const onTrack = m.lane[i] || m.ruts[i], foot = m.paths[i] && !onTrack;
+      let st = 4, rp = 'mire', part = PART.DIRT;
+      if (foot) { st = edgeD[i] < 2.5 ? 4 : 5; } // a footpath: earth worn bare, paler than the cart track's mud
+      else if (onTrack) {
+        const tr = TR[i];
+        if (tr === 2) st = 2; else if (tr === 3) st = 3; // the wheels' cut, darkest in its bed
+        else if (tr === 1) { st = 5; if (vnoise(x / 5, y / 4, sm + 2) > 0.58) { rp = 'sedge'; st = 5; part = PART.FLOOR; } } // the raised verge, where grass still stands in tufts
+        else if (edgeD[i] < 1.6 && vnoise(x / 9, y / 9, sm + 8) < 0.55) st = 3; // the wet outer edge, broken
+      }
+      if (wet[i] < 2.2 && !(rp === 'sedge')) st = Math.min(st, 3);
+      floor.set(rp, st, FL(part));
     } else floor.set('sedge', plan[i], FL());
     floor.px(x, y);
   }
-  // rain standing in the ruts: the overcast sky in it (pale grey-blue), deeper in the middle, a dark wet rim
+  // rain standing in the beds: dark water with the dull sky in it, a bright edge along its far (north) shore
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (!m.water[i]) continue; const d = distIn(m.water, w, h, x, y);
-    floor.set(d < 1.5 ? 'mire' : 'mist', d < 1.5 ? 2 : d < 3 ? 2 : 3, FL(PART.WATER)).px(x, y); // dark water: a mud shore, the dull sky only faint in the deepest middle
+    floor.set(d < 1 ? 'mire' : 'mist', d < 1 ? 2 : 2, FL(PART.WATER)).px(x, y);
   }
-  // glints: one short pale streak per puddle, along its length
-  for (const [px, py, rx] of F.puddles) { const l = Math.max(2, Math.round(rx * 0.35)), x0 = Math.round(px - rx * 0.3 + (px % 5) - 2); for (let q = 0; q < l; q++) if (m.water[(py - 1) * w + x0 + q] && distIn(m.water, w, h, x0 + q, py - 1) >= 2) floor.set('mist', 5, FL(PART.WATER)).px(x0 + q, py - 1); }
+  for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (m.water[i] && m.water[i + w] && !m.water[i - w] && distIn(m.water, w, h, x, y + 1) >= 1 && vnoise(x / 4, y, sm + 11) > 0.3) floor.set('mist', 5, FL(PART.WATER)).px(x, y + 1); }
   // the wet rim on the land: one px of dark mud round every puddle
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (m.water[i] || m.wall[i]) continue; if (m.water[i - 1] || m.water[i + 1] || m.water[i - w] || m.water[i + w]) floor.set('mire', 3, FL(PART.SHORE)).px(x, y); }
-  // stones the wheels turned up: a few, in pairs of pixels, lit on top, a dark crumb under; never in water or the pit
-  for (let gy = 6; gy < h - 4; gy += 11) for (let gx = 4; gx < w - 4; gx += 13) {
-    const x = gx + Math.floor(hash(gx, gy, sm + 20) * 9), y = gy + Math.floor(hash(gy, gx, sm + 21) * 7), i = y * w + x;
-    if (!(m.lane[i] || m.ruts[i]) || hash(x, y, sm + 22) > 0.09 || wet[i] < 3 || edgeD[i] < 3 || m.pit[i]) continue; const wd = hash(x, y, sm + 23) < 0.4 ? 3 : 2;
-    for (let q = 0; q < wd; q++) { floor.set('stone', 4, FL(PART.STONE)).px(x + q, y); floor.set('stone', 2, FL(PART.STONE)).px(x + q, y + 1); floor.set('mire', 2, FL(PART.DIRT)).px(x + q + 1, y + 2); }
+  prints(ctx, TR);
+  dragGrooves(ctx);
+}
+
+/** the edges, last of all the floor work: no boundary between floor tones may keep a staircase of equal steps */
+export function quietEdges(ctx) {
+  const { w, h, floor, dress } = ctx;
+  const key = (i) => { const p = floor.part[i]; return (p === PART.FLOOR || p === PART.DIRT) && !dress.m[i] ? floor.ramp[i] * 8 + floor.step[i] : 0; };
+  const copy = (d, s2) => { if (!key(d) || !key(s2)) return; for (const k of ['ramp', 'step', 'n', 'z', 'em', 'part']) floor[k][d] = floor[k][s2]; };
+  ctx.stairLeft = breakStairs(key, copy, w, h, MAXSTAIR);
+}
+
+/** the drag grooves: where logs were snigged, their two edges scraped the dead grass down to the earth; broken where the log rode up */
+function dragGrooves(ctx) {
+  const { w, h, m, floor, room, seed } = ctx, s = seedOf(seed, 'cutover'), F = room.features;
+  for (const d of F.drags) for (const off of [-2.5, 2.5]) {
+    const c = curve(d, false, 30); let on = true, run = 0;
+    for (let k = 1; k < c.length; k++) {
+      const dx = c[k][0] - c[k - 1][0], dy = c[k][1] - c[k - 1][1], l = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (--run <= 0) { on = !on || hash(k, off > 0 ? 1 : 2, s + 3) < 0.75; run = on ? 8 + Math.floor(hash(k, 3, s + 4) * 22) : 2 + Math.floor(hash(k, 5, s + 4) * 5); }
+      if (!on) continue; const wob = (vnoise(k / 9, off, s + 5) - 0.5) * 1.2;
+      const x = Math.round(c[k][0] - (dy / l) * (off + wob)), y = Math.round(c[k][1] + (dx / l) * (off + wob));
+      for (const X of [x, x + 1]) { const i = y * w + X; if (X < 0 || y < 0 || X >= w || y >= h || m.path[i] || m.wall[i] || m.water[i] || floor.part[i] !== PART.FLOOR || floor.ramp[i] !== R.sedge) continue; floor.set('mire', 6, FL(PART.DIRT)).px(X, y); }
+    }
   }
-  lyingGrain(ctx);
+}
+
+/** hoof and boot prints where the ground is soft: by the puddles and along the shoulders of the track, in the mud, never in the beds */
+function prints(ctx, TR) {
+  const { w, h, m, floor, room, seed } = ctx, s = seedOf(seed, 'prints'), T = track(room.features), wet = (x, y) => { for (let d = 1; d < 9; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) if (m.water[(y + dy) * w + x + dx]) return d; return 99; };
+  const HOOF = [['#.#', '###'], ['##.', '#.#'], ['.##', '#.#']], BOOT = [['##', '##', '#.'], ['.#', '##', '##']];
+  const ok = (x, y) => x > 1 && y > 1 && x < w - 2 && y < h - 2 && (m.lane[y * w + x] || m.ruts[y * w + x]) && !m.water[y * w + x] && TR[y * w + x] !== 2 && TR[y * w + x] !== 3 && floor.ramp[y * w + x] === R.mire;
+  for (let k = 0; k < T.C.length; k += 3) {
+    const [cx, cy, sv] = T.C[k], soft = wet(Math.round(cx), Math.round(cy)) < 9 ? 0.55 : 0.12; if (hash(k, 1, s) > soft) continue;
+    const side = hash(k, 2, s) < 0.5 ? -1 : 1, p = T.C[Math.min(T.C.length - 1, k + 1)], dx = p[0] - cx, dy = p[1] - cy, l = Math.sqrt(dx * dx + dy * dy) || 1;
+    const off = hash(k, 3, s) < 0.5 ? 0 : side * (11 + hash(k, 4, s) * 5), x0 = Math.round(cx - (dy / l) * off), y0 = Math.round(cy + (dx / l) * off), mp = (off === 0 ? HOOF : BOOT)[Math.floor(hash(k, 5, s) * (off === 0 ? 3 : 2))];
+    let fits = true; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][q] === '#' && !ok(x0 + q, y0 + j)) fits = false;
+    if (!fits) continue; void sv;
+    for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][q] === '#') floor.set('mire', 3, FL(PART.DIRT)).px(x0 + q, y0 + j);
+  }
 }
 
 function polyDist(pts, x, y) { let d = 1e9; for (let i = 1; i < pts.length; i++) d = Math.min(d, segDist(x, y, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1])); return d; }
-const segPolyDist = polyDist;
 /** distance from (x, y) inside a mask to its edge, small radius (cheap) */
 function distIn(mask, w, h, x, y) { for (let r = 1; r <= 5; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h || !mask[Y * w + X]) return r - 1; } return 5; }
-
-// dead grass lying flat, seen from above: strokes combed one way by feet and wheels (south-east to north-west), 2 px thick
-const LIE = [
-  ['##...', '.###.', '...##'], ['##..', '.##.', '..##'], ['###..', '..###'], ['.##..', '..###', '....#'], ['##....', '.####.', '....##'],
-  ['#...', '##..', '.##.', '..##'], ['##.', '.##', '..#'],
-];
-/**
- * The cutover's own grain, painted into the material: clumps of flattened dead grass one step off the ground under them, in drifts
- * (heaps where a slow field is high, nothing between), tongues of the neighbouring value pushed across every value edge so the edge is
- * drawn in grass, never a contour. Everything stays within one step of its neighbours: a stroke that would set 3 beside 5 is skipped.
- */
-function lyingGrain(ctx) {
-  const { w, h, m, floor, seed } = ctx, s = seedOf(seed, 'lying'), base = floor.step.slice();
-  const sedge = (i) => floor.ramp[i] === R.sedge && floor.part[i] === PART.FLOOR;
-  const ok = (x, y, st) => { if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) return false; const i = y * w + x; if (!sedge(i)) return false; for (const j of [i - 1, i + 1, i - w, i + w]) if (sedge(j) && Math.abs(floor.step[j] - st) > 1) return false; return true; };
-  const stamp = (mp, x0, y0, st, mirror) => { const px = []; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][mirror ? mp[0].length - 1 - q : q] === '#') { if (!ok(x0 + q, y0 + j, st)) return false; px.push((y0 + j) * w + x0 + q); } for (const i of px) floor.step[i] = st; return true; };
-  const across = (x, y, r) => { const b = base[y * w + x]; for (let d = 1; d <= r; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0], [-d, -d], [d, d]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = Y * w + X; if (sedge(k) && base[k] !== b) return base[k]; } return 0; };
-  for (let y = 2; y < h - 4; y += 5) for (let x = (((y / 5) | 0) % 2) * 3; x < w - 6; x += 7) {
-    const jx = x + Math.floor(hash(x, y, s) * 5), jy = y + Math.floor(hash(y, x, s + 1) * 4), i = jy * w + jx; if (!sedge(i)) continue;
-    const b = base[i], drift = smooth(0.58, 0.86, vnoise(jx / 46, jy / 34, s + 2) * 0.75 + vnoise(jx / 14, jy / 12, s + 3) * 0.25), edge = across(jx, jy, 5);
-    let p, st;
-    // tongues across a value edge only where a drift lies: no even row of ticks along every contour
-    if (edge) { p = 0.55 * drift; st = edge; } else { p = drift * (m.yard[i] ? 0.2 : 0.4); st = b >= 6 ? 5 : b <= 4 ? 5 : hash(jx, jy, s + 4) < 0.55 ? 6 : 4; }
-    if (hash(jx, jy, s + 5) > p) continue;
-    const mp = LIE[Math.floor(hash(jx, jy, s + 6) * LIE.length)]; stamp(mp, jx - (mp[0].length >> 1), jy - (mp.length >> 1), st, hash(jx, jy, s + 7) < 0.25);
-  }
-}
+void polyDist; void rutTracks; void stampAt; void TUFTS; void jogRuns; void dropIslands; void smooth;
 
 /**
  * Dressing on the cutover: a ragged contact shade at the feet of walls, dead tussocks in clumps near the edges and round stumps, and
@@ -139,8 +164,6 @@ export function dressCutover(ctx) {
   // a few quiet ones in the open so no big slab is left bare
   const r = rng(s + 7);
   for (let y = 16; y < h; y += 56) for (let x = 12; x < w; x += 78) { if (hash(x, y, s + 13) < 0.45) continue; const jx = x + r.int(-14, 14) + (((y / 42) | 0) % 2) * 26, jy = y + r.int(-10, 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h || floor.ramp[jy * w + jx] !== R.sedge || floor.part[jy * w + jx] !== PART.FLOOR) continue; tuft(jx, jy, TUFTS[[3, 1, 5][r.int(0, 2)]], floor.step[jy * w + jx], r() < 0.5); }
-  const tilt = [nid(-0.35, 0, 0.94), nid(0, -0.35, 0.94), nid(0.3, 0.2, 0.93), nid(-0.2, 0.3, 0.93)];
-  for (let i = 0; i < w * h; i++) if ((floor.part[i] === PART.FLOOR || floor.part[i] === PART.DIRT) && floor.n[i] === N_UP && hash(i, 77, s) < 1 / 165) floor.n[i] = tilt[Math.floor(hash(i, 78, s) * 4)];
   // last, the shade and lifts above can line up into a ruled edge: jog the floor's own values once more (only sedge against sedge changes)
   { const sedge = R.sedge, t = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) t[i] = floor.part[i] === PART.FLOOR && floor.ramp[i] === sedge && !dress.m[i] ? floor.step[i] : 0;
@@ -150,25 +173,36 @@ export function dressCutover(ctx) {
 }
 
 /**
- * Sawdust: pale drifts heaped round the sawpit and the stack, blown thin downwind (east), never a fill: clusters of 3 px and more,
- * wood 6 with a lit crest of wood 7 here and there, on the cutover and the mud alike.
+ * Sawdust and chips: every fresh cut sheds a drift that the west wind has laid out east, all of them leaning the same way. A drift is a
+ * tongue, widest and palest at its source, tapering downwind with a ragged edge; chips of bark and wood lie round the stumps cut last.
+ * Never on the yard's working ground (the crew sweep it) unless the source stands on it.
  */
 export function paintSawdust(ctx) {
-  const { w, h, m, floor, room, seed, dress } = ctx, F = room.features, s = seedOf(seed, 'sawdust');
-  const heaps = [...room.stumps.filter((st) => hash(st.x, st.y, s + 30) < 0.35 && !m.yard[st.y * w + st.x]).map((st) => [st.x + st.r + 3, st.y + 3, 6 + st.r * 0.4, 3, 0.55]), [F.sawpit.x + 30, F.sawpit.y + 8, 18, 12, 1], [F.sawpit.x - 30, F.sawpit.y + 6, 14, 10, 0.8], [F.sawpit.x + 6, F.sawpit.y + 18, 22, 6, 0.6], [F.stack.x - 10, F.stack.y + 8, 30, 9, 0.6], [F.oak.spine[0][0] + 4, F.oak.spine[0][1] + 6, 20, 8, 0.8]];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x; if (m.wall[i] || m.water[i] || m.pit[i] || m.trunk[i] || !(floor.part[i] === PART.FLOOR || floor.part[i] === PART.DIRT)) continue;
-    let v = 0; for (const [hx, hy, rx, ry, k] of heaps) { const dx = (x - hx) / rx, dy = (y - hy) / ry; v = Math.max(v, k * (1 - (dx * dx + dy * dy))); }
-    if (v <= 0) continue; const n = vnoise(x / 7, y / 5, s) * 0.6 + vnoise(x / 3, y / 3, s + 1) * 0.4;
-    if (v * 1.25 + (n - 0.5) * 0.7 < 0.42) continue;
-    floor.set('wood', v + (n - 0.5) * 0.4 > 0.72 && n > 0.55 ? 7 : 6, FL(PART.LITTER)).px(x, y); dress.mark(x, y);
+  const { w, h, m, floor, room, seed, dress } = ctx, F = room.features, s = seedOf(seed, 'sawdust'), K = F.sawpit, S = F.stack, B = F.oak.spine[0];
+  const fresh = room.stumps.filter((st) => st.kind === 'stump' && !st.old && st.size > 0 && (st.torn || st.log)); ctx.freshStumps = fresh;
+  // [x, y, length, width at source, rise per px (the wind's slant), strength]
+  const tongues = [[K.x + K.w / 2 - 4, K.y + 2, 24, 10, -0.12, 1], [S.x - 24, S.y + 5, 18, 6, -0.14, 0.8], [B[0] + 18, B[1] + 2, 20, 7, -0.12, 0.9],
+    ...fresh.map((st) => [st.x + st.r - 2, st.y + 2, 6 + st.r * 0.8, 3 + st.r * 0.35, -0.13, 0.8])];
+  const put = (x, y, st) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (m.wall[i] || m.water[i] || m.pit[i] || m.trunk[i] || !(floor.part[i] === PART.FLOOR || floor.part[i] === PART.DIRT || floor.part[i] === PART.LITTER)) return; floor.set('wood', st, FL(PART.LITTER)).px(x, y); dress.mark(x, y); };
+  for (const [x0, y0, L, W0, rise, k] of tongues) { // a drift: a heap at the cut and smaller heaps blown off it, each further east and a little north
+    const n = 3 + Math.floor(L / 9);
+    for (let q = 0; q < n; q++) {
+      const t = q / (n - 1), cx = x0 + L * t + (hash(q, x0, s + 2) - 0.5) * 3, cy = y0 + L * t * rise + (hash(q, y0, s + 3) - 0.5) * 2, rx = W0 * k * (1 - 0.62 * t) * 0.9 + 1, ry = Math.max(1.2, rx * 0.5);
+      for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+        const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry, e = u * u + v * v + (vnoise(x / 2.5, y / 2.5, s + q) - 0.5) * 0.5; if (e > 1 || m.yard[y * w + x]) continue;
+        put(x, y, q === 0 && v < -0.1 && u < 0.4 ? 7 : 6);
+      }
+    }
   }
-  // despeckle the drift edges: a sawdust pixel with fewer than 2 sawdust neighbours goes back to what was there before is not known, so
-  // it takes the commonest neighbour of the floor
+  // chips round the stumps cut last: 2 px flakes of wood and bark on the downwind side
+  for (const st of fresh) { const r = rng(seedOf(s, st.x, st.y)); for (let k = 0; k < 4 + st.size * 3; k++) { const a = r.range(-1.3, 1.1), d = st.r + 2 + r() * 8, x = Math.round(st.x + dcos(a) * d), y = Math.round(st.y + 2 + dsin(a) * d * 0.5); const wd = r() < 0.5; for (let q = 0; q < 2; q++) { const X = wd ? x + q : x, Y = wd ? y : y + q; const i = Y * w + X; if (X < 0 || Y < 0 || X >= w || Y >= h || m.yard[i] || m.wall[i] || m.path[i] || m.water[i] || floor.part[i] !== PART.FLOOR) continue; floor.set(k % 3 ? 'wood' : 'bark', k % 3 ? 5 : 3, FL(PART.LITTER)).px(X, Y); dress.mark(X, Y); } } }
+  // bark scraps along the drag trails, off the working ground
+  for (const d of F.drags) { const c = curve(d, false, 30); for (let k = 3; k < c.length; k += 3 + Math.floor(hash(k, 9, s + 6) * 14)) { if (hash(k, c.length, s + 7) > 0.3) continue; const x = Math.round(c[k][0] + (hash(k, 1, s + 8) - 0.5) * 12), y = Math.round(c[k][1] + (hash(k, 2, s + 8) - 0.5) * 7), i = y * w + x; if (m.yard[i] || m.wall[i] || m.path[i] || floor.part[i] !== PART.FLOOR || floor.part[i + 1] !== PART.FLOOR) continue; floor.set('bark', 3, FL(PART.LITTER)).px(x, y).px(x + 1, y); floor.set('bark', 2, FL(PART.LITTER)).px(x + 1, y + 1); dress.mark(x, y); dress.mark(x + 1, y); dress.mark(x + 1, y + 1); } }
+  // despeckle the drift edges: a lone sawdust pixel takes the commonest floor neighbour
   for (let pass = 0; pass < 2; pass++) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const i = y * w + x; if (floor.part[i] !== PART.LITTER || floor.ramp[i] !== R.wood) continue; let n = 0, other = -1;
-    for (const j of [i - 1, i + 1, i - w, i + w]) if (floor.part[j] === PART.LITTER && floor.ramp[j] === R.wood) n++; else other = j;
-    if (n < 2 && other >= 0) { for (const k of ['ramp', 'step', 'n', 'z', 'em', 'part']) floor[k][i] = floor[k][other]; dress.m[i] = 0; }
+    for (const j of [i - 1, i + 1, i - w, i + w]) if (floor.part[j] === PART.LITTER) n++; else other = j;
+    if (n < 1 && other >= 0) { for (const k of ['ramp', 'step', 'n', 'z', 'em', 'part']) floor[k][i] = floor[k][other]; dress.m[i] = 0; }
   }
 }
 

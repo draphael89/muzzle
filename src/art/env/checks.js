@@ -6,6 +6,8 @@ import { PART } from './parts.js';
 import { paintRoom } from './paint.js';
 import { masks } from './rooms.js';
 import { TILE, CELL, SOLID, MAT } from '../../world/room.js';
+import { curve } from '../../world/rooms/shapes.js';
+import { longestStair } from './stair.js';
 
 const C = (ramp, step) => RAMP_LCH[ramp][step][1], Lof = (ramp, step) => RAMP_LCH[ramp][step][0];
 const FORBIDDEN = ['danger', 'gold', 'scarf', 'blaze'].map((n) => R[n]);
@@ -144,6 +146,27 @@ function timberChecks(room, P, m, add) {
     for (const s of P.sprites) for (const b of s.anim ? s.anim.cels : [s.buf]) for (let i = 0; i < b.ramp.length; i++) if (LIGHT.includes(b.ramp[i])) { const L = Lof(b.ramp[i], b.step[i]); if (L > mx) { mx = L; who = s.id; } }
     for (let i = 0; i < w * h; i++) if (LIGHT.includes(F.ramp[i])) { const L = Lof(F.ramp[i], F.step[i]); if (L > mx) { mx = L; who = 'floor'; } }
     add("chalk and canvas under Bram's white (< his shaded white)", mx <= top, `brightest ${mx.toFixed(3)} (${who}); Bram's white ${Lof(R.blaze, 6).toFixed(3)}, shaded ${Lof(R.blaze, 4).toFixed(3)}`); }
+}
+
+/** the longest staircase on the floor's tone boundaries (see stair.js) */
+export const stairs = longestStair;
+
+/** the track's width (lane, then ruts) measured across its centre line every 4 px: painted mud, water and the verge inside the track. */
+export function trackWidths(room, P, m) {
+  const w = P.w, h = P.h, F = P.floor, f = room.features, line = [...curve(f.lane.line, false, 12), ...curve(f.ruts.line, false, 12).slice(1)];
+  const inT = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return false; const i = y * w + x, p = F.part[i]; return p === PART.DIRT || p === PART.WATER || p === PART.SHORE || (m.path[i] && (p === PART.FLOOR || p === PART.STONE)); };
+  const out = []; let acc = 0;
+  for (let k = 1; k < line.length; k++) {
+    const [ax, ay] = line[k - 1], [bx, by] = line[k], dx = bx - ax, dy = by - ay, l = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (let t = acc; t < l; t += 4) {
+      const cx = ax + (dx * t) / l, cy = ay + (dy * t) / l, nx = -dy / l, ny = dx / l; if (cy > h - 18 || cx > w - 30 || cx < 0) continue;
+      if (!inT(Math.round(cx), Math.round(cy))) continue;
+      const reach = (s) => { let d = 0, miss = 0; for (let q = 1; q < 90; q++) { if (inT(Math.round(cx + nx * q * s), Math.round(cy + ny * q * s))) { d = q; miss = 0; } else if (++miss > 2) break; } return d; };
+      out.push({ x: Math.round(cx), y: Math.round(cy), wd: reach(1) + reach(-1) + 1 });
+    }
+    acc = (acc - l) % 4; if (acc < 0) acc += 4;
+  }
+  return out;
 }
 
 /** rows of a 20 px wide body standing at (ax, ay) that the fringe sprites in front of it cover (half its width or more) */

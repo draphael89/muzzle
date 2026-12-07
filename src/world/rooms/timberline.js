@@ -34,8 +34,8 @@ export const FEATURES = Object.freeze({
   fenceY: 34, // the north fence's foot; beyond it the clear-cut goes on, but no one walks there
   slash: [ // windrows of cut branches heaped along the edges
     P([[600, 20], [652, 20], [652, 148], [628, 144], [612, 126], [602, 94], [608, 58]]),
-    P([[652, 200], [628, 204], [610, 228], [602, 268], [609, 302], [600, 340], [652, 346]]),
-    P([[-12, 150], [22, 154], [38, 178], [30, 214], [41, 252], [28, 294], [37, 340], [-12, 344]]),
+    P([[652, 200], [628, 204], [610, 228], [607, 247], [598, 262], [603, 276], [609, 302], [600, 340], [652, 346]]),
+    P([[-12, 150], [22, 154], [34, 164], [40, 180], [30, 214], [41, 252], [28, 294], [37, 340], [-12, 344]]),
   ],
   gate: { x: 618, y0: 146, y1: 202 }, // two posts on the east edge, the ruts run out between them
   oak: { // the great felled oak: butt toward the viewer (its cut face looks south), trunk running away north-west into its crown
@@ -48,16 +48,27 @@ export const FEATURES = Object.freeze({
   tent: { x: 258, y: 282, w: 78, d: 32 }, // foot centre, width, ground depth
   table: { x: 248, y: 297 },
   kettle: { x: 302, y: 291 },
-  sawpit: { x: 486, y: 134, w: 50, h: 22 },
+  sawpit: { x: 486, y: 134, w: 50, h: 28 },
   stack: { x: 560, y: 118, w: 72, d: 26 },
-  lane: { line: P([[398, 384], [403, 368], [400, 352], [404, 324], [408, 302]]), widths: [52, 50, 48, 52, 64] }, // a kink at the hedge mouth: no ruled edge
+  lane: { line: P([[398, 384], [403, 368], [400, 352], [404, 324], [408, 302]]), widths: [44, 36, 31, 40, 56] }, // a kink at the hedge mouth: no ruled edge
   landing: P([[368, 320], [380, 296], [414, 282], [446, 286], [452, 306], [430, 324], [400, 330]]),
   ruts: { line: P([[404, 304], [428, 276], [462, 248], [506, 222], [556, 198], [600, 181], [652, 172]]), widths: [46, 34, 40, 28, 38, 30, 42], gauge: 7 }, // the track swells where carts stood and pinches where they ran
   paths: [ // trodden footpaths between the work spots: tent to landing, landing up to the sawpit
     { line: P([[306, 292], [340, 300], [378, 304]]), widths: [12, 10, 14] },
     { line: P([[430, 282], [448, 230], [468, 176], [480, 152]]), widths: [12, 9, 9, 12] },
   ],
-  puddles: [[424, 283, 17, 6, 2.5, 0.45], [489, 231, 7, 3, 0.6], [548, 203, 14, 4, 2.2], [395, 315, 6, 4, 3.2], [606, 185, 9, 3, 1.2]], // x, y, rx, ry, spill: rain in the ruts, one broad pool across both, one sliver, each its own
+  // rain lying in the wheel beds where they dip: x, y (near the track), length along the bed, which bed (0 west/north, 1 east/south,
+  // 2 both and the verge between: the one broad pool), how far it spills past the bed
+  puddles: [[422, 283, 30, 2, 1.6], [489, 231, 16, 1, 0.6], [548, 203, 34, 0, 1.2], [401, 322, 12, 1, 0.9], [606, 184, 22, 1, 0.8], [470, 244, 10, 0, 0.5]],
+  // the drag trails: where logs were snigged from the felled oak to the sawpit and from the felling lines to the stack (two grooves each)
+  drags: [P([[214, 214], [262, 198], [330, 178], [398, 157], [452, 138]]), P([[440, 70], [478, 84], [516, 100], [548, 112]]), P([[226, 100], [300, 92], [376, 66], [440, 70]])],
+  // the felling: the crew worked in from the lane in three ragged lines, and a few old stumps stand west from an earlier cut
+  felling: [
+    { line: P([[386, 196], [398, 152], [380, 108], [352, 60], [300, 52]]), gap: 26, seed: 1 },
+    { line: P([[258, 138], [214, 112], [160, 80], [108, 60]]), gap: 30, seed: 2 },
+    { line: P([[202, 268], [150, 252], [104, 266], [58, 298]]), gap: 30, seed: 3, old: true },
+    { line: P([[462, 58], [518, 66], [584, 58]]), gap: 30, seed: 4 },
+  ],
   grass: [
     P([[252, 168], [282, 160], [302, 170], [306, 186], [292, 198], [270, 206], [250, 198], [244, 182]]), // round the standing tree's west foot
     P([[504, 252], [530, 244], [562, 250], [580, 266], [572, 288], [546, 294], [518, 288], [500, 272]]), // among the stumps, south of the ruts
@@ -79,49 +90,106 @@ const cache = new WeakMap();
 export function outlines(f = FEATURES) {
   if (cache.has(f)) return cache.get(f);
   const strip = (l, ws, s, step = 7, amp = 2.2) => wander(curve(band(curve(l, false, 5), interp(ws, 5)), true, 1), true, step, amp, s);
+  const hstrip = (l, ws, s, amp = 1) => hand(band(curve(l, false, 5), interp(ws, 5)), true, s, amp); // the track's edges: a hand's line
   const o = {
     hedges: f.hedges.map((h, i) => ({ ...h, poly: wander(curve(h.outline, true, 5), true, 7, 2.6, 400 + i) })),
     slash: f.slash.map((p, i) => wander(curve(p, true, 5), true, 6, 3, 410 + i)),
     crown: wander(curve(f.oak.crown, true, 5), true, 6, 3.4, 420),
     trunk: band(curve(f.oak.spine, false, 6), interp(f.oak.spine.map(() => f.oak.r * 2), 6)),
-    lane: strip(f.lane.line, f.lane.widths, 430),
-    landing: wander(curve(f.landing, true, 5), true, 7, 3, 431),
-    ruts: strip(f.ruts.line, f.ruts.widths, 432),
-    paths: f.paths.map((p, i) => strip(p.line, p.widths, 433 + i, 6, 1.6)),
+    lane: hstrip(f.lane.line, f.lane.widths, 430),
+    landing: hand(curve(f.landing, true, 3), true, 431, 1.4),
+    ruts: hstrip(f.ruts.line, f.ruts.widths, 432),
+    paths: f.paths.map((p, i) => hstrip(p.line, p.widths, 433 + i, 0.8)),
     grass: f.grass.map((g, i) => wander(curve(g, true, 3), true, 5, 3, 440 + i)),
   };
   cache.set(f, o); return o;
 }
 function interp(ws, seg) { const o = []; for (let i = 0; i < ws.length - 1; i++) for (let k = 0; k < seg; k++) o.push(ws[i] + ((ws[i + 1] - ws[i]) * k) / seg); o.push(ws[ws.length - 1]); return o; }
 
-/** the rut tracks: two lines `gauge` px either side of the cart track's centre -> [[x, y]...] x2 (dense) */
-export function rutTracks(f = FEATURES) {
-  const c = curve(f.ruts.line, false, 20), g = f.ruts.gauge, A = [], B = [];
-  for (let i = 0; i < c.length; i++) {
-    const p = c[Math.max(0, i - 1)], q = c[Math.min(c.length - 1, i + 1)], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.sqrt(dx * dx + dy * dy) || 1;
-    A.push([c[i][0] - (dy / l) * g, c[i][1] + (dx / l) * g]); B.push([c[i][0] + (dy / l) * g, c[i][1] - (dx / l) * g]);
+/**
+ * An outline drawn by a hand, not a tool: points every 5-19 px (never a regular beat), most pushed sideways under a pixel, a few
+ * pushed 2-3 px for a notch that holds over two points. Deterministic in salt.
+ */
+export function hand(pts, closed, salt, amp = 1) {
+  const o = [], n = pts.length, m = closed ? n : n - 1; let notch = 0, k = 0;
+  for (let i = 0; i < m; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (let t = 0; t < l; k++) {
+      if (notch > 0) notch--; else if (rnd(salt, k, 1) < 0.16) notch = 1 + (rnd(salt, k, 2) < 0.5 ? 1 : 0);
+      const side = notch > 0 ? (rnd(salt, k - (notch === 2 ? 0 : 1), 3) < 0.5 ? -1 : 1) * (2 + rnd(salt, k, 4)) * amp : (rnd(salt, k, 5) - 0.5) * 1.4 * amp;
+      o.push([a[0] + (dx * t) / l - (dy / l) * side, a[1] + (dy * t) / l + (dx / l) * side]);
+      t += 5 + Math.floor(rnd(salt, k, 6) * 15);
+    }
   }
-  return [A, B];
+  if (!closed) o.push(pts[n - 1]);
+  return o;
 }
 
+const tcache = new WeakMap();
 /**
- * The stumps, in the Authority's rows: a straight grid (44 x 38 px) with a little hand jitter, gaps where something else stands or
- * where a stump was never there (about a third of the grid). Plain data, the same for every paint seed. -> [{ x, y, r, n }] (n: chalk number)
+ * The cart track from the hedge mouth up the lane, across the landing and out north-east to the gate: its centre line every 2 px of
+ * arc, and the two wheel beds either side. The beds wander together (one sideways drift), their gauge breathes, each bed is 3-5 px wide
+ * and its own width. -> { C: [[x, y, s]], A: [[x, y, hw, s]], B: [[x, y, hw, s]] } (hw = half the bed's width)
+ */
+export function track(f = FEATURES) {
+  if (tcache.has(f)) return tcache.get(f);
+  const raw = curve([...f.lane.line, ...f.ruts.line.slice(1)], false, 24), C = [], A = [], B = [];
+  let s = 0, last = raw[0]; const pts = [raw[0]];
+  for (let i = 1; i < raw.length; i++) { const d = Math.sqrt((raw[i][0] - last[0]) ** 2 + (raw[i][1] - last[1]) ** 2); if (d >= 2) { pts.push(raw[i]); last = raw[i]; } }
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l, ny = dx / l;
+    if (i) s += Math.sqrt((pts[i][0] - pts[i - 1][0]) ** 2 + (pts[i][1] - pts[i - 1][1]) ** 2);
+    const drift = (vn(s / 52, 0.5, 480) - 0.5) * 7 + (vn(s / 17, 3.5, 481) - 0.5) * 1.6, g = 6.2 + vn(s / 64, 7.5, 482) * 2.6;
+    const x = pts[i][0] + nx * drift, y = pts[i][1] + ny * drift;
+    C.push([x, y, s]);
+    A.push([x - nx * g, y - ny * g, 1.4 + vn(s / 23, 9.5, 483) * 1.2, s]);
+    B.push([x + nx * (g + (vn(s / 31, 11.5, 486) - 0.5) * 1.4), y + ny * (g + (vn(s / 31, 11.5, 486) - 0.5) * 1.4), 1.4 + vn(s / 19, 13.5, 484) * 1.2, s]);
+  }
+  const t = { C, A, B }; tcache.set(f, t); return t;
+}
+/** the two wheel beds as point lists (kept for painters that only want the lines) */
+export function rutTracks(f = FEATURES) { const t = track(f); return [t.A.map((p) => [p[0], p[1]]), t.B.map((p) => [p[0], p[1]])]; }
+
+const SIZE_R = [5, 9, 14]; // three girths, plainly different
+/**
+ * The stumps, felled along lines by a crew working in from the lane: along each line a stump every `gap` px or so, pushed off the line
+ * by a hand's error, a gap where the crew skipped a tree or something else stands. Each stump is its own: girth class (three sizes),
+ * height, lean, how it broke (clean, torn hinge), bark stripped or not, the trunk section left lying beside it, and the chalk on its
+ * face (none, a tally of 1-4, a number, a cross). Where two stumps within 80 px would share girth, lean and mark, the second is made
+ * something else: a root plate, a brush pile, a stack of cordwood. Plain data, the same for every paint seed.
+ * -> [{ x, y, r, n, size, lean, top, kind, mark, tally, torn, stripped, log, old }]
  */
 export function stumpRows(m, w, h, f = FEATURES) {
   const out = [], sp = { x: 400, y: 350 }, st = stakes(f), crew = f.crew.map((c) => c.at);
-  const clear = (x, y, r) => { for (let dy = -r - 6; dy <= r + 6; dy += 3) for (let dx = -r - 6; dx <= r + 6; dx += 3) { const X = Math.round(x + dx), Y = Math.round(y + dy); if (X < 0 || Y < 0 || X >= w || Y >= h) return false; const i = Y * w + X; if (m.wall[i] || m.path[i] || m.water[i] || m.trunk[i] || m.pit[i]) return false; } return true; };
+  const clear = (x, y, r) => { for (let dy = -r - 6; dy <= r + 6; dy += 3) for (let dx = -r - 6; dx <= r + 6; dx += 3) { const X = Math.round(x + dx), Y = Math.round(y + dy); if (X < 0 || Y < 0 || X >= w || Y >= h) return false; const i = Y * w + X; if (m.wall[i] || m.path[i] || m.water[i] || m.trunk[i] || m.pit[i] || (m.drag[i] && Math.abs(dx) <= r - 2 && Math.abs(dy) <= r * 0.6)) return false; } return true; };
   let n = 1;
-  for (let j = 0; j < 8; j++) for (let i = 0; i < 13; i++) {
-    const x = 84 + 44 * i + Math.round((rnd(470, i, j) - 0.5) * 16), y = 70 + 38 * j + Math.round((rnd(471, i, j) - 0.5) * 10), r = 5 + Math.floor(rnd(472, i, j) ** 1.6 * 9);
-    if (rnd(473, i, j) < 0.14 + vn(i / 2.5, j / 2, 474) * 0.28) continue; // the crew worked in patches: thick here, thinned there, the rows bent round the ground
-    if ((x - sp.x) ** 2 + (y - sp.y) ** 2 < 60 * 60) continue;
-    if (crew.some(([cx, cy]) => (x - cx) ** 2 + (y - cy) ** 2 < 30 * 30)) continue;
-    if (st.some(([sx, sy]) => (x - sx) ** 2 + ((y - sy) * 1.4) ** 2 < 22 * 22)) continue;
-    if ((x - f.tree.x) ** 2 + ((y - f.tree.y) * 1.3) ** 2 < 46 * 46 || (x - f.oak.stump.x) ** 2 + (y - f.oak.stump.y) ** 2 < 40 * 40) continue;
-    if ((x - f.kettle.x) ** 2 + (y - f.kettle.y) ** 2 < 26 * 26 || Math.abs(x - f.table.x) < 34 && Math.abs(y - f.table.y) < 16) continue;
-    if (!clear(x, y, r)) continue;
-    out.push({ x, y, r, n: n++ });
+  for (const L of f.felling) {
+    const c = curve(L.line, false, 16); let acc = L.gap - 1 - rnd(490, L.seed, 0) * 4, j = 0;
+    for (let i = 1; i < c.length; i++) {
+      const dx = c[i][0] - c[i - 1][0], dy = c[i][1] - c[i - 1][1], l = Math.sqrt(dx * dx + dy * dy) || 1; acc += l;
+      if (acc < L.gap) continue; acc = (rnd(491, L.seed, j) - 0.5) * L.gap * 0.5; j++;
+      const off = (rnd(492, L.seed, j) - 0.5) * 22, x = Math.round(c[i][0] - (dy / l) * off), y = Math.round(c[i][1] + (dx / l) * off);
+      if (rnd(493, L.seed, j) < 0.07) continue; // a tree the crew passed by
+      const size = L.old ? (rnd(494, L.seed, j) < 0.5 ? 1 : 0) : Math.floor(rnd(495, L.seed, j) * 2.999), r = SIZE_R[size];
+      if ((x - sp.x) ** 2 + (y - sp.y) ** 2 < 60 * 60) continue;
+      if (crew.some(([cx, cy]) => (x - cx) ** 2 + (y - cy) ** 2 < 30 * 30)) continue;
+      if (st.some(([sx, sy]) => (x - sx) ** 2 + ((y - sy) * 1.4) ** 2 < 22 * 22)) continue;
+      if ((x - f.tree.x) ** 2 + ((y - f.tree.y) * 1.3) ** 2 < 44 * 44 || (x - f.oak.stump.x) ** 2 + (y - f.oak.stump.y) ** 2 < 40 * 40) continue;
+      if ((x - f.kettle.x) ** 2 + (y - f.kettle.y) ** 2 < 26 * 26 || Math.abs(x - f.table.x) < 34 && Math.abs(y - f.table.y) < 16) continue;
+      if (out.some((o) => (o.x - x) ** 2 + ((o.y - y) * 1.3) ** 2 < (o.r + r + 5) ** 2)) continue;
+      if (!clear(x, y, r)) continue;
+      const q = (k) => rnd(496 + k, L.seed * 64 + j, x);
+      const lean = q(1) < 0.4 ? 0 : q(2) < 0.5 ? -1 : 1, top = size === 0 ? 3 + Math.floor(q(3) * 3) : size === 1 ? 4 + Math.floor(q(3) * 4) : 6 + Math.floor(q(3) * 4);
+      const mk = q(4), mark = L.old ? (mk < 0.7 ? 'none' : 'tally') : size === 0 ? (mk < 0.45 ? 'tally' : mk < 0.6 ? 'cross' : 'none') : mk < 0.45 ? 'num' : mk < 0.75 ? 'tally' : mk < 0.85 ? 'cross' : 'none';
+      out.push({ x, y, r, n: 0, size, lean, top, kind: 'stump', mark, tally: 1 + Math.floor(q(5) * 4), torn: !L.old && size > 0 && q(6) < 0.35, stripped: q(7) < 0.25, log: !L.old && size > 0 && q(8) < 0.3 ? (q(9) < 0.5 ? -1 : 1) : 0, old: !!L.old });
+    }
+  }
+  // a chalk number in the order the crew tallied them; then the alike rule (girth, lean and mark within 80 px)
+  const key = (o) => `${o.size}/${o.lean}/${o.mark}${o.mark === 'tally' ? o.tally : ''}`, OTHER = ['rootplate', 'brush', 'cord'];
+  let other = 0;
+  for (let i = 0; i < out.length; i++) {
+    const o = out[i]; if (o.mark === 'num' || o.mark === 'tally') o.n = n++;
+    if (out.some((p, k) => k < i && p.kind === 'stump' && key(p) === key(o) && (p.x - o.x) ** 2 + (p.y - o.y) ** 2 < 80 * 80)) { o.kind = OTHER[other++ % 3]; o.mark = 'none'; o.log = 0; }
   }
   return out;
 }
@@ -141,12 +209,16 @@ export function masks(room) {
   const K = f.sawpit, pit = M(); fillPoly(pit, w, h, wander([[K.x - K.w / 2, K.y - K.h / 2], [K.x + K.w / 2, K.y - K.h / 2 + 1], [K.x + K.w / 2 - 1, K.y + K.h / 2], [K.x - K.w / 2 + 1, K.y + K.h / 2]], true, 6, 1.2, 460));
   const lane = fillPoly(M(), w, h, o.lane); fillPoly(lane, w, h, o.landing);
   const ruts = fillPoly(M(), w, h, o.ruts), paths = M(); for (const p of o.paths) fillPoly(paths, w, h, p);
-  const water = M(), [tA, tB] = rutTracks(f), tr = [...tA, ...tB];
-  for (const [px, py, rx, ry, spill = 1.5, core = 0] of f.puddles) for (let y = Math.floor(py - ry - 6); y <= py + ry + 6; y++) for (let x = Math.floor(px - rx - 6); x <= px + rx + 6; x++) {
-    if (x < 0 || y < 0 || x >= w || y >= h) continue; const e = ((x - px) / (rx + 4)) ** 2 + ((y - py) / (ry + 5)) ** 2; if (e > 1) continue;
-    let d = 1e9; for (const [tx, ty] of tr) { const q = (tx - x - 0.5) ** 2 + (ty - y - 0.5) ** 2; if (q < d) d = q; }
-    if (Math.sqrt(d) < 1 + (1.8 + spill) * (1 - e) + (vn(x / 3, y / 3, px) - 0.5) * 1.8 || e + (vn(x / 4, y / 3, py) - 0.5) * 0.3 < core) water[y * w + x] = 1; // rain lies in the wheel cuts, wider where the ground dips, its shore ragged
+  const water = M(), TK = track(f);
+  for (const [px, py, len, which, spill] of f.puddles) {
+    let s0 = 0, bd = 1e9; for (const [x, y, s] of TK.C) { const d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; s0 = s; } }
+    for (const bed of which === 2 ? [TK.A, TK.B] : [which ? TK.B : TK.A]) for (const [bx, by, hw, s] of bed) {
+      const u = (s - s0) / (len / 2); if (u <= -1 || u >= 1) continue; const r = (hw + spill) * Math.sqrt(1 - u * u) * (0.75 + 0.5 * vn(s / 6, 1.5, px));
+      for (let y = Math.floor(by - r - 1); y <= by + r + 1; y++) for (let x = Math.floor(bx - r - 1); x <= bx + r + 1; x++) if (x >= 0 && y >= 0 && x < w && y < h && (x + 0.5 - bx) ** 2 + (y + 0.5 - by) ** 2 <= r * r) water[y * w + x] = 1;
+    }
+    if (which === 2) for (let k = 1; k < TK.C.length; k++) { const u = (TK.C[k][2] - s0) / (len / 2.6); if (u <= -1 || u >= 1) continue; const q = [TK.A[k - 1], TK.A[k], TK.B[k], TK.B[k - 1]]; for (let y = Math.floor(Math.min(q[0][1], q[1][1], q[2][1], q[3][1])); y <= Math.max(q[0][1], q[1][1], q[2][1], q[3][1]); y++) for (let x = Math.floor(Math.min(q[0][0], q[1][0], q[2][0], q[3][0])); x <= Math.max(q[0][0], q[1][0], q[2][0], q[3][0]); x++) if (inPoly(q, x + 0.5, y + 0.5)) water[y * w + x] = 1; } // the broad pool lies over the verge too
   }
+  const drag = M(); for (const d of f.drags) { const c = curve(d, false, 14); for (const [x, y] of c) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const X = Math.round(x + dx), Y = Math.round(y + dy); if (X >= 0 && Y >= 0 && X < w && Y < h) drag[Y * w + X] = 1; } }
   const grass = M(); for (const g of o.grass) fillPoly(grass, w, h, g);
   const yard = fillPoly(M(), w, h, f.yard);
   const wall = M(), path = M();
@@ -159,7 +231,7 @@ export function masks(room) {
     if (path[i] || pit[i] || trunk[i]) grass[i] = 0;
   }
   const z = M(); // the Hollow's names for things this room does not have
-  const r = { hedge, hedgeId, slash, crown, trunk, beyond, tent, stack, treeFoot, pit, lane, ruts, paths, water, grass, yard, wall, path, stones: z, oak: z, core: z, barricade: z, hearth: z };
+  const r = { hedge, hedgeId, slash, crown, trunk, beyond, tent, stack, treeFoot, pit, lane, ruts, paths, water, grass, yard, wall, path, drag, stones: z, oak: z, core: z, barricade: z, hearth: z };
   mcache.set(room, r); return r;
 }
 

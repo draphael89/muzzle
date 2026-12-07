@@ -3,7 +3,8 @@
 import { Buf, PART, raise, distTo, vnoise, smooth, nid, seedOf, rng, hash, LEAF, cluster, clamp, dsin, dcos } from './kit.js';
 import { R } from '../palette.js';
 import { canopyMass } from './trees.js';
-import { curve } from '../../world/rooms/shapes.js';
+import { curve, inPoly } from '../../world/rooms/shapes.js';
+import { outlines } from '../../world/rooms/timberline.js';
 
 const SUN = [-0.5, -0.55, 0.67];
 const litOf = (hx, hy) => { const nl = Math.sqrt(hx * hx + hy * hy + 1); return (-hx * SUN[0] - hy * SUN[1] + SUN[2]) / nl; };
@@ -14,7 +15,7 @@ const litOf = (hx, hy) => { const nl = Math.sqrt(hx * hx + hy * hy + 1); return 
  * silhouette is twigs, and a few drifts of dead leaves. The crown also gets its big limbs, running out from where the trunk ends.
  */
 export function paintSlash(ctx) {
-  const { w, h, m, floor, seed, room } = ctx, s = seedOf(seed, 'slash'), r = rng(s), F = room.features;
+  const { w, h, m, floor, seed, room } = ctx, s = seedOf(seed, 'slash'), r = rng(s), F = room.features, o = outlines(F);
   const isM = (i) => m.slash[i] || m.crown[i], inner = distTo(w, h, (i) => !isM(i));
   const H = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) if (isM(i)) { const x = i % w, y = (i / w) | 0, top = m.crown[i] ? 40 : 24; H[i] = top * (0.35 + 0.65 * smooth(0, 16, inner[i])) * (0.55 + 0.75 * vnoise(x / 18, y / 14, s) * (0.7 + 0.3 * vnoise(x / 6, y / 6, s + 9))); }
@@ -28,26 +29,35 @@ export function paintSlash(ctx) {
   }
   const t2 = tone.slice(); // big shapes
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const j = y * w + x; if (tone[j] < 0) continue; const c = [0, 0, 0, 0, 0]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tone[j + dy * w + dx]; if (t >= 0) c[t]++; } let b = tone[j]; for (let k = 0; k < 5; k++) if (c[k] > c[b]) b = k; t2[j] = b; }
-  const TONE = [['bark', 1], ['bark', 1], ['bark', 2], ['bark', 3], ['ash', 4]];
+  const TONE = [['bark', 1], ['bark', 1], ['bark', 1], ['bark', 2], ['bark', 3]];
   for (let pass = 0; pass < 1; pass++) { const t3 = t2.slice(); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const j = y * w + x; if (t3[j] < 0) continue; const c = [0, 0, 0, 0, 0]; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const t = t3[j + dy * w + dx]; if (t >= 0) c[t]++; } let b = t3[j]; for (let k = 0; k < 5; k++) if (c[k] > c[b]) b = k; t2[j] = b; } }
   for (let j = 0; j < w * h; j++) { if (t2[j] < 0) continue; const [rp, st] = TONE[t2[j]]; out.set(rp, st, { n: t2[j] >= 3 ? nid(-0.2, -0.2, 0.95) : nid(0, 0.85, 0.45), z: Math.min(255, Math.round(V.z[j])), em: 0, part: t2[j] >= 3 ? PART.CAP : PART.WALL }).px(j % w, (j / w) | 0); }
   const inMass = (i) => out.ramp[i] === R.bark || out.ramp[i] === R.ash;
-  // the crown's limbs: thick, tapering, from the trunk's end out to the north and west, lying in the heap
-  const end = F.oak.spine[F.oak.spine.length - 1], limbs = [[-46, -44, 8], [-64, -6, 7], [-24, -60, 6], [-62, 34, 6], [12, -54, 5], [-26, 44, 5]];
-  const strokes = [];
-  for (const [dx, dy, wd] of limbs) {
-    const x0 = end[0] + 2, y0 = end[1] - 22, x1 = x0 + dx, y1 = y0 + dy * 0.7, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-    strokes.push({ pts: Array.from({ length: n + 1 }, (_, q) => [x0 + ((x1 - x0) * q) / n + dsin(q / 7 + dx) * 2, y0 + ((y1 - y0) * q) / n]), w0: wd, w1: 2, limb: true });
+  // what lies in the heaps, back to front: the crown's great boughs forking from where the trunk ends, bare, their ends snapped; in the
+  // windrows a few clear limbs laid along the heap with side branches; then a sparse scatter of smaller branches; brown leaves last
+  const strokes = [], end = F.oak.spine[F.oak.spine.length - 1];
+  const bough = (x, y, a, len, wd, depth, limb) => {
+    const pts = []; let px = x, py = y, aa = a;
+    for (let q = 0; q <= len; q++) { pts.push([px, py]); aa += (vnoise(q / 9, len + depth, s + 21) - 0.5) * 0.06; px += dcos(aa); py += dsin(aa) * 0.55; }
+    strokes.push({ pts, w0: wd, w1: Math.max(2, wd * 0.45), limb, snapped: true });
+    if (depth > 0) for (const [t, da] of [[0.45 + r() * 0.2, 0.45 + r() * 0.25], [0.7 + r() * 0.15, -(0.4 + r() * 0.3)]]) { const k = Math.floor(len * t), [bx, by] = pts[k]; if (r() < 0.85) bough(bx, by, aa + da, Math.round(len * (0.42 + r() * 0.2)), Math.max(2, Math.round(wd * 0.55)), depth - 1, limb); }
+  };
+  for (const [a, len, wd] of [[-2.55, 70, 8], [-1.85, 62, 7], [-3.05, 54, 6], [-1.25, 46, 5]]) bough(end[0] + 2, end[1] - 20, a, len, wd, 2, true);
+  for (const p of o.slash) { // the windrows: a few clear limbs along each heap
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), tall = y1 - y0 > x1 - x0;
+    for (let k = 0; k < Math.round((tall ? y1 - y0 : x1 - x0) / 40) + 1; k++) {
+      const cx = r.range(x0 + 6, x1 - 6), cy = r.range(y0 + 10, y1 - 6); if (!inPoly(p, cx, cy)) continue;
+      const a = tall ? (r() < 0.5 ? 1.25 : -1.9) + r.range(-0.35, 0.35) : r.range(-0.4, 0.4) + (r() < 0.5 ? 0 : 3.14);
+      bough(cx - dcos(a) * 16, cy - dsin(a) * 9, a, r.int(24, 38), r.int(3, 4), 1, false);
+    }
   }
-  // branch strokes: a sparse jittered grid over both masses, long and mostly across the slope; each a lit upper px (bleached ash), a body
-  // px, a dark under px, so a heap reads as sticks laid on sticks; a few fork
-  for (let y = 0; y < h; y += 5) for (let x = (y * 5) % 9; x < w; x += 9) {
-    const jx = x + r.int(-4, 4), jy = y + r.int(-2, 2); if (jx < 0 || jy < 0 || jx >= w || jy >= h) continue; const j = jy * w + jx; if (t2[j] < 1 || hash(jx, jy, s + 2) < 0.22) continue;
-    const a = r.range(-1.25, 1.25) + (r() < 0.5 ? 0 : Math.PI), len = r.int(9, 20), pts = []; let px = jx, py = jy;
+  for (let y = 0; y < h; y += 9) for (let x = (y * 7) % 13; x < w; x += 13) {
+    const jx = x + r.int(-5, 5), jy = y + r.int(-3, 3); if (jx < 0 || jy < 0 || jx >= w || jy >= h) continue; const j = jy * w + jx; if (t2[j] < 1 || hash(jx, jy, s + 2) < 0.35) continue;
+    const a = r.range(-1.1, 1.1) + (r() < 0.5 ? 0 : Math.PI), len = r.int(8, 15), pts = []; let px = jx, py = jy;
     for (let q = 0; q <= len; q++) { pts.push([px, py]); px += dcos(a); py += dsin(a) * 0.5; }
-    strokes.push({ pts, w0: 2, w1: 2, fork: r() < 0.3 });
+    strokes.push({ pts, w0: 2, w1: 2, fork: r() < 0.35 });
   }
-  strokes.sort((p, q) => (p.limb ? 1e4 : 0) + p.pts[0][1] - (q.limb ? 1e4 : 0) - q.pts[0][1]); // limbs last, on top
+  strokes.sort((p, q) => (p.limb ? 1e4 : 0) + p.pts[0][1] - (q.limb ? 1e4 : 0) - q.pts[0][1]); // the crown's boughs last, on top
   const clip = (X, Y, i) => inMass(i) || (Y + 3 < h && (inMass(i + w) || inMass(i + 2 * w) || inMass(i + 3 * w)) && !m.hedge[i] && !m.path[i] && !m.trunk[i]);
   const P0 = { em: 0, part: PART.BARK };
   for (const st of strokes) {
@@ -55,21 +65,22 @@ export function paintSlash(ctx) {
     const n = st.pts.length;
     for (let q = 0; q < n; q++) {
       const [x, y] = st.pts[q], wd = Math.max(2, Math.round(st.w0 + (st.w1 - st.w0) * (q / n))), X = Math.round(x), Y = Math.round(y);
-      const j = Math.min(w * h - 1, Math.max(0, Y * w + X)), z = Math.min(255, Math.round((V.z[j] || 0) + 2));
+      const j = Math.min(w * h - 1, Math.max(0, Y * w + X)), z = Math.min(255, Math.round((V.z[j] || 0) + 2 + (st.limb ? wd : 0)));
+      const tip = st.snapped && q >= n - 2;
       for (let k = 0; k <= wd; k++) {
-        const [rp, sv] = k === 0 ? (st.limb ? ['bark', 5] : ['ash', 6]) : k === wd ? ['bark', 1] : st.limb ? ['bark', k < wd / 2 ? 4 : 3] : ['ash', 4];
+        const [rp, sv] = tip ? ['wood', k === 0 ? 6 : 5] : k === 0 ? ['bark', 5] : k === wd ? ['bark', 1] : ['bark', k <= wd / 3 ? 4 : 3];
         out.set(rp, sv, { ...P0, n: k === 0 ? nid(-0.3, -0.5, 0.8) : nid(0, 0.8, 0.5), z }).px(X, Y + k);
       }
-      if (st.fork && q === n >> 1) for (let f = 1; f < 7; f++) { out.set('ash', 6, { ...P0, n: nid(-0.3, -0.5, 0.8), z }).px(X + f, Y - f); out.set('ash', 4, { ...P0, n: nid(0, 0.8, 0.5), z }).px(X + f, Y - f + 1); out.set('bark', 1, { ...P0, n: nid(0, 0.8, 0.5), z }).px(X + f, Y - f + 2); }
+      if (st.fork && q === n >> 1) for (let f = 1; f < 6; f++) { out.set('bark', 5, { ...P0, n: nid(-0.3, -0.5, 0.8), z }).px(X + f, Y - f); out.set('bark', 3, { ...P0, n: nid(0, 0.8, 0.5), z }).px(X + f, Y - f + 1); out.set('bark', 1, { ...P0, n: nid(0, 0.8, 0.5), z }).px(X + f, Y - f + 2); }
     }
     out.clip = save;
   }
-  // dead leaves still on the crown's twigs and drifted into the slash: brown clusters, sparse, in heaps
-  for (let y = 0; y < h; y += 7) for (let x = (y * 3) % 7; x < w; x += 7) {
-    const j = y * w + x; if (t2[j] < 2 || !inMass(j)) continue; const isCrown = V.gx[j] >= 0 && m.crown[V.gy[j] * w + V.gx[j]];
-    if (hash(x, y, s + 5) > (isCrown ? 0.32 : 0.06) * smooth(0.4, 0.75, vnoise(x / 20, y / 16, s + 6))) continue;
-    const mp = LEAF.small[Math.floor(hash(x, y, s + 7) * 4)], save = out.clip; out.clip = (X, Y, i) => inMass(i);
-    cluster(out, mp, x - 1, y - 1, 'loam', hash(y, x, s + 8) < 0.5 ? 6 : 5, { n: nid(-0.2, -0.3, 0.9), z: V.z[j], em: 0, part: PART.FOLIAGE }, hash(x, 1, s) < 0.5);
+  // leaves gone brown, still on the twigs: bunches in drifts, more on the crown
+  for (let y = 0; y < h; y += 6) for (let x = (y * 3) % 7; x < w; x += 6) {
+    const j = y * w + x; if (t2[j] < 1 || !inMass(j)) continue; const isCrown = V.gx[j] >= 0 && m.crown[V.gy[j] * w + V.gx[j]];
+    if (hash(x, y, s + 5) > (isCrown ? 0.3 : 0.16) * smooth(0.35, 0.7, vnoise(x / 18, y / 14, s + 6))) continue;
+    const big = hash(x, y, s + 9) < 0.3, mp = big ? LEAF.mid[Math.floor(hash(x, y, s + 7) * 4)] : LEAF.small[Math.floor(hash(x, y, s + 7) * 4)], save = out.clip; out.clip = (X, Y, i) => inMass(i);
+    cluster(out, mp, x - 1, y - 1, 'loam', hash(y, x, s + 8) < 0.5 ? 6 : 5, { n: nid(-0.2, -0.3, 0.9), z: V.z[j] + 3, em: 0, part: PART.FOLIAGE }, hash(x, 1, s) < 0.5);
     out.clip = save;
   }
   for (let j = 0; j < w * h; j++) if (out.ramp[j]) for (const k of ['ramp', 'step', 'n', 'z', 'em', 'part']) floor[k][j] = out[k][j];

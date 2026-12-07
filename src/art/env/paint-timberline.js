@@ -2,9 +2,10 @@
 // Order of paint: ground, grass body, hedges, slash, felled oak, dressing, sawdust, string, props, canopy, light data, alternates, sort.
 import { Buf, PART, field, seedOf, dressTracker, smooth, clamp, vnoise } from './kit.js';
 import { masks } from './rooms.js';
-import { paintCutover, dressCutover, paintSawdust, paintBeyond, paintString } from './timber-ground.js';
+import { paintCutover, dressCutover, paintSawdust, paintBeyond, paintString, quietEdges } from './timber-ground.js';
 import { paintHedges } from './hedge.js';
-import { paintGrass, grassAlts } from './flora.js';
+import { grassAlts } from './flora.js';
+import { paintTimberGrass } from './timber-grass.js';
 import { canopyMass } from './trees.js';
 import { dapple } from './paint.js';
 import * as T from './timber-props.js';
@@ -17,12 +18,13 @@ export function paintTimberline(room, seed = 1) {
   const ctx = { room, seed, w, h, m, fld, floor, dress: dressTracker(w, h), foot: dressTracker(w, h), sprites: [], canopy: [], lights: [], occluders: [], emitters: [], sway: [] };
   paintCutover(ctx);
   paintBeyond(ctx);
-  paintGrass(ctx);
+  paintTimberGrass(ctx);
   paintHedges(ctx);
   paintSlash(ctx);
   paintFelledOak(ctx);
   dressCutover(ctx);
   paintSawdust(ctx);
+  quietEdges(ctx);
   paintString(ctx);
   placeProps(ctx);
   paintCanopy(ctx);
@@ -35,7 +37,7 @@ export function paintTimberline(room, seed = 1) {
 
 function placeProps(ctx) {
   const { room, seed, floor, dress, m, w } = ctx, F = room.features, S = ctx.sprites;
-  for (const st of room.stumps) S.push({ id: `stump-${st.n}`, kind: 'stump', buf: T.stump(seed, st), gx: st.x, gy: st.y + 1 });
+  room.stumps.forEach((st, k) => S.push({ id: `stump-${k}`, kind: 'stump', buf: T.stump(seed, st), gx: st.x, gy: st.y + 1 }));
   const os = F.oak.stump; S.push({ id: 'oak-stump', kind: 'stump', buf: T.stump(seed, { ...os, n: 0, big: true }), gx: os.x, gy: os.y + 1 });
   stakes(F).forEach(([x, y], k) => S.push({ id: `stake-${k}`, kind: 'stake', anim: T.stake(seed, k), gx: x, gy: y }));
   T.sawpitFloor(floor, F.sawpit, dress, m, w);
