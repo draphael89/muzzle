@@ -3,7 +3,7 @@
 // idle and walk loop. The sim reads the holds from `clips` below, which is built from this table.
 export const CLIPS = {
   idle: [12, 12, 12, 12], walk: [7, 7, 7, 7, 7, 7], plant: [6, 7, 7, 7], slam: [2, 4, 8], rest: [20, 20], hurt: [3, 7], stun: [8, 8],
-  die: [6, 4, 4, 5, 5, 6],
+  die: [4, 4, 5, 5, 6, 6],
 };
 const LOOPS = ['idle', 'walk'];
 export default {

@@ -25,7 +25,7 @@ export const CLIPS = {
   rest: { loop: true, cels: cels(20, 20) },
   hurt: { loop: false, cels: [{ hold: 3, flash: true }, { hold: 7 }] },
   stun: { loop: true, cels: cels(8, 8) },
-  die: { loop: false, holdLast: true, cels: cels(6, 4, 4, 5, 5, 6) },
+  die: { loop: false, holdLast: true, cels: cels(4, 4, 5, 5, 6, 6) },
 };
 
 /** DATA[clip][view][cel]: a view's own typed cels; a clip a view has not typed yet stands (only while it is being built) */

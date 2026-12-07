@@ -7,7 +7,7 @@ import { shieldMap } from './shield.js';
 import { CLIPS, DATA, VIEWS } from './clips.js';
 
 // The sim's timings (combat.md, the Bulwark): the art throws at load if its cels disagree.
-const SIM = { idle: [12, 12, 12, 12], walk: [7, 7, 7, 7, 7, 7], plant: [6, 7, 7, 7], slam: [2, 4, 8], rest: [20, 20], hurt: [3, 7], stun: [8, 8], die: [6, 4, 4, 5, 5, 6] };
+const SIM = { idle: [12, 12, 12, 12], walk: [7, 7, 7, 7, 7, 7], plant: [6, 7, 7, 7], slam: [2, 4, 8], rest: [20, 20], hurt: [3, 7], stun: [8, 8], die: [4, 4, 5, 5, 6, 6] };
 for (const [c, h] of Object.entries(SIM)) {
   const got = CLIPS[c]?.cels.map((x) => x.hold).join(',');
   if (got !== h.join(',')) throw new Error(`bulwark: clip ${c} holds ${got} != sim ${h.join(',')}`);
