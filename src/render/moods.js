@@ -23,6 +23,9 @@ export const MOODS = {
   smoke: { ...N, ambientUp: [0.205, 0.182, 0.137], ambientSide: [0.171, 0.148, 0.114], keyDir: [-0.4, -0.6, 0.55], key: [1.5, 1.08, 0.5], keyShadow: 0.7, dapple: 0.6, haze: [0.5, 0.4, 0.22], hazeAmount: 0.16, saturation: 0.86, gain: [1.04, 0.98, 0.88], vignette: 0.32, warm: 1.25, bloom: 1 },
   // the boss: a low orange sun, shadows three bodies long, shade gone violet-blue
   lowsun: { ...N, ambientUp: [0.148, 0.16, 0.285], ambientSide: [0.125, 0.137, 0.251], keyDir: [-0.82, -0.3, 0.24], key: [2.6, 1.35, 0.56], keyShadow: 1, dapple: 0.9, haze: [0.7, 0.42, 0.3], hazeAmount: 0.08, saturation: 1.08, gain: [1.02, 0.98, 1], vignette: 0.3, warm: 1.1, bloom: 0.95 },
+  // the Timberline: overcast. A high white sun behind cloud, most of the light from the sky, shade soft and short and only a little
+  // cooler, air a pale grey; the lantern and the kettle fire are the warm things in the frame
+  timberline: { ...N, ambientUp: [0.4, 0.43, 0.47], ambientSide: [0.33, 0.36, 0.41], keyDir: [-0.3, -0.38, 0.88], key: [0.7, 0.72, 0.74], keyShadow: 0.5, dapple: 0.5, haze: [0.7, 0.73, 0.76], hazeAmount: 0.07, warm: 1.1, bloom: 0.85, lift: [0.006, 0.007, 0.009], gain: [0.98, 1, 1.03], saturation: 0.86, vignette: 0.24 },
 };
 export const MOOD_NAMES = Object.keys(MOODS);
 

@@ -32,7 +32,7 @@ export function turfPlan(ctx) {
 }
 /** no value boundary runs straight for more than `max` px: put a 2 px jog in it, moving the boundary into whichever side keeps
  *  the same pair of values (so 3 never meets 5). Horizontal runs first, then vertical, twice over. */
-function jogRuns(t, w, h, max) {
+export function jogRuns(t, w, h, max) {
   for (let pass = 0; pass < 2; pass++) for (const vert of [false, true]) {
     const U = vert ? h : w, V = vert ? w : h, at = (u, v) => (vert ? u * w + v : v * w + u); // u runs along the boundary, v across it
     for (let v = 1; v < V - 2; v++) { let run = 0, pa = -1, pb = -1;
@@ -43,7 +43,7 @@ function jogRuns(t, w, h, max) {
         else if (t[at(u, v - 1)] === a && t[at(u + 1, v - 1)] === a && t[at(u + 1, v)] === a) { t[at(u, v)] = b; t[at(u + 1, v)] = b; run = 0; } } }
   }
 }
-function segDist(x, y, ax, ay, bx, by) { const vx = bx - ax, vy = by - ay, l = vx * vx + vy * vy, k = clamp(((x - ax) * vx + (y - ay) * vy) / l, 0, 1); return Math.sqrt((x - ax - vx * k) ** 2 + (y - ay - vy * k) ** 2); }
+export function segDist(x, y, ax, ay, bx, by) { const vx = bx - ax, vy = by - ay, l = vx * vx + vy * vy, k = clamp(((x - ax) * vx + (y - ay) * vy) / l, 0, 1); return Math.sqrt((x - ax - vx * k) ** 2 + (y - ay - vy * k) ** 2); }
 /** connected regions smaller than `min` px take the value of the region around them */
 export function dropIslands(t, w, h, min) {
   const seen = new Int32Array(w * h).fill(-1), st = [];

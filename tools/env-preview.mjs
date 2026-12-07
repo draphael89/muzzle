@@ -8,6 +8,7 @@ import { Img } from '../src/art/tools/png.mjs';
 import { NORMALS, Buf, lint } from '../src/art/buf.js';
 import { RAMP_RGB, R } from '../src/art/palette.js';
 import { hollow } from '../src/world/rooms/hollow.js';
+import { timberline } from '../src/world/rooms/timberline.js';
 import { TILE, SOLID } from '../src/world/room.js';
 import { paintRoom } from '../src/art/env/paint.js';
 import { PART, PART_NAME } from '../src/art/env/parts.js';
@@ -18,7 +19,7 @@ const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--
 const roomId = args[0] && !args[0].startsWith('--') ? args[0] : 'hollow';
 const OUT = opt('out', path.join(os.tmpdir(), 'muzzle-env'));
 const seed = +opt('seed', 1), tag = opt('tag', `${roomId}-s${seed}`);
-const ROOMS = { hollow };
+const ROOMS = { hollow, timberline };
 if (!ROOMS[roomId]) throw new Error('unknown room ' + roomId);
 const room = ROOMS[roomId]();
 const VIEW_W = 480, VIEW_H = 270;

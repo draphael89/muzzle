@@ -4,7 +4,7 @@ import { RAMP_LCH, R } from '../palette.js';
 import { lint } from '../buf.js';
 import { PART } from './parts.js';
 import { paintRoom } from './paint.js';
-import { masks } from '../../world/rooms/hollow.js';
+import { masks } from './rooms.js';
 import { TILE, CELL, SOLID, MAT } from '../../world/room.js';
 
 const C = (ramp, step) => RAMP_LCH[ramp][step][1], Lof = (ramp, step) => RAMP_LCH[ramp][step][0];

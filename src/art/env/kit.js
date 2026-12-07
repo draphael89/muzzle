@@ -3,7 +3,7 @@
 import { Buf, nid, N_UP, N_SOUTH, N_BILL, MIRROR_N } from '../buf.js';
 import { R, RAMP_LCH } from '../palette.js';
 import { PART } from './parts.js';
-import { masks } from '../../world/rooms/hollow.js';
+import { masks } from './rooms.js';
 import { dsin, dcos } from '../../core/math.js';
 
 export { Buf, nid, N_UP, N_SOUTH, N_BILL, MIRROR_N, PART, R, dsin, dcos };

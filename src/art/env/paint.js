@@ -1,7 +1,7 @@
 // paintRoom(room, seed) -> Painted. Composes the Briar Hollow from the kit. DOM-free, deterministic in (room, seed).
 // Order of paint: ground, grass body, water, hedges, oak, ground dressing, drifts, props, canopy, light data, alternates, sort.
 import { Buf, PART, field, seedOf, dressTracker, LEAF, smooth, clamp, distTo, vnoise } from './kit.js';
-import { masks } from '../../world/rooms/hollow.js';
+import { masks } from './rooms.js';
 import { paintGround, dressGround } from './ground.js';
 import { paintWater } from './water.js';
 import { paintHedges } from './hedge.js';
@@ -9,6 +9,7 @@ import { paintOak, paintCanopy } from './trees.js';
 import { paintGrass, grassAlts, paintDrifts } from './flora.js';
 import { flame, fireRing, firePit, runStump, sitLog, pitchBarrel, lantern, barricade, surveyStake } from './props.js';
 import { inPoly } from '../../world/rooms/shapes.js';
+import { paintTimberline } from './paint-timberline.js';
 
 /**
  * @typedef {{ id: string, kind: string, buf?: Buf, anim?: { cels: Buf[], hold: number[] }, gx: number, gy: number, z?: number, cell?: number, cells?: number[], cast?: boolean, blob?: boolean }} Sprite
@@ -18,6 +19,7 @@ import { inPoly } from '../../world/rooms/shapes.js';
 
 /** @returns {Painted} */
 export function paintRoom(room, seed = 1) {
+  if (room.id === 'timberline') return paintTimberline(room, seed);
   const w = room.w, h = room.h, m = masks(room), fld = field(room, seed);
   const floor = new Buf(w, h, 0, 0);
   const ctx = { room, seed, w, h, m, fld, floor, dress: dressTracker(w, h), sprites: [], canopy: [], lights: [], occluders: [], emitters: [], sway: [] };

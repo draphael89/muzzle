@@ -13,11 +13,12 @@ import { createLoop } from './loop.js';
 import { createDraw } from './draw.js';
 import { createLab } from './lab.js';
 import { createHollow } from '../play/hollow.js';
+import { createTimberline } from '../play/timberline.js';
 import { createAudio } from '../audio/index.js';
 import { installDebug } from './debug.js';
 import { banner, outcomeOf } from '../ui/banner.js';
 
-const SCENES = { lab: (o) => createLab(o), hollow: (o) => createHollow(o) };
+const SCENES = { lab: (o) => createLab(o), hollow: (o) => createHollow(o), timberline: (o) => createTimberline(o) };
 
 export function boot(canvas, q, errors) {
   const seed = (Number(q.get('seed')) | 0) || 1, paused = q.get('paused') === '1', stress = q.get('stress') === '1', first = q.get('scene') || 'hollow', mute = q.get('mute') === '1', fight = q.get('fight') === '1';
