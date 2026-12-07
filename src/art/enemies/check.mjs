@@ -22,6 +22,8 @@
 // stood; the shield's rule as drawn, from the front (S): in the rest cels the plate hides at most a fifth of his body, in plant cels 2
 // and 3 at least half (the body baked without the plate; the share of those pixels the full bake shows as plate). Each of those has a
 // planted fault that must trip it.
+// pieces() (Bailiff, intern, Surveyor: the things a kill throws, for the effects layer): the same ids in every facing, two bakes identical,
+// no forbidden colour, at least 12 opaque px a piece, a whole-pixel `at`; planted: a missing piece, a 5 px piece, a danger pixel, a drift.
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -126,6 +128,49 @@ export function bailiffGates(M) {
   { const a = sil(flatten(M.frame('idle', 0, 3))), n = sil(flatten(M.frame('idle', 0, 4))); let x = 0; for (const q of a) if (!n.has(q)) x++; for (const q of n) if (!a.has(q)) x++;
     const u = new Set([...a, ...n]).size; if (x / u < 0.2) fails.push(`bailiff: NE is N's silhouette (${(100 * x / u).toFixed(0)} % differs)`); }
   return { fails, st, danger: [...new Set([...danger].map((s) => s.split(':').slice(0, 2).join(':')))] };
+}
+
+/** pieces(f), the things a kill throws (Bailiff, intern, Surveyor): the same ids in every facing, each a Buf of 12 or more opaque px with
+ *  an integer `at`, no forbidden colour on it (danger, gold, scarf, blaze, nothing above L .78). Returns a list of problems. */
+const PIECE_BANNED = new Set([R.danger, R.gold, R.scarf, R.blaze]);
+export function piecesGates(M, name) {
+  const fails = [], ids0 = M.pieces(0).map((q) => q.id).join(',');
+  if (!ids0) fails.push(`${name}: pieces(0) is empty`);
+  for (let f = 0; f < 8; f++) {
+    const ps = M.pieces(f), ids = ps.map((q) => q.id).join(',');
+    if (ids !== ids0) fails.push(`${name} pieces(${f}): ids ${ids} != ${ids0}`);
+    for (const q of ps) {
+      let n = 0, bad = 0; for (let i = 0; i < q.buf.ramp.length; i++) { const r = q.buf.ramp[i]; if (!r) continue; n++; if (PIECE_BANNED.has(r)) bad++; }
+      if (n < 12) fails.push(`${name} pieces(${f}) ${q.id}: only ${n} opaque px`);
+      if (bad) fails.push(`${name} pieces(${f}) ${q.id}: ${bad} px of a forbidden colour`);
+      const cg = colourGates(q.buf, { brassMax: 1 }); if (cg.out.length) fails.push(`${name} pieces(${f}) ${q.id}: ${cg.out.join(', ')}`);
+      if (!(Array.isArray(q.at) && q.at.length === 2 && q.at.every(Number.isInteger))) fails.push(`${name} pieces(${f}) ${q.id}: at ${JSON.stringify(q.at)} is not a whole-pixel point`);
+      if (typeof q.heavy !== 'boolean') fails.push(`${name} pieces(${f}) ${q.id}: heavy is not a boolean`);
+    }
+  }
+  return fails;
+}
+function piecesHash(M) {
+  const h = createHash('sha1');
+  for (let f = 0; f < 8; f++) for (const q of M.pieces(f)) { const b = q.buf; h.update(q.id); h.update(b.ramp); h.update(b.step); h.update(b.n); h.update(b.part); h.update(Int32Array.of(b.w, b.h, b.ox, b.oy, ...q.at)); }
+  return h.digest('hex');
+}
+const PIECED = ['bailiff', 'intern', 'surveyor'];
+for (const name of PIECED) {
+  let M1, M2; try { M1 = await fresh(MODS[name], 'pieces1'); M2 = await fresh(MODS[name], 'pieces2'); } catch (e) { fail(`${name}: import ${e.message}`); continue; }
+  if (typeof M1.pieces !== 'function') { fail(`${name}: no pieces() export`); continue; }
+  for (const m of piecesGates(M1, name)) fail(m);
+  const h1 = piecesHash(M1), h2 = piecesHash(M2); if (h1 !== h2) fail(`${name}: pieces bake twice to different bytes`);
+  console.log(`${name} pieces: ${M1.pieces(0).map((q) => q.id).join(', ')}; two bakes ${h1 === h2 ? 'identical' : 'DIFFER'} (${h1.slice(0, 12)})`);
+}
+{ // planted faults for the pieces gates: a facing with a piece missing, a piece of 5 px, a danger pixel on a piece; and two bakes that differ
+  const B = await fresh(MODS.bailiff, 'pieces-plant');
+  const tripsP = (pf, what) => { if (!piecesGates({ ...B, pieces: pf }, 'plant').length) fail(`pieces: planted ${what} not caught`); };
+  tripsP((f) => (f === 6 ? B.pieces(f).slice(1) : B.pieces(f)), 'missing piece in one facing');
+  tripsP((f) => B.pieces(f).map((q, k) => { if (f !== 2 || k) return q; const b = q.buf.clone(); let n = 0; for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i] && ++n > 5) b.ramp[i] = 0; return { ...q, buf: b }; }), 'five-pixel piece');
+  tripsP((f) => B.pieces(f).map((q, k) => { if (f !== 1 || k !== 1) return q; const b = q.buf.clone(), i = b.ramp.findIndex((r) => r); b.ramp[i] = R.danger; b.step[i] = 4; return { ...q, buf: b }; }), 'danger pixel on a piece');
+  let n = 0; const drift = { pieces: (f) => B.pieces(f).map((q) => ({ ...q, at: [q.at[0] + (n++ > 5 ? 1 : 0), q.at[1]] })) };
+  if (piecesHash(drift) === piecesHash(B)) fail('pieces: planted bake that differs not caught');
 }
 
 // ---- planted faults: each must trip a gate, or the gates prove nothing ------------------------------------------------------------

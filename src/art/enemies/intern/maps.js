@@ -124,3 +124,12 @@ export const HALF = {
   ] },
 };
 for (const [k, q] of Object.entries(HALF)) checkMap(K, 'half ' + k, q.m);
+
+// ---- pieces (index.js pieces()): what the blast throws besides the tin's two halves, which are cut from each view's own tank map.
+// strap: a torn length of the black rubber strap, two px thick, curling, with its brass buckle; cap: the valve's brass screw cap, blown off
+// its stem (the stem stays on the top half of the tin).
+export const PIECE = {
+  strap: ['.ooo.......', 'oo..oo.....', 'o.....ooo..', 'oo......oBB', '.ooo.....bb'],
+  cap: ['.BBb.', 'BBBbb', '.bbb.', '..b..'],
+};
+for (const [k, q] of Object.entries(PIECE)) checkMap(K, 'piece ' + k, q);

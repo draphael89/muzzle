@@ -2,8 +2,10 @@
 // hold is in sim TICKS. Nothing on him is handed except the pencil and the gauge, which change sides in the west mirror (accepted).
 import { K } from './kit.js';
 import { Buf } from '../../buf.js';
-import { NOZZLE } from './maps.js';
-import { drawBody, checkView, tankSockets } from './figure.js';
+import { NOZZLE, PIECE } from './maps.js';
+import { layer } from '../../rig/index.js';
+import { P } from './kit.js';
+import { drawBody, checkView, tankSockets, stampAt } from './figure.js';
 import * as S from './views/s.js';
 import * as SE from './views/se.js';
 import * as E from './views/e.js';
@@ -56,4 +58,43 @@ export function shadow(clip, cel, facing) {
   const sh = p.shadow || [[-4, -1, 9, 2]];
   for (const [x, y, w, h] of sh) b.rect(K.OX + (mirror ? -x - w + 1 : x), K.OY + y, w, h);
   return b;
+}
+
+// ---- pieces: the things a kill throws, for the effects layer --------------------------------------------------------------------------
+/** a piece: the opaque pixels of t (those keep() passes), cropped and anchored at their centre of mass; at = that centre in figure-local px */
+function cut(t, keep = () => true) {
+  let sx = 0, sy = 0, n = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const px = [];
+  for (let i = 0; i < t.ramp.length; i++) {
+    if (!t.ramp[i] || !keep(i)) continue; const x = (i % t.w) - t.ox, y = ((i / t.w) | 0) - t.oy; px.push([i, x, y]);
+    sx += x; sy += y; n++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  const cx = Math.round(sx / n), cy = Math.round(sy / n), o = new Buf(x1 - x0 + 1, y1 - y0 + 1, cx - x0, cy - y0);
+  for (const [i, x, y] of px) { const d = (y - y0) * o.w + (x - x0); for (const k of ['ramp', 'step', 'n', 'z', 'em', 'part']) o[k][d] = t[k][i]; }
+  return { buf: o, at: [cx, cy] };
+}
+/** the piece as seen in facing f: facings 5..7 mirror 3..1, as the frames do */
+const facingPiece = (q, mirror) => (mirror ? { ...q, buf: q.buf.mirror(), at: [-q.at[0], q.at[1]] } : q);
+// the tear across the band, column by column: 1 = that column's top band row goes with the top half. Ragged, never a straight cut.
+const TEAR = [1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1];
+const piecesCache = new Map();
+/** the things a kill throws. Each is a small Buf painted with the figure's own kit, anchored at its own centre of mass; `at` is where it sits
+ *  on the standing figure in that facing (figure-local px, the space of sockets). The intern: the tin as two torn halves, cut from the
+ *  view's own tank map along the band with a ragged tear (the valve stem on the top half), a length of torn strap, and the valve's brass
+ *  cap. "cap" is the valve cap: he wears no hat. The death also draws its own two halves (die cels, the lid and the cup): see views/*.js. */
+export function pieces(facing) {
+  if (!(facing >= 0 && facing < 8)) throw new Error(`intern: no facing ${facing}`);
+  if (piecesCache.has(facing)) return piecesCache.get(facing);
+  const mirror = facing > 4, view = ORDER[mirror ? 8 - facing : facing], V = VIEWS[view], p = pose('idle', 0, view), out = [];
+  const q = p.tank, T = V.TANK.rest, mir = q[4] === 'm', t = layer(K);
+  stampAt(t, T, q[0], q[1], { part: P.tank, mirror: mir, parts: { B: P.band, b: P.band, t: P.band, o: P.string } });
+  const tv = tankSockets(p, V).valve; stampAt(t, { a: [1, 0], m: ['.bb'] }, tv[0], tv[1], { part: P.valve });
+  const band = T.m.findIndex((r) => r.includes('t')), x0 = q[0] - (mir ? T.m[0].length - 1 - T.a[0] : T.a[0]), y0 = q[1] - T.a[1];
+  const top = (i) => { const x = (i % t.w) - t.ox - x0, y = ((i / t.w) | 0) - t.oy - y0; return y < band + TEAR[((x % 12) + 12) % 12]; };
+  out.push({ id: 'tankTop', ...cut(t, top), heavy: true }, { id: 'tankBase', ...cut(t, (i) => !top(i)), heavy: true });
+  const S0 = V.STRAP && p.torso && V.STRAP[p.torso[2] || 'rest'], sp = S0 ? S0[0][1].map((v, k) => v + p.torso[k]) : [q[0], q[1] - 4], s = layer(K);
+  stampAt(s, { a: [5, 2], m: PIECE.strap }, sp[0], sp[1], { part: P.string });
+  out.push({ id: 'strap', ...cut(s), heavy: false });
+  const c = layer(K); stampAt(c, { a: [2, 2], m: PIECE.cap }, tv[0], tv[1] - 1, { part: P.valve });
+  out.push({ id: 'cap', ...cut(c), heavy: false });
+  const r = out.map((o) => facingPiece(o, mirror)); piecesCache.set(facing, r); return r;
 }

@@ -1,7 +1,10 @@
 // The Theodolite Surveyor: module interface (clips, frame, sockets, shadow, kit). Facings 0..7 = S SE E NE N NW W SW; 5..7 mirror 3..1.
 import { K } from './kit.js';
 import { Buf } from '../../buf.js';
-import { BARREL } from './maps.js';
+import { BARREL, CLAMP, SHOE } from './maps.js';
+import { P } from './kit.js';
+import { layer, stamp, limb, turnEdge } from '../../rig/index.js';
+import { flatten } from '../../tools/sheet.mjs';
 import { drawBody, lensOffset } from './figure.js';
 import { S } from './views/s.js';
 import { SE } from './views/se.js';
@@ -50,4 +53,37 @@ export function shadow(clip, cel, facing) {
   p.legs.forEach((l, j) => { const f = s.feet[j], lift = VIEWS[p.view].legs[j].foot[1] - l.foot[1]; if (lift < 2) b.rect(K.OX + f[0] - 1, K.OY + f[1], 3, 1); });
   b.rect(K.OX - 2, K.OY - 5, 5, 1); b.rect(K.OX - 4, K.OY - 4, 8, 1); // a low rounded patch where the housing's shadow falls
   return b;
+}
+
+// ---- pieces: the things a kill throws, for the effects layer --------------------------------------------------------------------------
+/** a piece: the opaque pixels of t (those keep() passes), cropped and anchored at their centre of mass; at = that centre in figure-local px */
+function cut(t, keep = () => true) {
+  let sx = 0, sy = 0, n = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const px = [];
+  for (let i = 0; i < t.ramp.length; i++) {
+    if (!t.ramp[i] || !keep(i)) continue; const x = (i % t.w) - t.ox, y = ((i / t.w) | 0) - t.oy; px.push([i, x, y]);
+    sx += x; sy += y; n++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  const cx = Math.round(sx / n), cy = Math.round(sy / n), o = new Buf(x1 - x0 + 1, y1 - y0 + 1, cx - x0, cy - y0);
+  for (const [i, x, y] of px) { const d = (y - y0) * o.w + (x - x0); for (const k of ['ramp', 'step', 'n', 'z', 'em', 'part']) o[k][d] = t[k][i]; }
+  return { buf: o, at: [cx, cy] };
+}
+/** the piece as seen in facing f: facings 5..7 mirror 3..1, as the frames do */
+const facingPiece = (q, mirror) => (mirror ? { ...q, buf: q.buf.mirror(), at: [-q.at[0], q.at[1]] } : q);
+const HEADP = new Set([P.housing, P.lens]); // the barrel stays on the wreck: with it the head is 18 px long in profile
+const piecesCache = new Map();
+/** the things a kill throws. Each is a small Buf painted with the figure's own kit, anchored at its own centre of mass; `at` is where it sits
+ *  on the standing figure in that facing (figure-local px, the space of sockets). The Surveyor: the theodolite's head (the housing with its
+ *  brass trim, the barrel and the lens, cut from the standing frame of that facing) and one tripod leg snapped at its brass knee lock (the
+ *  near leg's shin a third shorter, its lock and spike shoe, drawn as drawLeg draws it). */
+export function pieces(facing) {
+  if (!(facing >= 0 && facing < 8)) throw new Error(`surveyor: no facing ${facing}`);
+  if (piecesCache.has(facing)) return piecesCache.get(facing);
+  const mirror = facing > 4, view = ORDER[mirror ? 8 - facing : facing], p = pose('idle', 0, view), b = flatten(frame('idle', 0, facing));
+  const head = { id: 'head', ...cut(b, (i) => HEADP.has(b.part[i])), heavy: true };
+  // the shin is shortened by a third (snapped, not a whole leg) so the piece stays 14 px or less; the shoe goes with its end
+  const l0 = p.legs.find((q) => !q.far) || p.legs[0], t = layer(K), foot = l0.foot.map((v, k) => v - Math.round((v - l0.knee[k]) / 3)), l = { ...l0, foot };
+  limb(K, t, [l.knee, [l.foot[0], l.foot[1] - 1]], [1.35, 1.15], [1.15, 1.0], 'T', 'P', P.legNear, 0.3); turnEdge(K, t, new Set([P.legNear]));
+  stamp(K, t, CLAMP.m, l.knee[0] - 1 - CLAMP.a[0], l.knee[1] - 1 - CLAMP.a[1], { part: P.clamp });
+  if (l.shoe) { const m = SHOE[l.shoe]; stamp(K, t, m.m, l.foot[0] - m.a[0], l.foot[1] - m.a[1], { part: P.foot }); }
+  const r = [head, facingPiece({ id: 'leg', ...cut(t), heavy: false }, mirror)]; piecesCache.set(facing, r); return r;
 }

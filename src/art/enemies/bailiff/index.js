@@ -5,7 +5,10 @@
 // While he lies dead (die 2..5) there are no pistols: muzzleL and muzzleR are null and tip falls back to the head.
 import { K } from './kit.js';
 import { Buf } from '../../buf.js';
-import { drawBody } from './figure.js';
+import { drawBody, drawLoose } from './figure.js';
+import { layer, stamp } from '../../rig/index.js';
+import { WHISTLE } from './maps.js';
+import { P, GP } from './kit.js';
 import { CLIPS, VIEWS, celPose } from './clips.js';
 
 // The sim's timings (combat.md, the Cinder Bailiff): the art throws at load if its cels disagree.
@@ -49,4 +52,37 @@ export function shadow(clip, cel, facing) {
   const x0 = Math.min(...xs) - 2 + shrink, x1 = Math.max(...xs) + 3 - shrink;
   b.rect(K.OX + x0, K.OY - 1, x1 - x0, 2); if (x1 - x0 > 5) b.rect(K.OX + x0 + 1, K.OY - 2, x1 - x0 - 2, 1);
   return b;
+}
+
+// ---- pieces: the things a kill throws, for the effects layer --------------------------------------------------------------------------
+/** a piece: the opaque pixels of t (those keep() passes), cropped and anchored at their centre of mass; at = that centre in figure-local px */
+function cut(t, keep = () => true) {
+  let sx = 0, sy = 0, n = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const px = [];
+  for (let i = 0; i < t.ramp.length; i++) {
+    if (!t.ramp[i] || !keep(i)) continue; const x = (i % t.w) - t.ox, y = ((i / t.w) | 0) - t.oy; px.push([i, x, y]);
+    sx += x; sy += y; n++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  const cx = Math.round(sx / n), cy = Math.round(sy / n), o = new Buf(x1 - x0 + 1, y1 - y0 + 1, cx - x0, cy - y0);
+  for (const [i, x, y] of px) { const d = (y - y0) * o.w + (x - x0); for (const k of ['ramp', 'step', 'n', 'z', 'em', 'part']) o[k][d] = t[k][i]; }
+  return { buf: o, at: [cx, cy] };
+}
+/** the piece as seen in facing f: facings 5..7 mirror 3..1, as the frames do */
+const facingPiece = (q, mirror) => (mirror ? { ...q, buf: q.buf.mirror(), at: [-q.at[0], q.at[1]] } : q);
+const pcache = new Map();
+/** the things a kill throws. Each is a small Buf painted with the figure's own kit, anchored at its own centre of mass; `at` is where it sits
+ *  on the standing figure in that facing (figure-local px, the space of sockets). The Bailiff: his two pistols, each at the angle it is held
+ *  standing in that view (maps.js LOOSE: the pistol without the paw), and the brass whistle torn off its cord (at the chest where it hangs;
+ *  behind him in N and NE). The death also draws the pistols (c1 leaving the paws, one lying beside him in c5): see clips.js. */
+export function pieces(facing) {
+  if (!(facing >= 0 && facing < 8)) throw new Error(`bailiff: no facing ${facing}`);
+  if (pcache.has(facing)) return pcache.get(facing);
+  const mirror = facing > 4, view = VIEWS[mirror ? 8 - facing : facing], p = celPose(view, 'idle', 0), out = [];
+  for (const side of ['L', 'R']) {
+    const a = p.arms.find((q) => q.side === side), t = layer(K); drawLoose(t, a.paw || a.wr, a.gun);
+    out.push({ id: `pistol${side}`, ...cut(t), heavy: false });
+  }
+  const at = p.whistle ? p.whistle.at : [p.head[0], p.head[1] + 4], w = layer(K);
+  stamp(K, w, WHISTLE, at[0] - 5, at[1] - 3, { part: P.whistle, parts: GP }); // the whistle's own pixels land where it hangs
+  out.push({ id: 'whistle', ...cut(w), heavy: false });
+  const r = out.map((q) => facingPiece(q, mirror)); pcache.set(facing, r); return r;
 }
