@@ -148,6 +148,37 @@ Counts in the concept are ceilings. Nothing ships standing in.
   faults in `src/art/enemies/check.mjs`, logs in `docs/agents/{rat,hound,boar}.md`. The clip tables in
   `docs/design/combat.md` are frozen; the Bailiff's fire holds are 2, 12, 2, 12, 2, 8. Their rules in the sim are a
   separate worker, still out.
+- 2026-12-06 (late night): **the animals fight.** Sim round 4 merged (`3341a04`; 28 test groups, 128 planted
+  faults): the Bulwark plants and slams a sector and his shield stops pellets and the blade from the front; the Intern
+  drips oil, whistles and blows; the Bailiff keeps his distance, vaults low props and fires three shots, the third to
+  strike back. Wired into the room (`b4972dd`): `?cast=bulwark,intern,bailiff` spawns them, animals' bodies lie where
+  they fall, `tools/smoke-play.mjs` checks every cel's hold against the sim's tables and fails on a planted wrong
+  hold. Effects round 4 merged (`fd203b5`): smoke, dust and scorch are typed cels. Open ruling: the Bailiff does not
+  vault the Hollow's hedges (they are walls; he vaults only low props).
+- 2026-12-06 (late night): **the animals read blind** (one outside read, Gemini). Species were named right (boar 95 %
+  sure, rat 90, hound 85). Quality out of 100: Bram 76, boar 66, Surveyor 58, rat 48, hound 38; "not ready to ship".
+  The hound's pistols read as knives, his NE view as his N view, his whistle's warning vanished into the plum coat;
+  the rat's tank read as a striped hat from the front and swallowed him from behind; both deaths read as smears.
+  Sheet, brief and read: `~/Outbox/2026-12-06-muzzle/animals/blind-read/`. Round 2 of the hound and the rat is out.
+- 2026-12-06 (late night): **David: "Let's improve the combat polish and juice. Treat enter the gungeon and nuclear
+  throne as the gold standard. Grade the current combat from 0-100."** New tools: `tools/clip.mjs` records a seeded
+  fight tick for tick with an event log; `tools/strips.mjs` cuts tick strips round named events
+  (`tools/feel-moments.json`, `-more.json`; the reference fight is seed 21, 1200 ticks, cast bulwark, bailiff,
+  intern, surveyor). The outside grade of the build at `fd203b5`, from six strips and the feel numbers: **46 of 100**
+  (gun 34, melee 46, enemy reaction 48, kills 42, blasts 54, hero hurt 40, enemy warnings 44, clarity 56). An
+  earlier read of the build before the smoke merge, with cell labels one tick early, gave 38. Both reads and the
+  strips: `~/Outbox/2026-12-06-muzzle/juice/`. A model cannot grade feel in the hand: the grade is from frames and
+  numbers.
+- 2026-12-06 (late night): **the juice pass, pass mark set before the first edit.** The same fight, seed and moments
+  as the baseline, read blind (files a and b, no word on which is newer), twice with the order swapped: the new build
+  must win both times on gun, melee, enemy reaction, kills and blasts, and must not lose on clarity; the effects
+  check's limits (hero cover, smoke budget, number clear of smoke) pass unchanged. Two halves. A: effects, glue,
+  render and camera with the sim untouched, so the comparison is on identical ticks. B: the feel numbers. Gate 2 is
+  held until the juiced build, then run once on unseen seeds; the build before the pass is `80eb397`.
+  A, the lead's part (`c81a444`): the strike-back holds Bram in his contact drawing through the stop and has no
+  screen veil; a hit on Bram is white for 3 real ticks (the freeze held it for 15), then he blinks while he cannot be
+  hurt, and the shot breaks on him; cleaver hits throw more sparks and scrape dust; 16 bodies lie two minutes; flash
+  lights and the glow fall off in hard bands (two reads called the smooth halo wrong in kind for pixel art).
 
 ## Contracts added at the browser integration (lead)
 
@@ -181,8 +212,11 @@ Counts in the concept are ceilings. Nothing ships standing in.
 - Effects: the smoke and the scorch are computed blobs (a density field against noise) where FARSICK's are typed cels;
   three rounds of tuning swung between stones and white cotton. Round 4 retypes them. The blast's first tick still
   reads as a sticker star; a blast costs 0.14-0.35 ms; the blast's light whitens Bram for 2-4 ticks.
-- The animal enemies are specified and in flight, none is in the game yet: after art and rules land they need wiring
-  into the room, the renderer, the effects (the slam's arc, the ricochet, the whistle, the oil) and the sound.
+- The animal enemies are in the room and fight by their rules. Their effects and sounds are being made in the juice
+  pass (before it, the slam, the shield, the oil, the tank's blast, the whistles and the vault drew and sounded
+  nothing). The hound and the rat scored 38 and 48 blind; round 2 of both is out. The boar's shield notice is noise
+  and his NE view is close to N. The sim worker's balance notes are not applied (Bulwark 140 -> 240 hp, Bailiff
+  band 110-140, Bailiff stun 16 -> 48).
 - Audio has been checked by rule and never heard by anyone.
 - Perf figures were taken on a loaded machine and are void; the per-tick allocation budgets are not met.
 - Only one outside model family (Gemini) has judged anything; Codex was under its quota floor.
