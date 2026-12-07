@@ -18,6 +18,7 @@ const CHECKS = [
   ['determinism', 'tools/play.mjs', ['determinism'], 'browser'],
   ['boot-hollow', 'tools/play.mjs', ['boot', '--scene', 'hollow'], 'browser'],
   ['determinism-hollow', 'tools/play.mjs', ['determinism', '--scene', 'hollow'], 'browser'],
+  ['loop', 'tools/play.mjs', ['loop'], 'browser'], // enter, pause, lose, retry, win, replay from the default page (planted faults: play.mjs loop --prove)
 ];
 const NAMES = CHECKS.map((c) => c[0]);
 if (only) { const unknown = only.filter((n) => !NAMES.includes(n)); if (oi >= 0 && !only.length || unknown.length) { console.log(`verify: unknown check${unknown.length === 1 ? '' : 's'} ${unknown.join(', ') || '(none named)'}; the checks are: ${NAMES.join(', ')}`); process.exit(2); } }

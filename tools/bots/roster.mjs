@@ -162,7 +162,7 @@ export function rosterFight(o) {
 }
 
 // --- the table ---
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) { // the table in Node; the page (tools/play.mjs loop) imports the bots only
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : +process.argv[i + 1]; };
   const N = arg('n', 40), BASE = arg('seed', 7000), mean = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1), f = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '-');
   console.log(`roster fights: ${N} seeds each from ${BASE}, grey-box yard, Bram 6 pips, 90 s limit`);

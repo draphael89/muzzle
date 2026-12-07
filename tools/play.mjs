@@ -3,6 +3,10 @@
 //   node tools/play.mjs capture <scene> <out.png> [--scale 4] [--view final|albedo|normals|z|light|shadow|...] [--seed 7] [--press 'right:40 lab2 .:30'] [--stress]
 //   node tools/play.mjs determinism                             two fresh loads of ?seed=7&paused=1, step(120), same hash; seed 8 must differ
 //   node tools/play.mjs perf [--stress] [--throttle 4] [--frames 600]   frame timings, GPU time (timer query and readback, best of five), steady allocation
+//   node tools/play.mjs loop [--plant pause-in-step|safe-on] [--prove]   the player's loop from the default page (no query), real keys:
+//       walk to the barricade and E (the fight starts); Esc pauses (no tick for 30 frames) and resumes; M mutes; a lost focus pauses; with no
+//       input Bram dies and BRAM IS DOWN shows; R starts again and a bot (tools/bots) wins: THE HOLLOW STANDS; R again, the same recorded
+//       inputs replayed, reach the sim hash a fresh load of ?seed=1&fight=1 reaches at the same tick. --prove: each plant must make it FAIL
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -91,6 +95,76 @@ async function perf() {
   console.log(JSON.stringify(res, null, 1));
 }
 
-const CMDS = { boot, capture, determinism, perf };
+// --- the loop: enter, pause, lose, retry, win, replay ---
+const LOOP_PLANTS = {
+  // the pause key read inside the sim step: a paused loop runs no steps, so Esc can never resume
+  'pause-in-step': `(()=>{const A=__game.app, f=A.frame; A.frame=()=>{}; const st=A.step; A.step=()=>{f(); st();}; return 1})()`,
+  // the safe flag left on after the notice: an idle Bram can never die
+  'safe-on': `(()=>{const S=__game.scene, st=S.step; S.step=(I)=>{st(I); S.sim.room.safe=true;}; return 1})()`,
+};
+/** the bot and the recorder, installed in the page: S.auto plays the careful roster bot and keeps each tick's input in window.__rec */
+const BOT_JS = `Promise.all([import('/tools/bots/roster.mjs'), import('/tools/bots/index.mjs'), import('/src/core/rng.js')]).then(([R, B, G]) => {
+  const S = __game.scene, seed = __game.app.seed, H = B.makeHuman(seed, { name: 'roster-careful' }), st = { side: new G.Rng(seed, 'side').chance(0.5) ? 1 : -1, plan: {}, tried: {}, plants: 0 };
+  window.__rec = []; S.auto = (sim) => { const i = R.ROSTER_BOTS.careful(sim, H, st); window.__rec.push({ ...i }); return i; }; return 1; })`;
+const REPLAY_JS = (rec) => `(()=>{const R=${JSON.stringify(rec)}; let k=0; __game.scene.auto=()=>({...R[k++]}); return R.length})()`;
+async function loop() {
+  if (flag.prove !== undefined || argv.includes('--prove')) {
+    let missed = 0;
+    for (const plant of Object.keys(LOOP_PLANTS)) { const r = await loopRun(plant); const ok = !r.ok; if (!ok) missed++; console.log(`plant ${plant.padEnd(14)} -> ${ok ? 'CAUGHT' : 'MISSED'}${r.why ? ': ' + r.why : ''}`); }
+    if (missed) fail(`${missed} plant(s) missed`); else console.log('PASS loop --prove: every plant caught'); return;
+  }
+  const r = await loopRun(flag.plant || null);
+  console.log(JSON.stringify(r.log));
+  if (!r.ok) fail(r.why); else console.log(`PASS loop: entered, paused, lost, retried, won, replayed (hash ${r.log.replay.hash} at tick ${r.log.replay.tick})`);
+}
+async function loopRun(plant) {
+  const h = await launch(), log = {}, st = (p) => p.eval('__game.state()'), J = JSON.stringify;
+  const until = async (p, js, ms, what) => { try { return await p.waitFor(js, { timeout: ms }); } catch { throw new Error(what + ' (' + ms + ' ms)'); } };
+  try {
+    const p = await h.open('/index.html'); await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
+    if (plant === 'pause-in-step') await p.eval(LOOP_PLANTS[plant]);
+    let s = await st(p); if (s.scene !== 'hollow' || s.fight || s.hold.tool) throw new Error('the default page is not the Hollow at rest: ' + J({ scene: s.scene, fight: s.fight, hold: s.hold }));
+    // 1. walk to the barricade (real keys, the live loop) and tear the notice
+    await p.down('KeyD'); await until(p, '__game.state().hero.x >= 492', 20000, 'never walked east to the lane'); await p.up('KeyD');
+    await p.down('KeyW'); await until(p, '__game.state().hero.y <= 70', 20000, 'never walked north to the barricade'); await p.up('KeyW');
+    await p.key('KeyE', { hold: 60 }); await until(p, '__game.state().fight', 3000, 'E at the barricade did not start the fight');
+    if (plant === 'safe-on') await p.eval(LOOP_PLANTS[plant]);
+    s = await st(p); log.enter = { tick: s.tick, hero: s.hero };
+    // 2. Esc pauses: the banner, no tick for 30 frames, the sound quiet; M mutes and says so; Esc resumes
+    await p.key('Escape'); await until(p, "__game.state().banner === 'PAUSED'", 3000, 'Esc did not pause');
+    const t0 = (await st(p)).tick; await p.frames(30); const t1 = (await st(p)).tick; if (t1 !== t0) throw new Error(`paused, the tick moved ${t0} -> ${t1} in 30 frames`);
+    await p.key('Escape'); await until(p, `__game.state().tick > ${t1} && __game.state().banner === ''`, 3000, 'Esc did not resume');
+    await p.key('KeyM'); await until(p, '__game.state().muted', 2000, 'M did not mute'); await p.key('KeyM'); await until(p, '!__game.state().muted', 2000, 'M did not unmute');
+    await p.eval("window.dispatchEvent(new Event('blur'))"); await until(p, "__game.state().banner === 'PAUSED'", 2000, 'a lost focus did not pause');
+    await p.key('Escape'); await until(p, `!__game.state().hold.player`, 2000, 'Esc did not resume after the focus came back');
+    log.pause = { tick: t0, frames: 30 };
+    // 3. no input: Bram dies (within 3600 ticks of the fight) and BRAM IS DOWN shows
+    const dl = log.enter.tick + 3600;
+    await until(p, `(()=>{const s=__game.state(); return s.banner === 'BRAM IS DOWN' || s.tick > ${dl}})()`, 75000, 'neither dead nor 3600 ticks on');
+    s = await st(p); if (s.banner !== 'BRAM IS DOWN') throw new Error(`no defeat in 3600 ticks of the fight (health ${s.hp}, over ${s.over})`);
+    log.down = { tick: s.tick };
+    // 4. R starts again (the tools' hold from here, so the bot and the replay run on exact ticks); the bot wins: THE HOLLOW STANDS
+    await p.eval('__game.pause()'); await p.key('KeyR'); await until(p, "__game.state().tick === 0 && __game.state().fight && __game.state().banner === ''", 3000, 'R did not start again');
+    await p.eval(BOT_JS);
+    let won = false; for (let k = 0; k < 60 && !won; k++) { await p.eval('__game.step(60)'); await p.frames(2); s = await st(p); won = s.banner === 'THE HOLLOW STANDS'; if (s.over === 'dead') break; }
+    if (!won) throw new Error(`the bot did not win the retry (over ${s.over}, tick ${s.tick})`);
+    const rec = await p.eval('window.__rec'), N = rec.length; log.win = { tick: s.tick, inputs: N, hash: s.simHash };
+    // 5. R again: the recorded inputs, replayed, against a fresh load of ?seed=1&fight=1 at the same tick
+    await p.key('KeyR'); await until(p, "__game.state().tick === 0 && __game.state().banner === ''", 3000, 'R did not start again from the victory banner');
+    await p.eval(REPLAY_JS(rec)); await p.eval(`__game.step(${N})`); const a = await st(p);
+    const bad = [...p.errors, ...p.warnings, ...((await p.eval('window.__errors || []').catch(() => [])) || [])]; if (bad.length) throw new Error('console: ' + bad.slice(0, 3).join(' | '));
+    const q = await h.open(`/index.html?seed=${a.seed}&fight=1&paused=1`); await q.waitFor('!!window.__game');
+    await q.eval(REPLAY_JS(rec)); await q.eval(`__game.step(${N})`); const b = await q.eval('__game.state()');
+    log.replay = { tick: a.tick, hash: a.simHash, fresh: { tick: b.tick, hash: b.simHash }, first: log.win.hash };
+    if (a.tick !== N || b.tick !== N) throw new Error(`replay ticks ${a.tick} and ${b.tick}, want ${N}`);
+    if (a.simHash !== log.win.hash) throw new Error(`the replay (${a.simHash}) parts from the run it replays (${log.win.hash}) at tick ${N}`);
+    if (a.simHash !== b.simHash) throw new Error(`the retry (${a.simHash}) and a fresh ?seed=${a.seed}&fight=1 (${b.simHash}) part at tick ${N}`);
+    const bad2 = [...q.errors, ...q.warnings]; if (bad2.length) throw new Error('console (fresh load): ' + bad2.slice(0, 3).join(' | '));
+    return { ok: true, log };
+  } catch (e) { return { ok: false, why: e.message, log }; }
+  finally { await h.close(); }
+}
+
+const CMDS = { boot, capture, determinism, perf, loop };
 if (!CMDS[cmd]) { console.error('commands: ' + Object.keys(CMDS).join(', ')); process.exit(2); }
 try { await CMDS[cmd](); } catch (e) { console.error('ERROR ' + (e.stack || e.message)); process.exitCode = 2; }
