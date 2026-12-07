@@ -24,13 +24,15 @@ const BACK = (o = {}) => ({ map: 'BACK', ...o });
 const arm = (sh, el, ha, o = {}) => ({ p: [sh, el, ha], ...o });
 
 // carried: the plate held square ahead of him (higher on the screen than his shoulders), its rim and both top corners over his back
+// his hands on its edges either side of his head, the elbows out: he holds it, it is not slung on his back
 const CARRY = [3, -6];
-export const idle = IDLE.body.map((b, i) => at(STAND, { body: [0, b], head: [0, IDLE.head[i]], helm: [0, IDLE.helm[i]], sh: [CARRY[0], CARRY[1] + IDLE.sh[i]], hv: IDLE.hv[i] }));
+const hold = (b, s) => [arm([-10, -21 + b], [-14, -24 + b], [-10, -27 + s], { z: 'armMid' }), arm([10, -21 + b], [14, -24 + b], [10, -27 + s], { z: 'armMid' })];
+export const idle = IDLE.body.map((b, i) => at(STAND, { body: [0, b], head: [0, IDLE.head[i]], helm: [0, IDLE.helm[i]], sh: [CARRY[0], CARRY[1] + IDLE.sh[i]], hv: IDLE.hv[i], arms: hold(b, IDLE.sh[i]) }));
 
 // walking away: a landing trotter is higher on the screen, a planted one slides down it 3 px a cel; the rim rocks past his shoulder
 export const walk = WALK.bob.map((b, i) => {
   const leg = (l, ph) => { const [a, u] = legAt(i, ph); return { ...step(l, 0, -a + u, b), pl: u === 0, far: u < -1 }; };
-  return at(STAND, { body: [0, b], head: [0, WALK.head[i]], helm: [0, WALK.helm[i]], sh: [CARRY[0] + WALK.rock[i][1], CARRY[1] + WALK.sh[i]], st: BACK({ shear: WALK.rock[i] }), legs: [leg(L0, 3), leg(R0, 0)] });
+  return at(STAND, { body: [0, b], head: [0, WALK.head[i]], helm: [0, WALK.helm[i]], sh: [CARRY[0] + WALK.rock[i][1], CARRY[1] + WALK.sh[i]], st: BACK({ shear: WALK.rock[i] }), legs: [leg(L0, 3), leg(R0, 0)], arms: hold(b, WALK.sh[i]) });
 });
 
 const WIDE = (hy = -8) => [{ hip: [-6, hy], x: -8, y: 0 }, { hip: [5, hy], x: 7, y: 0, mirror: true }];
@@ -43,10 +45,10 @@ export const plant = [
     arms: [arm([-10, -21], [-14, -18], [-9, -21], { far: true, hand: 'none' }), arm([10, -21], [14, -18], [9, -21], { hand: 'none' })] }),
   // held high in front of him, beyond his head: we see its back and straps over his ears and its burning rim; his elbows out wide,
   // his hands on its lower corners
-  at(STAND, { body: [0, -2], head: [0, -1], sh: [4, -19], st: UP, hot: true, legs: WIDE(-12),
-    arms: [arm([-10, -23], [-15, -29], [-8, -35], { z: 'armFront' }), arm([10, -22], [16, -28], [9, -35], { z: 'armFront' })] }),
-  at(STAND, { body: [0, -3], head: [0, -1], helm: [0, -1], hv: 'flat', sh: [4, -21], st: UP, hot: true, legs: WIDE(-13),
-    arms: [arm([-10, -24], [-15, -31], [-8, -37], { z: 'armFront' }), arm([10, -23], [16, -30], [9, -37], { z: 'armFront' })] }),
+  at(STAND, { body: [0, -2], head: [0, -1], sh: [4, -15], st: UP, hot: true, legs: WIDE(-12),
+    arms: [arm([-10, -23], [-15, -28], [-9, -32], { z: 'armFront' }), arm([10, -22], [16, -27], [10, -32], { z: 'armFront' })] }),
+  at(STAND, { body: [0, -3], head: [0, -1], helm: [0, -1], hv: 'flat', sh: [4, -17], st: UP, hot: true, legs: WIDE(-13),
+    arms: [arm([-10, -24], [-15, -30], [-9, -34], { z: 'armFront' }), arm([10, -23], [16, -29], [10, -34], { z: 'armFront' })] }),
 ];
 
 const CROUCH = (hy) => [{ hip: [-6, hy], kn: [-9, -3], x: -8, y: 0 }, { hip: [5, hy], kn: [8, -3], x: 7, y: 0, mirror: true }];
@@ -58,9 +60,9 @@ export const slam = [
     arms: [arm([-10, -19], [-14, -23], [-9, -27], { z: 'armFront' }), arm([10, -19], [14, -23], [9, -27], { z: 'armFront' })] }),
   // the impact: buried ahead of him (its rim just shows over his crouched shoulders); the helmet bounced up
   at(STAND, { body: [0, 8], head: [0, 6], helm: [0, -1], sh: [7, 1], st: BACK({ bury: 3 }), legs: SPLAY(-3), ground: [[-12, 11, 0], [-4, 10, -11]],
-    arms: [arm([-10, -13], [-15, -10], [-9, -15], { z: 'armFront' }), arm([10, -13], [16, -10], [9, -15], { z: 'armFront' })] }),
+    arms: [arm([-10, -13], [-16, -16], [-7, -21], { z: 'armFront' }), arm([10, -13], [16, -16], [11, -21], { z: 'armFront' })] }),
   at(STAND, { body: [0, 6], head: [0, 3], sh: [7, 1], st: BACK({ bury: 3 }), legs: SPLAY(-5), ground: [[-12, 11, 0], [-4, 10, -11]],
-    arms: [arm([-10, -15], [-14, -12], [-9, -16], { z: 'armFront' }), arm([10, -15], [14, -12], [9, -16], { z: 'armFront' })] }),
+    arms: [arm([-10, -15], [-16, -18], [-7, -22], { z: 'armFront' }), arm([10, -15], [16, -18], [11, -22], { z: 'armFront' })] }),
 ];
 
 // the plate stood on its foot at his left flank (screen left), edge on with its face out, leaning in under his draped shield arm; his
