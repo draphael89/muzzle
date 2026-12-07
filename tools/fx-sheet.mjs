@@ -509,11 +509,128 @@ function checkFireHeight(fault) {
   return `highest tongue pixel ${worst} px above its cell's foot (${at}); 14 at most`;
 }
 
+// ------------------------------------------------------------------ r5-ranks: the animal ranks' attacks and warnings (src/fx/ranks.js). One block.
+import fs from 'node:fs';
+import { IGNORED as RANKS_IGNORED } from '../src/fx/ranks.js';
+import * as RANKS_CELS from '../src/fx/cels-ranks.js';
+/** set an enemy's state and its anim (clip, tick) as the sim would */
+function pose(s, i, state, clip, t, o = {}) { const e = s.enemies[i]; e.state = state; e.anim.clip = clip; e.anim.t = t; Object.assign(e, o); return e; }
+const plantAt = (t) => t <= 40 ? t % 2 === 0 || t >= 26 : t % 10 === 0;
+ROWS.push(
+  { name: 'ranks-slam', allow: ['danger', 'glim'], ticks: 120, at: plantAt, w: 128, h: 96, grounds: ['floor', 'dark', 'light'], per: 10,
+    setup(s) { s.b = enemy(s, 'bulwark', 104, 96, { r: 9, face: 0.35, facing: 2, gen: 1 }); },
+    tick(s, t) {
+      if (t === 1) { pose(s, s.b, 'plant', 'plant', 1); ev(s, 'enemy_warn', { x: 104, y: 96, dir: 0.35, n: 27, d: s.tick + 30, id: s.b, k: 'plant' }); }
+      else if (t > 1 && t <= 27) pose(s, s.b, 'plant', 'plant', t);
+      else if (t > 27 && t <= 41) pose(s, s.b, 'slam', 'slam', t - 27);
+      else if (t > 41) pose(s, s.b, 'rest', 'rest', t - 41);
+      if (t === 30) ev(s, 'slam', { x: 104 + dcos(0.35) * 9, y: 96 + dsin(0.35) * 9, dir: 0.35, n: 0, d: 50 * DEG, r: 43, id: s.b });
+    }, cam: () => [124, 100] },
+  { name: 'ranks-shield', allow: ['glim'], ticks: 24, every: 1, w: 80, h: 64, grounds: ['floor', 'dark'],
+    setup(s) { s.b = enemy(s, 'bulwark', 120, 104, { r: 9, face: PI, facing: 6 }); s.player.x = 70; s.player.y = 104; },
+    tick(s, t) {
+      if (t === 1) for (let k = 0; k < 5; k++) { const y = 86 + k * 2; ev(s, 'shield', { x: 112, y, dir: 0.05 * (k - 2), id: s.b, k: 'pellet' }); ev(s, 'shot_end', { x: 112, y, n: 6, k: 'pellet' }); }
+      if (t === 12) ev(s, 'shield', { x: 113, y: 90, dir: 0, id: s.b, k: 'swing' });
+    }, cam: () => [110, 92] },
+  { name: 'ranks-rat', allow: ['danger', 'flame'], ticks: 90, at: (t) => t <= 36 ? t % 3 === 0 || t >= 32 : t % 6 === 0, w: 128, h: 96, grounds: ['floor', 'dark', 'light'], per: 10,
+    setup(s) { s.r = enemy(s, 'intern', 120, 100, { r: 6, facing: 2, gen: 1 }); const g = s.grid; g.oiled = 0; for (let k = 0; k < 9; k++) { const cx = 14 + k * 1.5 | 0, cy = 26 + (k & 1); g.state[cy * g.cw + cx] = 4; g.oiled++; } },
+    tick(s, t) {
+      if (t === 1) { pose(s, s.r, 'whistle', 'whistle', 1); ev(s, 'enemy_warn', { x: 120, y: 100, dir: 0, n: 33, d: s.tick + 33, id: s.r, k: 'whistle' }); }
+      else if (t > 1 && t < 34) pose(s, s.r, 'whistle', 'whistle', t);
+      if (t === 34) { pose(s, s.r, 'die', 'die', 1); ev(s, 'tank_blast', { x: 120, y: 100, n: 0, d: 1, r: 46, id: s.r }); ev(s, 'enemy_die', { x: 120, y: 100, id: s.r, k: 'intern' }); }
+      if (t === 60) s.enemies[s.r].alive = false;
+    }, cam: () => [118, 90] },
+  { name: 'ranks-hound', allow: ['danger', 'gold', 'glim'], ticks: 50, every: 1, from: 0, w: 96, h: 72, grounds: ['floor', 'dark'], per: 10,
+    setup(s) { s.h = enemy(s, 'bailiff', 110, 110, { r: 7, facing: 2, face: 0, gen: 1 }); },
+    tick(s, t) {
+      if (t === 1) { pose(s, s.h, 'whistle', 'whistle', 1); ev(s, 'enemy_warn', { x: 110, y: 110, dir: 0, n: 18, d: s.tick + 19, id: s.h, k: 'whistle' }); }
+      else if (t > 1 && t <= 18) pose(s, s.h, 'whistle', 'whistle', t);
+      else if (t > 18) pose(s, s.h, 'fire', 'fire', t - 18);
+      const j = [19, 33, 47].indexOf(t); if (j >= 0) { ev(s, 'enemy_fire', { x: 118, y: 96, dir: 0, n: 1, d: j + 1, id: s.h, k: ['muzzleL', 'muzzleR', 'both'][j] }); shot(s, j === 1 ? 'gold' : 'hard', 118, 96, 0, 2.2); }
+    }, cam: () => [124, 92] },
+  { name: 'ranks-vault', allow: [], ticks: 30, every: 1, w: 96, h: 48, grounds: ['floor'], per: 10,
+    tick(s, t) { if (t === 1) ev(s, 'vault', { x: 90, y: 104, dir: 0, n: 128, d: 104, r: 38, id: -1 }); }, cam: () => [110, 96] },
+  { name: 'ranks-oilfire', allow: ['flame'], ticks: 60, every: 6, w: 96, h: 64, grounds: ['floor', 'dark'],
+    setup(s) { const g = s.grid; g.hot = new Uint8Array(g.cw * g.ch); for (let k = 0; k < 6; k++) { const i = 26 * g.cw + 20 + k; g.state[i] = 16 + 60; g.burnT[i] = 120; g.hot[i] = 1; g.burning++; } for (let k = 0; k < 6; k++) { const i = 22 * g.cw + 20 + k; g.mat[i] = 1; g.state[i] = 16 + 60; g.burnT[i] = 120; g.burning++; } }, cam: () => [94, 96] },
+);
+/** every event type the sim emits (emit(sim, '<type>') in src/game/*.js) is a case in the fx switch or listed in ranks.js IGNORED with a reason */
+function checkCoverage(fault) {
+  const here = path.dirname(new URL(import.meta.url).pathname), game = path.join(here, '../src/game'), emitted = new Set();
+  for (const f of fs.readdirSync(game)) if (f.endsWith('.js')) for (const m of fs.readFileSync(path.join(game, f), 'utf8').matchAll(/emit\(sim, '([a-z_]+)'/g)) emitted.add(m[1]);
+  let src = fs.readFileSync(path.join(here, '../src/fx/index.js'), 'utf8'); if (fault === 'uncovered') src = src.replace("case 'slam':", "case 'slam_':");
+  const cases = new Set([...src.matchAll(/case '([a-z_]+)'/g)].map((m) => m[1])), ign = RANKS_IGNORED;
+  const missing = [...emitted].filter((t) => !cases.has(t) && !(t in ign)), stale = Object.keys(ign).filter((t) => cases.has(t) || !emitted.has(t)), bare = Object.keys(ign).filter((t) => !(typeof ign[t] === 'string' && ign[t].length > 12));
+  if (missing.length) throw new Error(`event types with no effect and no reason: ${missing.join(', ')}`);
+  if (stale.length) throw new Error(`IGNORED lists types that are drawn or never emitted: ${stale.join(', ')}`);
+  if (bare.length) throw new Error(`IGNORED entries without a reason: ${bare.join(', ')}`);
+  if (emitted.size < 40) throw new Error(`only ${emitted.size} emitted types found: the scan is broken`);
+  return `${emitted.size} emitted types: ${[...emitted].filter((t) => cases.has(t)).length} drawn, ${Object.keys(ign).length} ignored with a reason`;
+}
+/** every typed cel of the ranks has no piece under 3 px, in any cel or crack stage (an effect ends in pieces, never stray pixels) */
+function checkRankPieces(fault) {
+  const all = []; for (const [k, v] of Object.entries(RANKS_CELS)) if (Array.isArray(v)) v.flat(2).forEach((c, i) => { if (c && c.n !== undefined) all.push([`${k}[${i}]`, c]); });
+  if (fault === 'speck') all.push(['planted', RANKS_CELS.CLOD[0] && { ...RANKS_CELS.CLOD[0], n: 1 }]);
+  let worst = 99, at = '';
+  for (const [name, c] of all) {
+    const stages = c.stage ? c.stages : 1;
+    for (let st = 0; st < stages; st++) { const keep = c.stage ? Array.from(c.stage, (v) => v >= st) : null; if (keep && !keep.some(Boolean)) continue; const p = RANKS_CELS.pieces(c, keep); if (p.length && p[0] < worst) { worst = p[0]; at = `${name} stage ${st}`; } }
+  }
+  if (worst < 3) throw new Error(`a ${worst} px piece in ${at}; 3 px at least`);
+  return `${all.length} typed cels (and every crack stage): smallest piece ${worst} px (${at})`;
+}
+/** a busy fight of the ranks only: deterministic, no growth, hero never covered, nothing left by tick 700 but the floor's marks */
+function ranksBusy(fault, onTick) {
+  const sim = fakeSim(), fx = createFx({ seed: 13, fault }), rng = new Rng(4, 'ranks'), G = new Overlay(220, 170), F = new Overlay(220, 170);
+  sim.player.x = 110; sim.player.y = 100;
+  const b = enemy(sim, 'bulwark', 100, 90, { r: 9, gen: 1 }), r = enemy(sim, 'intern', 130, 110, { r: 6, gen: 1 }), h = enemy(sim, 'bailiff', 80, 120, { gen: 1 });
+  for (let t = 0; t < 700; t++) {
+    sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim);
+    const ph = t % 60, face = rng.range(-PI, PI);
+    if (ph === 0) { sim.enemies[b].alive = true; pose(sim, b, 'plant', 'plant', 1, { face, facing: rng.int(0, 7) }); ev(sim, 'enemy_warn', { x: 100, y: 90, dir: face, n: 27, d: sim.tick + 30, id: b, k: 'plant' }); }
+    if (ph > 0 && ph < 28) pose(sim, b, 'plant', 'plant', ph + 1); if (ph >= 28 && ph < 42) pose(sim, b, 'slam', 'slam', ph - 27);
+    if (ph === 30) { const e = sim.enemies[b]; ev(sim, 'slam', { x: 100 + dcos(e.face) * 9, y: 90 + dsin(e.face) * 9, dir: e.face, d: 50 * DEG, r: 43, id: b }); }
+    if (ph === 5) { pose(sim, r, 'whistle', 'whistle', 1, { alive: true, facing: rng.int(0, 7) }); ev(sim, 'enemy_warn', { x: 130, y: 110, n: 33, d: sim.tick + 33, id: r, k: 'whistle' }); }
+    if (ph > 5 && ph < 38) pose(sim, r, 'whistle', 'whistle', ph - 4); if (ph === 38) { pose(sim, r, 'die', 'die', 1); ev(sim, 'tank_blast', { x: 130, y: 110, r: 46, d: 1, id: r }); }
+    if (ph === 10) { pose(sim, h, 'whistle', 'whistle', 1, { facing: rng.int(0, 7) }); ev(sim, 'enemy_warn', { x: 80, y: 120, n: 18, d: sim.tick + 19, id: h, k: 'whistle' }); }
+    if (ph > 10 && ph < 28) pose(sim, h, 'whistle', 'whistle', ph - 9); if (ph >= 28 && ph < 50) pose(sim, h, 'fire', 'fire', ph - 27);
+    if (ph === 28 || ph === 42) ev(sim, 'enemy_fire', { x: 88, y: 110, dir: 0, n: 1, d: ph === 28 ? 1 : 2, id: h, k: ph === 28 ? 'muzzleL' : 'both' });
+    if (ph === 15 || ph === 16) for (let k = 0; k < 6; k++) { const y = 80 + k; ev(sim, 'shield', { x: 106, y, dir: rng.range(-PI, PI), id: b, k: k ? 'pellet' : 'swing' }); ev(sim, 'shot_end', { x: 106, y, n: 6, k: 'pellet' }); }
+    if (ph === 20) ev(sim, 'vault', { x: 80, y: 120, dir: face, n: 80 + dcos(face) * 40, d: 120 + dsin(face) * 40, r: 40, id: h });
+    if (t % 7 === 0) { const g = sim.grid, i = rng.int(0, g.cw * g.ch - 1); if (g.state[i] === 0) g.state[i] = 4; }
+    if (t % 11 === 0) shot(sim, 'hard', rng.range(60, 160), rng.range(60, 140), rng.range(-PI, PI), 1.7).life = 120;
+    fx.consume(sim); G.begin(0, 0); F.begin(0, 0); const out = fx.draw(null, sim, { ground: G, fx: F }, 1); onTick(t, fx, out, G, F, sim);
+  }
+}
+function checkRanksDeterminism(fault) {
+  const hs = [0, 1].map(() => { let hh = 0x811c9dc5; ranksBusy(fault, (t, fx, out, G, F) => { hh = fnv(hh, G.ramp); hh = fnv(hh, F.ramp); hh = fnv(hh, F.step); }); return hh; });
+  if (hs[0] !== hs[1]) throw new Error(`two ranks runs differ: ${hs[0].toString(16)} vs ${hs[1].toString(16)}`);
+  return `two 700-tick ranks runs hash ${hs[0].toString(16)}`;
+}
+function checkRanksAlloc(fault) {
+  let before, after; ranksBusy(fault, (t, fx) => { if (t === 99) before = census(fx); if (t === 699) after = census(fx); });
+  const bad = grown(before, after); if (bad.length) throw new Error('grew over the ranks run: ' + bad.slice(0, 4).join(', '));
+  return 'the ranks pools are steady over 600 ticks';
+}
+/** Bram stands in the middle of every ranks effect: smoke, dust and clods never cover his body box on the fx layer, and a hostile shot drawn
+ *  over a ranks effect is never overdrawn (hostile shots draw last) */
+function checkRanksCover(fault) {
+  let worst = 0, at = '', lost = 0;
+  ranksBusy(fault, (t, fx, out, G, F, sim) => {
+    const c = cover(F, sim.player); if (c > worst) { worst = c; at = `t${t}`; }
+    for (const s of sim.shots) { const x = Math.round(s.x), y = Math.round(s.y); if (s.alive && !s.friendly && x > 6 && y > 6 && x < F.w - 6 && y < F.h - 6 && F.at(x, y) !== R.danger) lost++; }
+  });
+  if (worst > 0.02) throw new Error(`ranks effects cover ${Math.round(worst * 100)}% of Bram's body box (${at}); 2% at most`);
+  if (lost) throw new Error(`a hostile shot's heart was overdrawn ${lost} times`);
+  return `ranks effects cover at most ${(worst * 100).toFixed(1)}% of Bram's body box (${at || 'never'}); hostile shots never overdrawn`;
+}
+const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover']];
+// ------------------------------------------------------------------ r5-ranks end
+
 async function main() {
   if (CHECK) {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
       ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'],
-      ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog']];
+      ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog']].concat(RANKS_TESTS); // r5-ranks
     const only = argv.includes('--new') ? 10 : 0;
     let fail = 0;
     for (const [name, f, fault] of tests.slice(only)) {

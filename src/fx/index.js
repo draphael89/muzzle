@@ -19,6 +19,7 @@ import { Overlay } from './overlay.js';
 import { blastBody, blastRing, hr } from './blast.js';
 import { TONGUE } from './tongues.js';
 import { GUARD, GLOW, CLEAR, smokeCel, scorchKind, scorchDraw, hold, pass } from './smoke.js';
+import { Ranks } from './ranks.js'; // r5-ranks
 
 export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
@@ -80,11 +81,13 @@ class Fx {
       particles: { n: 0, cap: CAP.particles, x: new Float32Array(CAP.particles), y: new Float32Array(CAP.particles), z: new Float32Array(CAP.particles), size: new Float32Array(CAP.particles), ramp: new Uint8Array(CAP.particles), step: new Uint8Array(CAP.particles), em: new Uint8Array(CAP.particles) },
     };
     this.ring = { x: 0, y: 0, r: 0 }; this.cr = new Int32Array(4);
+    this.ranks = new Ranks(this); // r5-ranks
     this.reset();
   }
 
   reset() {
     for (const p of this.pools) p.clear();
+    this.ranks.reset(); // r5-ranks
     this.wt = 0; this.lastWS = -1; this.hurtT = 0; this.flashT = 0; this.flashL = 1; this.flashV = 0; this.flashB = 0; this.bloomT = -1; this.bloomX = 0; this.bloomY = 0;
     this.out.lights.length = 0; this.out.bloomRing = null; this.out.shake.x = this.out.shake.y = 0; this.out.flashBram = 0; this.out.particles.n = 0;
     const P = this.out.post; P.vignette = P.hurt = P.flash = P.danger = P.freezeTint = 0;
@@ -207,6 +210,7 @@ class Fx {
       case 'ignite': this.star(SK.LICK, x, y + 2); this.ember(x, y, 6); this.ember(x + 2, y, 8); break;
       case 'burnout': { const n = Math.min(2, 1 + (e.n >> 2)); for (let k = 0; k < n; k++) this.bit(BK.ASH, x + this.r(-2, 2), y + this.r(-2, 2), 1, this.r(0, TAU), this.r(0.2, 0.8), this.r(0.8, 1.6), (this.r(24, 40)) | 0); break; }
       case 'shot_end': {
+        if (e.n === 6) { this.ranks.event(e, sim); break; } // r5-ranks
         if (e.n !== 0 && e.n !== 1) break;
         if (e.k === 'hard') this.star(SK.ORBPOP, x, y); else if (e.k === 'gold') this.star(SK.DIAPOP, x, y);
         else if (e.k === 'pellet' && e.n === 1) { this.spark(x, y + LIFT, LIFT, this.r(0, TAU), 1, 5); this.puffAt(PK.DUST, 0, x, y + LIFT, 0, 0, 0, 1); }
@@ -214,7 +218,7 @@ class Fx {
       }
       case 'enemy_tell': if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 1; this.tellStart[e.id] = e.tick; this.tellLock[e.id] = e.d; this.tellDir[e.id] = d; this.lockT[e.id] = 0; } break;
       case 'enemy_lock': if (e.id >= 0 && e.id < this.ne) { this.lockT[e.id] = 2; this.tellDir[e.id] = d; } break;
-      case 'enemy_fire': if (e.id >= 0 && e.id < this.ne) this.tellOn[e.id] = 0; this.star(SK.LENS, x, y); this.puffAt(PK.S, 1, x + dcos(d) * 6, y + dsin(d) * 5, dcos(d) * 0.3, 0, 1); break;
+      case 'enemy_fire': if (e.id >= 0 && e.id < this.ne) this.tellOn[e.id] = 0; if (this.ranks.fire(e, sim)) break; /* r5-ranks: a Bailiff's pistol is drawn by ranks.js */ this.star(SK.LENS, x, y); this.puffAt(PK.S, 1, x + dcos(d) * 6, y + dsin(d) * 5, dcos(d) * 0.3, 0, 1); break;
       case 'enemy_state': if (e.id >= 0 && e.id < this.ne && e.k !== 'aim') this.tellOn[e.id] = 0; break;
       case 'enemy_hurt': if (e.id >= 0 && e.id < this.ne) { const f = FLASH_T[e.k] || 2; if (f > this.eFlash[e.id]) this.eFlash[e.id] = f; } break;
       case 'enemy_stun': if (e.id >= 0 && e.id < this.ne) this.stunT[e.id] = e.n; break;
@@ -226,6 +230,12 @@ class Fx {
       }
       case 'prop_hit': if (e.id >= 0 && e.id < this.ne) { this.numT[e.id] = 0; this.numV[e.id] = Math.round(e.r); } break;
       case 'freeze': if (e.k === 'last') { this.flashT = this.flashL = 6; this.flashV = 0.5; } break;
+      case 'enemy_warn': this.ranks.event(e, sim); break; // r5-ranks
+      case 'slam': this.ranks.event(e, sim); break; // r5-ranks
+      case 'shield': this.ranks.event(e, sim); break; // r5-ranks
+      case 'oil': this.ranks.event(e, sim); break; // r5-ranks
+      case 'tank_blast': this.ranks.event(e, sim); break; // r5-ranks
+      case 'vault': this.ranks.event(e, sim); break; // r5-ranks
       default: break;
     }
   }
@@ -265,6 +275,7 @@ class Fx {
     }
     const P = this.puffs; for (let i = 0; i < P.n; i++) if (P.life[i] > 0 && P.t[i] >= P.delay[i]) { P.x[i] += P.vx[i]; P.y[i] += P.vy[i]; P.vx[i] *= 0.92; P.vy[i] *= 0.92; }
     for (const p of this.pools) if (p !== this.kicks) p.age();
+    this.ranks.step(sim); // r5-ranks
     for (let i = 0; i < this.ne; i++) { if (this.eFlash[i] > 0) this.eFlash[i]--; if (this.lockT[i] > 0) this.lockT[i]--; if (this.stunT[i] > 0) this.stunT[i]--; if (this.pipT[i] > 0) this.pipT[i]--; if (this.numT[i] >= 0 && ++this.numT[i] > 48) this.numT[i] = -1; }
     if (this.bloomT >= 0 && ++this.bloomT > 84) this.bloomT = -1;
   }
@@ -339,6 +350,7 @@ class Fx {
       else if (k === SK.LICK) this.cand(45, 'flame', S.x[i], S.y[i], 4, 24, 'flame', 6, 0.6 * f, 0.5);
     }
     for (let c = 0; c < this.clusterN; c++) { const n = this.clN[c]; this.cand(60 + Math.min(20, n), 'fire', this.clX[c], this.clY[c], 6, 26 + Math.min(44, n * 1.6), 'flame', 5, 0.55 + Math.min(1, n / 18) * 0.8, 1); }
+    this.ranks.lights(sim); // r5-ranks
     if (this.bloomT >= 0) this.cand(120, 'bloom', this.bloomX, this.bloomY, 8, Math.max(12, this.ring.r), 'jade', 5, 1.2 * (1 - this.bloomT / 85), 0);
     const SH = sim.shots;
     if (SH) for (let i = 0; i < SH.length; i++) {
@@ -364,8 +376,10 @@ class Fx {
     const pl = sim && sim.player; GUARD.on = pl && this.fault !== 'cover' ? 1 : 0; GUARD.G = G; GUARD.F = F; if (pl) { GUARD.x = pl.x; GUARD.y = pl.y; }
     this.clearNumbers(sim);
     this.drawDecals(G);
+    this.ranks.drawGround(G, sim); // r5-ranks
     this.drawClouds(G, F, sim);
     this.drawShadows(G, sim, alpha); // after the zone, so a shot's shadow falls on the smoke lying there
+    this.ranks.drawWarn(G, sim); // r5-ranks
     this.drawPuffs(G, F, 0);
     this.drawBits(P, F);
     this.drawFireGround(G, sim);
@@ -380,6 +394,7 @@ class Fx {
     this.drawMuzzles(F);
     this.drawStars(F);
     this.drawShatter(F);
+    this.ranks.drawFx(F, sim); // r5-ranks
     this.drawTells(F, sim);
     this.drawHostile(F, sim, alpha);
     GUARD.on = 0;

@@ -401,3 +401,50 @@ computed blob and got stones, then cotton, then pebbles. The machine itself was 
 - The `ash` anchor at 4 moved, so the fire's burnt floor (env) is a touch lighter and browner in its steps 3 and 4. Steps 0–2 are unchanged.
 - Nobody but the fx agent has looked at this round.
 
+
+# Round 5 (ranks)
+
+The three animal enemies (Bulwark boar, Intern rat, Bailiff hound) now draw their warnings and blows. Everything lives in `src/fx/ranks.js` (class `Ranks`: pools, events, step, draw, lights) and `src/fx/cels-ranks.js` (typed cels). `index.js` only has hook lines marked `// r5-ranks`; `tools/fx-sheet.mjs` has one block between `r5-ranks` and `r5-ranks end`. No existing kick changed; new kicks: slam `kick(0, 1, 4, 6)`, a cleaver on the shield `kick(-cos, -sin, 2, 4)`. The sim is unchanged: `tools/strips.mjs` exited 0 on every pass.
+
+### What each event draws
+
+- **enemy_warn plant**: the real sector (K.r + depth + hurtR, half angle from the sim) as two dashed arcs (5 on, 3 off, marching) and dashed edges, danger 4, danger 6 for the last 3 ticks; it blinks every 16 ticks, then every 4 as the landing nears. A 2-tick danger glint on the shield rim socket.
+- **slam**: tick 0 the whole sector in paper 7, tick 1 its outer band in paper 6, then gone; timed by `sim.tick`, so hitstop does not hold it. 7 loam puffs along the far edge, 8 clods that bounce and rest 300 ticks, a crack 13 px into the bitten ground (5 typed views, mirrored) that rests 600+ ticks and breaks up in stages, and a 4 px downward kick.
+- **shield / shot_end n6**: a glim star on the shield face, sparks back toward Bram, a magenta streak reflected about the shield face for the pellet. Per-tick caps of 3 stars and 9 sparks.
+- **enemy_warn whistle (rat)**: danger steam jets at the valve socket, 3 cels (8 and 14 px), held 6 ticks, then 2 as the tell runs out.
+- **oil**: an oil blot (4 typed shapes, chosen by a cell hash) on every OIL cell, drawn from the grid, so it lasts as long as the cell is oil. Burning oil cells get one flame cel taller than the bed.
+- **tank_blast**: `this.blast(x, y, r, 3, d)` on the same tick, 9 oil drops that land as blots, and 3–4 iron and brass shards that stay.
+- **enemy_warn whistle (hound)**: danger sound arcs on both sides of the head, 3 growing cels by thirds of the tell.
+- **Bailiff enemy_fire**: a 9 px white-hearted star at the `muzzleL`/`muzzleR` socket (11 px at both for `both`), and one small puff.
+- **vault**: a dust kick at take-off; loam dust and two kicks at landing (vault.to later).
+
+### Checks added (`node tools/fx-sheet.mjs --check`, exit 0; existing limits unchanged)
+
+- **event coverage**: every `type:` emitted in `src/game` is either a case in the fx switch or in the exported `IGNORED` map with a reason (52 types: 36 drawn, 16 ignored). It also fails on stale or reasonless entries. Planted fault `uncovered` (the `slam` case removed) fails.
+- **ranks pieces**: no piece under 3 px in any ranks cel outside a last cel, including at each break-up stage (fault `speck`).
+- **ranks determinism** (fault `random`), **ranks alloc** (fixed pools, no growth over a 700-tick scripted fight; fault `grow`), **ranks hero cover** (ranks effects never sit on Bram's body box, and never overdraw a hostile shot's heart; fault `cover`).
+
+### Look-and-fix passes (seed 21, 1200 ticks, cast bulwark,bailiff,intern,surveyor, bot circuit)
+
+1. First build, seed 21. The plant's dashed sector reads at 1x and blinks faster; but its last ticks went to danger 7, which at L .96 read as white steel (the cleaver's colour), not a warning. The slam's paper sector is the biggest, palest thing on its tick. The crack was a 13 px black spider at the rim, hidden under his trotters; the rat's steam was a 4 px pink fleck. Fixed first: the hot warning is danger 6, the dashes danger 4 (most saturated). Then the crack retyped 19 px and moved 13 px into the bitten ground; the steam retyped 6 and 10 px tall.
+2. The hot warning now reads pink, the hound's arcs read as "((o))" growing on his head. The crack still did not show: on the sheet it was drawn in the wrong view (vertical for an east slam). A trailing comment on the slam line had swallowed the code that set the crack's view and mirror, so every crack was view 0. Fixed; and the crack's tones went from soot 0/2 (it read as ink, a black spider) to loam 2 with a soot 2 heart, dark earth in a split. Also seen: in burning straw the paper flash is speckled by the fire bed, which draws after the ground warnings.
+3. The crack now points along his heading in dark earth, revealed as the paper flash breaks to its outer band. On the sheet, the rat's steam was still a 3 px "Y" over his head, unreadable at 1x, and the hound's first arc cel, typed in danger 7, read white. Steam retyped to 8 and 14 px (a stem and a plume head that breaks off and rises); no warning cel uses danger 7 now (only the pistol's heart, which is meant to be white).
+4. Steam now reads as a pink jet that puffs faster; the pistol's white star and the hound's arcs read at 1x; the spang is small but there. Oil blots read as dark wet patches on grass, not scorch. But in the tank blast moment the oil drops landed as 1-2 px specks and the iron and brass shards could not be found at all. Fixed: a landed drop draws as a cell-sized BLOT until its last 60 ticks, then a DROP comma; drops fly slower (0.7-1.7) so they land inside the blast's ring; resting shards retyped to 3x4 and 2x4.
+5. Sheet look at the vault and oil fire rows: take-off and landing dust read on grass and straw and break into 3 px commas. Burning oil's tongue stands one cel above the bed. Then recorded the fight again.
+6. In 6-boar-slam the paper sector held from t to t+5: the pool ages by world steps, and the slam starts a hitstop, so a 2-tick flash froze for six frames over the fight. Fixed: the flash and its light are timed by sim.tick (which runs through the freeze), so tick 0 is the full sector, tick 1 the outer band, then gone.
+7. With the flash gone at t+2, the crack is what is left of the slam. At t+60 it read faintly at 1x, a scuff of loam 2 lines among the zone's scorch flecks. Retyped: the first 7 px of its spine are a 2 px soot heart (both the straight and the diagonal views), so it reads as a split, not a scratch. Break-up stages still leave no piece under 3 px (--check).
+8. 9-hound-fires and 10-pellets-on-shield. The whistle arcs read as "((" growing beside his head; the pistol's white star (9 px, 2 ticks, then four rays) sits in front of his hand. It draws about 8 px above where the sim puts the shot, because the art's muzzle socket and the sim's spawn point differ: that is in the art and sim, which I may not touch, so it is logged as a weak spot. On the shield, glim stars and streaks show for each pellet, at most 3 a tick, and Bram stays clear of them. Nothing to fix first in this pass.
+9. r5-oil-drip zoomed: the oil blots along the rat's track were near-black (oil 0/2 have almost no chroma) and sat beside a scorch patch looking like more scorch. Retyped: the rim is oil 4 (slate blue) and every blot carries a 2 px sheen of oil 7/6, so a track reads as wet.
+10. Recorded again: the oil track reads slate-blue with a teal glint beside the brown scorch. The slam reads as warning → paper flash → dust and clods → crack; tank blast frame 0 is the blast's star, the biggest and brightest thing; the pistol star and the hound's arcs read at 1x.
+
+### Weak spots (honest)
+
+- **The pistol flash sits about 8 px above the shot.** The art's muzzle sockets and the sim's shot spawn point disagree. Fixing it means changing src/art or src/game, which this round could not touch.
+- **The paper flash in burning straw gets speckled** by the fire bed, which draws after the ground warnings. Moving draw order would mean touching code outside the hook lines.
+- **Tank drops and shards are hard to find** in a busy real fight, even though they read on the sheet. Resting shards are 3–4 px wide.
+- **The crack is a 1 px loam line** with a 2 px heart for its first 7 px. Inside a smoke zone it is hidden until the zone clears.
+- **The shield spang is a 7 px star**: small next to the strike-back ring.
+- **No vault in the seed-21 fight.** Vault dust is seen only on the `ranks-vault` sheet.
+- **Burning oil's "one cel taller"** is the main fire's next tongue cel drawn on hot oil cells, not a taller cel of its own.
+- **The rat's steam is pink.** Danger is the only ramp allowed for a warning, so it reads as a pink jet, not white steam.
+- Nobody but the fx agent has looked at this round.
