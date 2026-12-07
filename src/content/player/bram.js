@@ -10,8 +10,8 @@ export default {
   move: { speed: 1.6, accelTicks: 3, stopTicks: 2, swingMul: 0.35, waterMul: 0.6 },
   hurt: { immune: 60, ordinary: 1, heavy: 2 },
   buffer: 7, // one press slot, newest wins, held this many ticks
-  // again: after a roll ends, no new roll may begin for this many ticks (a press in the tail waits in the buffer). 11 immune of 16 + 12 = 39%
-  // of a mashed roll, where it was 69% (docs/design/combat.md "Frame contracts"). Not read by the sim until the duel pass wires it
+  // again: after a roll ends (run out or cut into a swing or a shot), no new roll may begin for this many ticks; a press in the tail waits in the
+  // buffer (its usual 7 ticks) and begins on the first free tick. 11 immune of 16 + 12 = 39% of a mashed roll, where it was 69% (combat.md "Frame contracts")
   roll: { ticks: 16, immune: 11, speed: 3.25, cancelFrom: 12, again: 12 },
   shove: { ticks: 10, dist: 44, hitPad: 6, push: 48, pushTicks: 12, wallBonus: 20, cooldown: 270, parryCut: 60 },
   push: { self: 0.25 }, // share of a body overlap Bram takes when he meets an enemy (the enemy takes the rest)

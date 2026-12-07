@@ -56,7 +56,7 @@ are. Bodies are drawn from the feet.
   - Immunity: `immune` is ticks of hurt immunity left. `shotImmune` is true when any immunity applies this tick.
   - Feel: `flash`, `stop`.
   - Fire: `fireT` counts ticks in fire. A `hurt_grace` event fires `fire.graceWarn` (9) ticks before the grace runs out.
-  - Timers: `fireCd`, `shoveCd`.
+  - Timers: `fireCd`, `shoveCd`, `rollCd` (P3: the roll's tail; a roll may begin only at 0).
 - **`sim.enemies`** (pool of 16):
   - Identity and body: `alive, kind` (`surveyor` | `dummy`), `x, y, lift, r, hp, maxHp, powder`.
   - State: `state` (`move | plant | aim | fire | rest | stun | die`, or `idle` for the dummy), `t`, `facing`, `anim`.
@@ -881,3 +881,15 @@ careful 10.1 s / 1.02 hits, masher 6.4 s / 2.33, so expect about ±0.2 hits a fi
 - **Sockets the sim assumes**: Bulwark `rim` (the slam's x,y is the rim on the ground), Intern `valve` / `drip`, Bailiff `muzzleL` /
   `muzzleR` (the shot's start x,y is `lens` px along the aim from his chest, not the socket; draw the flash at the socket).
 - **Stats** (`sim.stats`): `shieldBlocks, pistolShots, slams, slamHits, tankBlasts, oilDrips, vaults, hostilePeak`.
+
+# P3 (2026-12-07): the duel pass, the frame contracts wired
+
+Spec: `docs/design/combat.md` "Frame contracts"; what changed and the numbers: combat.md "The duel pass: what changed and the numbers".
+Each contract is a commit with its own test group and planted faults.
+
+- **The roll's tail** (`bram.roll.again`, 12). `endRoll` (a roll run out, or cut into a swing or a shot) sets `p.rollCd = again + 1`;
+  it counts down on Bram's own ticks with `fireCd` and `shoveCd` (not while his hit-stop holds him), and a roll begins only at 0. A
+  roll pressed in the tail stays in the buffer for the buffer's usual 7 ticks: pressed in the last 7 ticks of the tail it begins on
+  the first free tick, pressed earlier it expires. Mashed, rolls start 28 ticks apart: immune 11 in 28 (39.3%). Group `roll tail`.
+  `roll mash` now measures over 3600 ticks, not 600: at the contract the 600-tick window ends right after an immune burst and reads
+  40.3% (242 of 600), which is the window's edge, not the rule.

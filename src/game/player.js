@@ -14,7 +14,7 @@ export function makePlayer(sim, x, y, loadout) {
     x, y, vx: 0, vy: 0, aim: 0, facing: 0, hp: (loadout && loadout.hp) || B.hp, ammo: W.shells * 3, shells: W.shells,
     state: 'free', t: 0, anim: { clip: 'idle', cel: 0, t: 0 }, animSet: false, foot: 0,
     swing: null, swingObj: { n: 0, phase: '', t: 0, angle: 0, reach: 0, half: 0 }, swingN: 0, swingSerial: 0, lapse: 0,
-    roll: 0, rollX: 0, rollY: 0, immune: 0, shotImmune: false, rollImm: false, shoveImm: false, flash: 0, stop: 0, stopAt: -99,
+    roll: 0, rollX: 0, rollY: 0, rollCd: 0, immune: 0, shotImmune: false, rollImm: false, shoveImm: false, flash: 0, stop: 0, stopAt: -99,
     fireCd: 0, recoilT: 0, recoilN: 0, recoilX: 0, recoilY: 0,
     shoveCd: 0, shoveX: 0, shoveY: 0, shoveSerial: 0,
     buf: '', bufT: 0, fireT: 0, dead: false,
@@ -37,6 +37,7 @@ export function stepPlayer(sim, inp) {
   p.rollImm = false; p.shoveImm = false; p.animSet = false;
   if (p.fireCd > 0) p.fireCd--;
   if (p.shoveCd > 0) p.shoveCd--;
+  if (p.rollCd > 0) p.rollCd--; // the roll's tail: counts on his own ticks, as the gun's and the shove's cooldowns do (not while a hit-stop holds him)
   if (p.lapse > 0 && p.state !== 'swing') p.lapse--;
   if (inp.ax !== undefined && inp.ax !== null) { const a = datan2(inp.ay - chestY(sim, p), inp.ax - p.x); if (a === a) p.aim = a; }
   p.facing = facing8(p.aim);
@@ -69,7 +70,7 @@ export function stepPlayer(sim, inp) {
 function tryStart(sim, p, mx, my, fromRoll) {
   const b = p.buf; if (!b) return false;
   if (fromRoll && b !== 'swing' && b !== 'fire') return false;
-  if (b === 'roll') { startRoll(sim, p, mx, my); consume(p); return true; }
+  if (b === 'roll') { if (p.rollCd > 0) return false; startRoll(sim, p, mx, my); consume(p); return true; } // in the roll's tail: stays buffered
   if (b === 'swing') { if (fromRoll) endRoll(sim, p); startSwing(sim, p, p.lapse > 0 && p.swingN < 3 ? p.swingN + 1 : 1); consume(p); return true; }
   if (b === 'fire') {
     if (p.ammo < 3) { emit(sim, 'dry', p.x, chestY(sim, p)); consume(p); return false; }
@@ -87,7 +88,7 @@ function startRoll(sim, p, mx, my) {
   if (mx || my) { p.rollX = mx; p.rollY = my; } else { p.rollX = dcos(p.aim); p.rollY = dsin(p.aim); }
   p.state = 'roll'; p.t = 0; p.roll = 0; emit(sim, 'roll', p.x, p.y, datan2(p.rollY, p.rollX));
 }
-function endRoll(sim, p) { emit(sim, 'roll_end', p.x, p.y, 0, p.roll); p.roll = 0; }
+function endRoll(sim, p) { emit(sim, 'roll_end', p.x, p.y, 0, p.roll); p.roll = 0; p.rollCd = sim.C.bram.roll.again + 1; } // +1: counted down before it is read, so the again ticks after this one are all closed
 function stepRoll(sim, p, mx, my) {
   const R = sim.C.bram.roll, walk = sim.C.bram.move.speed; p.t++; p.roll = p.t;
   if (p.t >= R.cancelFrom && tryStart(sim, p, mx, my, true)) return;

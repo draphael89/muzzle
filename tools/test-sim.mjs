@@ -1319,17 +1319,52 @@ group('rush', rushCheck, [
   { name: 'Bram with 30 health', fault: { loadout: { hp: 30 } } },
 ], { xfail: 'P3' });
 
-// 19h. mashing the roll is immune at most 40% of the time
+// 19h. mashing the roll is immune at most 40% of the time. Measured over a minute: at the contract (11 immune in a 28-tick period, 39.3%) the old
+// 600-tick window ended just after an immune burst and read 40.3%, a window edge, not the rule
 function mashCheck(fault) {
   const f = fault || {}, room = makeRoom('long', 400, 30); fillTiles(room, 0, 0, 400, 1, SOLID.WALL); fillTiles(room, 0, 29, 400, 1, SOLID.WALL); fillTiles(room, 0, 0, 1, 30, SOLID.WALL); fillTiles(room, 399, 0, 1, 30, SOLID.WALL); room.spawn = { x: 150, y: 200 };
-  const sim = createSim({ seed: 1, room, content: f.over, props: { dummy: false, pitcher: false } }), p = sim.player; let imm = 0;
-  for (let t = 1; t <= 600; t++) { sim.step({ ...NO_INPUT, mx: 1, ax: p.x + 100, ay: p.y - LIFT, roll: true }); if (p.rollImm) imm++; }
-  need(imm / 600 <= 0.4, `immune ${imm} of 600 ticks (${(imm / 6).toFixed(1)}%); the bar is at most 40%`);
-  return `immune ${(imm / 6).toFixed(1)}%`;
+  const sim = createSim({ seed: 1, room, content: f.over, props: { dummy: false, pitcher: false } }), p = sim.player, N = 3600; let imm = 0;
+  for (let t = 1; t <= N; t++) { sim.step({ ...NO_INPUT, mx: 1, ax: p.x + 100, ay: p.y - LIFT, roll: true }); if (p.rollImm) imm++; }
+  need(imm / N <= 0.4, `immune ${imm} of ${N} ticks (${(imm / N * 100).toFixed(1)}%); the bar is at most 40%`);
+  return `immune ${(imm / N * 100).toFixed(1)}% of ${N} ticks`;
 }
 group('roll mash', mashCheck, [
   { name: 'immune for the whole roll', fault: { over: { bram: { roll: { immune: 16 } } } } },
-], { xfail: 'P3' });
+  { name: 'no tail (eb6a6c9)', fault: { over: { bram: { roll: { again: 0 } } } } },
+]);
+
+// 20a. the roll's tail (P3): after a roll ends, run out or cut, no new roll for roll.again ticks; a press in the tail waits in the buffer
+function rollTailCheck(fault) {
+  const f = fault || {}, R = ref.bram.roll, B = ref.bram.buffer, out = [];
+  const starts = (sim, n, press) => { const at = []; for (let k = 1; k <= n; k++) { const ev = sim.step({ ...NO_INPUT, mx: 1, ax: sim.player.x + 100, ay: sim.player.y - LIFT, ...press(k) }); for (const e of ev) if (e.type === 'roll') at.push(e.tick); } return at; };
+  const mkf = () => { const sim = mk(f.over, { room: openRoom(400, 30) }); if (f.patch) f.patch(sim); return sim; };
+  { // mashed: rolls start R.ticks + again ticks apart
+    const at = starts(mkf(), 120, () => ({ roll: true })), period = R.ticks + R.again;
+    need(at.length >= 4, `only ${at.length} rolls in 120 ticks`);
+    for (let j = 1; j < at.length; j++) eq(at[j] - at[j - 1], period, `mashed roll ${j + 1}: ticks after the one before`);
+    out.push(`mashed every ${period} (immune ${R.immune} of ${period}, ${(R.immune / period * 100).toFixed(1)}%)`);
+  }
+  { // one press in the tail: held by the buffer to the first free tick; a press that expires in the tail starts nothing
+    const free = R.ticks + R.again + 1, late = free - B + 1;
+    eq(starts(mkf(), 60, (k) => ({ roll: k === 1 || k === late })).join(), `1,${free}`, `a roll pressed on tick ${late} (in the tail) begins on the first free tick`);
+    eq(starts(mkf(), 60, (k) => ({ roll: k === 1 || k === late - 1 })).join(), '1', `a press on tick ${late - 1} expires in the tail`);
+    eq(starts(mkf(), 60, (k) => ({ roll: k === 1 || k === R.ticks + 1 })).join(), '1', 'a press on the first tick of the tail expires');
+    out.push(`a press on ${late} begins on ${free}`);
+  }
+  { // a roll cut into a shot on tick cancelFrom: the tail runs from there
+    const sim = mkf(), down = (o) => ({ ...NO_INPUT, ax: sim.player.x, ay: sim.player.y + 100, ...o }); const at = [];
+    for (let k = 1; k <= 60; k++) { const ev = sim.step(down({ mx: 1, roll: k === 1 || k > R.cancelFrom, fire: k === R.cancelFrom })); for (const e of ev) if (e.type === 'roll') at.push(e.tick); }
+    eq(at.slice(0, 2).join(), `1,${R.cancelFrom + R.again + 1}`, `a roll cut by a shot on tick ${R.cancelFrom}: the next roll`);
+    out.push(`cut on ${R.cancelFrom}: next on ${R.cancelFrom + R.again + 1}`);
+  }
+  return out.join('; ');
+}
+group('roll tail', rollTailCheck, [
+  { name: 'tail 11', fault: { over: { bram: { roll: { again: 11 } } } } },
+  { name: 'tail 13', fault: { over: { bram: { roll: { again: 13 } } } } },
+  { name: 'no tail after a cut roll', fault: { patch: (sim) => wrapStep(sim, (s, ev) => { if (ev.some((e) => e.type === 'roll_end' && e.n < ref.bram.roll.ticks)) s.player.rollCd = 0; }) } },
+  { name: 'a press in the tail is dropped, not held', fault: { patch: (sim) => wrapStep(sim, (s) => { if (s.player.rollCd > 0 && s.player.buf === 'roll') { s.player.buf = ''; s.player.bufT = 0; } }) } },
+]);
 
 // =====================================================================================================================
 const rows = []; let failed = 0, xfailed = 0;

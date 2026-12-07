@@ -166,7 +166,7 @@ export function hashSim(sim) {
   num(sim.fight.on ? 1 : 0); num(sim.fight.tick); num(sim.crewLeft); for (let i = 0; i < sim.crewDue.length; i++) num(sim.crewDue[i]); num(sim.room.safe ? 1 : 0);
   if (sim.dummy) num(sim.dummy.gone ? 1 : 0); if (sim.pitcher) num(sim.pitcher.gone ? 1 : 0);
   num(p.x); num(p.y); num(p.vx); num(p.vy); num(p.aim); num(p.hp); num(p.ammo); num(ST[p.state] || 0); num(p.t); num(p.roll); num(p.immune); num(p.stop); num(p.stopAt); num(p.flash);
-  num(p.swingN); num(p.swingSerial); num(p.lapse); num(p.fireCd); num(p.recoilT); num(p.shoveCd); num(p.shoveSerial); num(p.bufT); str(p.buf); num(p.fireT); num(p.kbT);
+  num(p.swingN); num(p.swingSerial); num(p.lapse); num(p.fireCd); num(p.recoilT); num(p.shoveCd); num(p.rollCd); num(p.shoveSerial); num(p.bufT); str(p.buf); num(p.fireT); num(p.kbT);
   if (p.swing) { num(p.swing.angle); num(p.swing.t); }
   for (let i = 0; i < sim.enemies.length; i++) {
     const e = sim.enemies[i]; if (!e.alive) continue;
