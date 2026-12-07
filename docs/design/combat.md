@@ -294,6 +294,17 @@ add; a new stop may begin at most every 4 ticks. Knockback begins after the stop
 | detonation (on the powdered body) | 3 | .30 | 14 over 6 | 4 |
 | parry | 4, world 1 | .22 | none | 3 |
 | kill by Bram's own hand | 5 | .28 | 28 over 8 | 4 |
+| kill by a blast (powder, a cloud, a tank) | 3 on the body | as the blast | 44 over 14, out of the blast | 4 |
+| kill by a shot (pellet, slug) or fire | none | as the hit | 18 over 8, along the hit | 4 |
+
+Every kill throws the body. Until 7 December a body killed by anything but Bram's own hand dropped where it stood,
+under the blast that killed it, and three blind strips of a blast kill could not say who had died. A body at the centre
+of its own blast (its powder, or the Intern's tank) is thrown away from Bram. Check: sim group `thrown`.
+
+On screen (the draw's business, not the sim's): a struck enemy is one flat white shape for the first tick of the blow
+and two tones after it (white and a grey-mauve, so the pose is kept); a burn is never the flat shape. A body a blast
+killed is cut out dark above the blast's white mass for its flash, and Bram is for the two ticks of the core, with his
+scarf and his stripes (docs/design/fx-language.md, rule 4).
 
 World freezes: Bram hit 4, and he is knocked 12 px over 8 ticks along the blow (fire does not knock); last kill of a fight 8 then slow motion (7 world steps in 20, for 30 ticks). Only blows of
 Bram's own hands stop Bram.

@@ -41,9 +41,17 @@ White is the loudest thing on the screen and the hero's own colour, so an effect
 wears a rim of its own colour while it does: flame round a blast's white core, dark steel round a blow's white heart.
 The rim is what keeps the shape when the thing behind it is also white (a body in its hit flash).
 
+A body does not stay white for long either: one flat white tick at the blow, then two tones (white and a grey-mauve)
+that keep its pose. And white is never laid on white: a body the blast killed, standing in the blast's white mass, is
+cut out of it dark and drawn above it, and so is Bram for the two ticks of the core (he keeps his scarf and his
+stripes). The dark cut-out means one thing, this died here; a body the blast only hurt is not cut out.
+
 - Checks: `blast white first` (white on ticks 0 and 1 only; the first frame is the biggest), `gun flash` (near-white
   on the first tick, gone by tick 6), `contact rim` (a blow's white is ticks 0 and 1 only and never touches the
-  outside).
+  outside), `blast cut-out` (who stands in the mass is named for its five white ticks, Bram for two; the shader that
+  draws the cut-out has no check of its own).
+- Fault answered: a fresh reader called the flat white held for 2 to 5 ticks "missing sprites or a debug fill", and
+  three blind strips of a blast kill could not say who had died.
 
 ## 5. Things end by breaking or by leaving
 
