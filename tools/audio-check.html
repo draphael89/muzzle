@@ -3,7 +3,7 @@
 <title>MUZZLE audio check</title>
 <!-- Driven by tools/audio-check.mjs. Renders every sound through the real master chain in an OfflineAudioContext and measures it. -->
 <script type="module">
-import { Engine, MAX_VOICES } from '../src/audio/engine.js';
+import { Engine, MAX_VOICES, soundOf, WARNINGS } from '../src/audio/engine.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { CASES, BURSTS, LISTENER, SIM, demoScript } from '../src/audio/cases.js';
 import { BAND } from '../src/audio/kit.js';
@@ -23,6 +23,10 @@ const PLANTS = {
   live: () => { window.AudioContext = undefined; window.webkitAudioContext = undefined; },
   duck: () => { hook = (e) => { e.duckFor = () => {}; }; },
   budget: () => { hook = (e) => { e.maxVoices = 999; }; },
+  warnband: () => { sounds.pea = (v, p) => SOUNDS.kettle(v, p); }, // the hound's whistle moved into the rat's place
+  mask: () => { sounds.fire = (v, p) => { SOUNDS.fire(v, p); v.tone('sine', 300, 2.5, 0.002, 0.6); }; }, // a gun whose body slams the compressor shut
+  weight: () => { sounds.fire = (v, p) => { v.punch = v.gain(0.25, v.punch); SOUNDS.fire(v, p); }; }, // the gun loses its weight
+  preceil: () => { sounds.slam = (v, p) => { v.punch = v.gain(2.5, v.punch); SOUNDS.slam(v, p); }; }, // the slam hits the ceiling
   'console-error': () => { console.error('planted fault'); },
   'console-warn': () => { console.warn('planted fault'); },
 };
@@ -51,9 +55,9 @@ function fft(re, im) { // in place, radix 2
 function spectrum(x, off, len, win) {
   let n = 1; while (n < len) n <<= 1; const re = new Float64Array(n), im = new Float64Array(n);
   for (let i = 0; i < len; i++) re[i] = x[off + i] * (win ? 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (len - 1)) : 1);
-  fft(re, im); let band = 0, total = 0; const lo = Math.ceil((BAND.lo * n) / SR), hi = Math.floor((BAND.hi * n) / SR);
-  for (let k = 1; k < n / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; total += p; if (k >= lo && k <= hi) band += p; }
-  return { band, total };
+  fft(re, im); let band = 0, total = 0, low = 0; const lo = Math.ceil((BAND.lo * n) / SR), hi = Math.floor((BAND.hi * n) / SR), lc = Math.floor((120 * n) / SR);
+  for (let k = 1; k < n / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; total += p; if (k >= lo && k <= hi) band += p; if (k <= lc) low += p; }
+  return { band, total, low, n };
 }
 const dB = (e) => (e > 0 ? 10 * Math.log10(e) : -300);
 function analyse(buf) {
@@ -64,7 +68,12 @@ function analyse(buf) {
   let sq = 0; for (let i = 0; i < end; i++) sq += m[i] * m[i];
   const whole = spectrum(m, 0, n, false);
   let winMax = 0; const W = 2048; for (let o = 0; o + W <= n; o += W / 2) { const s = spectrum(m, o, W, true); if (s.band > winMax) winMax = s.band; }
-  return { peakDb: 20 * Math.log10(peak || 1e-15), rmsDb: 10 * Math.log10(sq / end || 1e-30), dur, bandDb: dB(whole.band), totalDb: dB(whole.total), share: whole.total ? whole.band / whole.total : 0, winDb: dB(winMax) };
+  // weight: energy below 120 Hz, and all energy, in the first 80 ms after the event (cases start at 0.05 s), as mean-square dB
+  const a0 = Math.round(0.05 * SR), aw = Math.round(0.08 * SR); let low80 = 0, all80 = 0;
+  { let nn = 1; while (nn < aw) nn <<= 1; const re = new Float64Array(nn), im = new Float64Array(nn); for (let i = 0; i < aw && a0 + i < n; i++) re[i] = m[a0 + i];
+    fft(re, im); const kc = Math.floor((120 * nn) / SR); for (let k = 1; k < nn / 2; k++) { const q = (2 * (re[k] * re[k] + im[k] * im[k])) / (nn * aw); all80 += q; if (k <= kc) low80 += q; } }
+  return { low80Db: dB(low80), rms80Db: dB(all80), lowAllDb: dB((2 * whole.low) / whole.n), // lowAll: summed energy below 120 Hz over the render (sample-energy units)
+    peakDb: 20 * Math.log10(peak || 1e-15), rmsDb: 10 * Math.log10(sq / end || 1e-30), dur, bandDb: dB(whole.band), totalDb: dB(whole.total), share: whole.total ? whole.band / whole.total : 0, winDb: dB(winMax) };
 }
 function wav64(buf) { // 16-bit stereo PCM, base64 (the header is written by the Node side)
   const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, out = new Uint8Array(n * 4), dv = new DataView(out.buffer);
@@ -100,6 +109,23 @@ window.renderDemo = async () => {
   }, { ambience: true });
   return { name: 'demo', ...r };
 };
+/** a real seeded fight (recorded in Node from the sim, every event with Bram's position and the enemy it names) through the engine, as fight.wav */
+window.renderFight = async ({ events, world, vaultTo }) => {
+  const len = Math.min(40, (events.length ? events[events.length - 1].t - events[0].t : 0) + 2.5), t0 = events.length ? events[0].t : 0, keys = {}, drops = {};
+  const r = await measure(len, (e) => {
+    for (const k in keys) delete keys[k]; for (const k in drops) delete drops[k]; // measure() renders twice; count one
+    const sim = { enemies: [], C: { bailiff: { vault: { to: vaultTo } } } }, play = e.play.bind(e);
+    e.play = (key, ...a) => { const v = play(key, ...a); if (v) keys[key] = (keys[key] || 0) + 1; else drops[key] = (drops[key] || 0) + 1; return v; };
+    let wi = 0, bt = 0;
+    for (const it of events) {
+      const t = it.t - t0 + 0.2; if (t > len) break;
+      while (wi < world.length && world[wi][0] - t0 + 0.2 <= t) { const w = world[wi++], wt = w[0] - t0 + 0.2; e.setFire(w[1], wt); e.birds(bt, wt); bt = wt; e.setAlive(w[2], wt); }
+      sim.enemies.length = 0; if (it.en) sim.enemies[it.ev.id] = it.en;
+      e.handle(it.ev, t, it.L, sim);
+    }
+  }, { ambience: true });
+  return { name: 'fight', ...r, keys, drops };
+};
 window.live = async () => { // the shipped wrapper on a real AudioContext: unlock, a few steps of events, frames
   const { createAudio } = await import('../src/audio/index.js'), a = createAudio({ seed: 3 });
   a.frame(null); a.consume({ events: [CASES[0][1]] }); // before unlock: no-ops
@@ -116,8 +142,41 @@ window.duckTest = async () => {
   const a = await render(0.6, (e) => e.handle(fireEv, 0.05, LISTENER, SIM), { snd }), b = await render(0.6, (e) => { e.handle(fireEv, 0.05, LISTENER, SIM); e.handle(parryEv, 0.1, LISTENER, SIM); }, { snd });
   return rms(b.buf) - rms(a.buf);
 };
-/** sound types with no case */
-window.coverage = () => Object.keys(SOUNDS).filter((k) => !CASES.some((c) => c[1].type === k));
+/** sounds with no case: every SOUNDS key must be what soundOf picks for at least one case */
+window.coverage = () => { const hit = new Set(CASES.map((c) => soundOf(c[1], SIM))); return Object.keys(SOUNDS).filter((k) => !hit.has(k)); };
+/** the case name and sound key of every case */
+window.caseKeys = () => CASES.map((c) => [c[0], soundOf(c[1], SIM)]);
+/** where each warning lives (docs/agents/audio.md, audio round 2): the band it owns, in Hz */
+const HOME = { enemy_tell: [430, 1300], strain: [50, 420], pea: [4800, 5700], kettle: [5800, 8000] };
+window.HOME = HOME;
+const mono = (b) => { const L = b.getChannelData(0), R = b.getChannelData(1), m = new Float32Array(L.length); for (let i = 0; i < m.length; i++) m[i] = (L[i] + R[i]) / 2; return m; };
+function bandE(x, off, len, [lo, hi]) {
+  let n = 1; while (n < len) n <<= 1; const re = new Float64Array(n), im = new Float64Array(n);
+  for (let i = 0; i < len && off + i < x.length; i++) re[i] = x[off + i];
+  fft(re, im); let e = 0; const a = Math.ceil((lo * n) / SR), z = Math.floor((hi * n) / SR); for (let k = Math.max(1, a); k <= z && k < n / 2; k++) e += re[k] * re[k] + im[k] * im[k]; return e;
+}
+const warnCases = () => CASES.filter((c) => WARNINGS.has(soundOf(c[1], SIM))).map(([name, ev]) => ({ name, ev, key: soundOf(ev, SIM) }));
+/** every warning's energy in every warning's home band: { owner: { other: dB under the owner, ... } }. Rule: others sit >= WARN_GAP dB under */
+window.warnBands = async () => {
+  const W = warnCases(), E = {};
+  for (const w of W) { const r = await render(1.5, (e) => e.handle(w.ev, 0.05, LISTENER, SIM)), m = mono(r.buf); E[w.key] = {}; for (const k in HOME) E[w.key][k] = dB(bandE(m, 0, m.length, HOME[k])); }
+  const out = {}; for (const own of W) { out[own.key] = {}; for (const o of W) if (o.key !== own.key) out[own.key][o.key] = E[o.key][own.key] - E[own.key][own.key]; }
+  return out;
+};
+/** a blunderbuss fired 100 ms into each warning: how far the warning drops in its own band over the next 250 ms (the compressor pumping).
+ *  The warning is rendered under the gun twice, once with its polarity flipped; half the difference is the warning as heard, with the gun
+ *  cancelled exactly (the gun dominates the detectors, so both renders get the same gain). Compared with the warning alone. */
+window.maskTest = async () => {
+  const fireEv = CASES.find((c) => c[0] === 'fire')[1], tF = 0.15, a0 = Math.round((tF + 0.006) * SR), len = Math.round(0.25 * SR), out = {};
+  const flipped = { ...sounds }; for (const k of WARNINGS) flipped[k] = (v, p) => { v.dest = v.gain(-1, v.dest); v.punch = v.gain(-1, v.punch); sounds[k](v, p); };
+  for (const w of warnCases()) {
+    const alone = mono((await render(1.2, (e) => e.handle(w.ev, 0.05, LISTENER, SIM))).buf);
+    const both = async (snd) => mono((await render(1.2, (e) => { e.handle(w.ev, 0.05, LISTENER, SIM); e.handle(fireEv, tF, LISTENER, SIM); }, { snd })).buf);
+    const a = await both(sounds), b = await both(flipped), heard = new Float32Array(a.length); for (let i = 0; i < a.length; i++) heard[i] = (a[i] - b[i]) / 2;
+    out[w.key] = dB(bandE(heard, a0, len, HOME[w.key])) - dB(bandE(alone, a0, len, HOME[w.key]));
+  }
+  return out;
+};
 window.MAX_VOICES = MAX_VOICES;
 window.ready = true;
 </script>

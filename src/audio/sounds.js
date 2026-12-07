@@ -50,15 +50,19 @@ function mow(v, p) {
   v.burst('white', 'highpass', 5200, 0.7, 0.10 * k, 0.01, 0.12, { at: 0.01 });
   v.burst('pink', 'bandpass', 1000 * rate(p), 1.2, 0.07 * k, 0.005, 0.07);
 }
-/** THE BLUNDERBUSS. Flint click, a noise crack, a low thump that falls, the body of the charge and a roomy tail (the engine's send). */
+/** THE BLUNDERBUSS, the fattest thing in the mix. A beater click that drops 180 -> 54 Hz in ~10 ms (the hit the compressor cannot catch:
+ *  it lands inside its 2 ms attack), flint, a noise crack, a falling thump, a sub and a floor under it, the shove of air, smoke and a roomy
+ *  tail (the engine's send). Audio round 2: harder first transient and more below 120 Hz; see docs/agents/audio.md. */
 function fire(v, p) {
   const r = rate(p, 0.06);
-  v.burst('white', 'highpass', 7000, 1, 0.12, 0.0005, 0.01); // flint
-  v.burst('white', 'highpass', 4300, 0.6, 0.9, 0.001, 0.06, { at: 0.004 }); // crack
-  v.burst('white', 'bandpass', 900 * r, 0.8, 0.55, 0.001, 0.09, { at: 0.004, sweep: 0.5 }); // the charge
-  v.tone('sine', 88 * r, 1.0, 0.003, 0.32, { at: 0.004, glide: 0.5, gt: 0.08 }); // thump
-  v.tone('sine', 62 * r, 0.6, 0.004, 0.45, { at: 0.004, glide: 0.65, gt: 0.15 });
-  v.burst('brown', 'lowpass', 260, 0.8, 0.8, 0.002, 0.42, { at: 0.004, sweep: 0.4 }); // the shove of air
+  v.tone('sine', 180 * r, 0.5, 0.0004, 0.022, { glide: 0.3, gt: 0.006, to: v.punch }); // the beater
+  v.burst('white', 'highpass', 7000, 1, 0.16, 0.0003, 0.01); // flint
+  v.burst('white', 'highpass', 4300, 0.6, 0.4, 0.0006, 0.06, { at: 0.002 }); // crack
+  v.burst('white', 'bandpass', 900 * r, 0.8, 0.5, 0.001, 0.09, { at: 0.003, sweep: 0.5 }); // the charge
+  // thump and sub glide by the same ratio on the same time constant, so they stay a fifth apart and never beat or cancel
+  v.tone('sine', 96 * r, 0.58, 0.0015, 0.6, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // thump
+  v.tone('sine', 64 * r, 0.34, 0.0015, 0.7, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // sub
+  v.burst('brown', 'lowpass', 220, 0.9, 0.85, 0.002, 0.42, { at: 0.003, sweep: 0.4 }); // the shove of air
   v.burst('pink', 'lowpass', 1200, 0.7, 0.25, 0.01, 0.5, { at: 0.03, sweep: 0.3 }); // smoke rolling out
   v.burst('white', 'highpass', 5000, 0.7, 0.06, 0.04, 0.35, { at: 0.06 }); // pellets through grass
 }
@@ -95,7 +99,7 @@ function shoveHit(v, p) {
   if (p.d) { v.tone('sine', 210, 0.4, 0.001, 0.12, { at: 0.05, glide: 0.6 }); v.burst('white', 'bandpass', 800, 3, 0.3, 0.001, 0.06, { at: 0.05 }); } // into a wall
 }
 function playerHurt(v, p) {
-  v.tone('sine', 72, 0.8, 0.003, 0.32, { glide: 0.6 });
+  v.tone('sine', 72, 0.62, 0.003, 0.32, { glide: 0.6 }); // audio round 2: 0.8 -> 0.62, so the blunderbuss stays the fattest sound
   v.burst('brown', 'lowpass', 300, 0.8, 0.6, 0.003, 0.2);
   v.burst('pink', 'bandpass', 520 * rate(p), 3, 0.15, 0.005, 0.12, { sweep: 0.6 }); // a grunt
 }
@@ -121,21 +125,24 @@ function spark(v, p) {
   v.burst('white', 'highpass', 6200, 1, 0.14, 0.0005, 0.03);
   v.tone('sine', 4800 * rate(p, 0.2), 0.05, 0.001, 0.05, { glide: 1.2 });
 }
-/** a powder detonation: bigger and lower with stacks; each chain depth steps up a whole tone, so a chain is a rising run */
+/** a powder detonation: bigger and lower with stacks; each chain depth steps up a whole tone, so a chain is a rising run.
+ *  Audio round 2: a beater click at the front and more sub, so a blast lands like the gun's cousin */
 function detonate(v, p) {
   const n = Math.max(1, Math.min(3, p.n)), up = Math.pow(2, (2 * (Math.max(1, p.d) - 1)) / 12), big = 0.7 + 0.15 * n, r = up * rate(p, 0.04);
-  v.burst('white', 'highpass', 4500, 0.6, 0.45 * big, 0.001, 0.05);
-  v.tone('sine', (92 - 12 * n) * r, 0.9 * big, 0.003, 0.25 + 0.08 * n, { glide: 0.5, gt: 0.08 });
-  v.burst('brown', 'lowpass', 380 * r, 0.8, 0.7 * big, 0.002, 0.3 + 0.08 * n, { sweep: 0.4 });
+  v.tone('sine', 160 * r, 0.32 * big, 0.0004, 0.025, { glide: 0.32, gt: 0.007, to: v.punch }); // the click
+  v.burst('white', 'highpass', 4500, 0.6, 0.45 * big, 0.0008, 0.05);
+  v.tone('sine', (92 - 12 * n) * r, 0.47 * big, 0.002, 0.3 + 0.08 * n, { glide: 0.5, gt: 0.08, to: v.punch }); // boom
+  v.tone('sine', ((92 - 12 * n) * 2 / 3) * r, 0.33 - 0.03 * n, 0.002, 0.35 + 0.08 * n, { glide: 0.5, gt: 0.08, to: v.punch }); // sub: locked a fifth under
+  v.burst('brown', 'lowpass', 380 * r, 0.8, 0.5 * big, 0.002, 0.3 + 0.08 * n, { sweep: 0.4 }); // audio round 2: 0.7 -> 0.5, the boom moved to the punch path
   v.burst('pink', 'bandpass', 520 * r, 1.2, 0.35 * big, 0.003, 0.18); // the pitched body that carries the run
   v.tone('sine', 330 * r, 0.12 * big, 0.003, 0.2);
 }
-/** a smoke cloud going up: a soft whoomp (the low-pass opens) */
+/** a smoke cloud going up: a soft whoomp (the low-pass opens), with a little more floor under it (audio round 2) */
 function cloudBlast(v, p) {
   const up = Math.pow(2, (2 * (Math.max(1, p.d) - 1)) / 12);
-  const lp = v.burst('brown', 'lowpass', 120 * up, 1.2, 0.8, 0.04, 0.35, { sweep: 6 });
+  const lp = v.burst('brown', 'lowpass', 120 * up, 1.2, 0.7, 0.03, 0.35, { sweep: 6 });
   lp.Q.value = 2;
-  v.tone('sine', 55 * up, 0.5, 0.03, 0.3, { glide: 1.4 });
+  v.tone('sine', 55 * up, 0.45, 0.02, 0.36, { glide: 1.4, to: v.punch });
   v.burst('white', 'highpass', 5000, 0.7, 0.05, 0.05, 0.25);
 }
 function ignite(v, p) {
@@ -210,15 +217,20 @@ function enemyStun(v, p) {
   const lfo = v.osc('sine', 9, v.gain(38, o.frequency), 0, dur); lfo.connect(v.gain(56, o2.frequency));
   o.frequency.setTargetAtTime(240, v.t, dur); o2.frequency.setTargetAtTime(360, v.t, dur);
 }
-/** a bureaucrat goes down: a papery burst (forms in the wind) and a deflating sigh */
+/** a kill: a POP (a hard round knock that drops through the floor), then a short scatter of bits flying off. The Surveyor's bits are
+ *  paper (forms in the wind) and it sighs; an animal's are duller (cloth, buckles, leather). p.kind = the enemy's kind */
 function enemyDie(v, p) {
-  for (let i = 0; i < 7; i++) {
-    const at = 0.015 * i + 0.03 * ((i * 7 + Math.floor(p.h * 13)) % 5) / 5;
-    v.burst('white', 'highpass', 4600 + 300 * (i % 3), 1, 0.14 * (1 - i / 9), 0.002, 0.06, { at, off: 0.05 * i });
+  const r = rate(p, 0.08), paper = !p.kind || p.kind === 'surveyor';
+  v.tone('sine', 260 * r, 0.42, 0.0004, 0.11, { glide: 0.27, gt: 0.012, to: v.punch }); // the pop: 260 Hz falling to 70 in ~25 ms
+  v.burst('white', 'highpass', 5200, 0.8, 0.3, 0.0003, 0.018);
+  v.burst('brown', 'lowpass', 420, 0.8, 0.55, 0.001, 0.08);
+  for (let i = 0; i < 7; i++) { // the scatter, ~40-190 ms, each bit smaller
+    const at = 0.04 + 0.02 * i + 0.022 * (((i * 7 + Math.floor(p.h * 13)) % 5) / 5), k = 1 - i / 9;
+    if (paper) v.burst('white', 'highpass', 4600 + 300 * (i % 3), 1, 0.15 * k, 0.002, 0.06, { at, off: 0.05 * i });
+    else { v.burst('pink', 'bandpass', (520 + 160 * ((i * 5) % 4)) * r, 3, 0.16 * k, 0.001, 0.035, { at, off: 0.05 * i }); v.burst('white', 'highpass', 5600, 1, 0.05 * k, 0.0005, 0.015, { at }); }
   }
-  v.burst('pink', 'bandpass', 800 * rate(p), 0.9, 0.35, 0.003, 0.14);
-  v.tone('sine', 310 * rate(p), 0.18, 0.01, 0.35, { glide: 0.5, at: 0.05 });
-  v.burst('brown', 'lowpass', 260, 0.8, 0.4, 0.003, 0.18, { at: 0.02 });
+  if (paper) { v.burst('pink', 'bandpass', 800 * r, 0.9, 0.25, 0.003, 0.14, { at: 0.03 }); v.tone('sine', 310 * r, 0.14, 0.01, 0.35, { glide: 0.5, at: 0.08 }); } // the sigh
+  else v.burst('brown', 'lowpass', 260, 0.8, 0.35, 0.004, 0.2, { at: 0.06 }); // the body settling
 }
 /** the practice dummy: a straw thud */
 function propHit(v, p) {
@@ -228,6 +240,125 @@ function propHit(v, p) {
 function pitch(v, p) {
   v.burst('pink', 'bandpass', 480, 1.5, 0.18, 0.04, 0.16, { sweep: 1.8 });
   v.tone('sine', 260, 0.18, 0.002, 0.06, { glide: 0.7 });
+}
+// ---------------------------------------------------------------- audio round 2: the Authority's animals
+// Where the warnings live (the decision, docs/agents/audio.md): strain (Bulwark) low, 60-450 Hz; the Surveyor's whine 430-1300 Hz as before;
+// pea (Bailiff) in the low air band, 4.9-5.5 kHz; kettle (Intern) in the high air band, 5.9-7.6 kHz with its steam above 8 kHz. Nothing here
+// touches 1.5-3.6 kHz on purpose; the guard is the backstop.
+
+/** a warning's gain line: rises from a0 to a1 over dur, holds `hold` s (so a blow delayed by hit-stop leaves no gap), then a 3 ms cut */
+function warnLine(v, g, a0, a1, dur, hold, att = 0.04) {
+  const P = g.gain, end = dur + hold;
+  P.setValueAtTime(0, v.t); P.linearRampToValueAtTime(a0, v.t + att); P.linearRampToValueAtTime(a1, v.t + dur);
+  P.setValueAtTime(a1, v.t + end - 0.003); P.linearRampToValueAtTime(0, v.t + end);
+  return end;
+}
+/** the Bulwark plants: leather and wood creaking under strain, a stick-slip whose rate and pitch rise until the slam lands (p.dur s), then held */
+function strain(v, p) {
+  const dur = Math.max(0.1, p.dur || 0.5), end = dur + 0.25, r = rate(p, 0.06);
+  const g = v.gain(0), bp = v.filt('bandpass', 240 * r, 3.2, g), lp = v.filt('lowpass', 900, 0.7, bp);
+  warnLine(v, g, 0.035, 0.16, dur, 0.25, 0.05);
+  const saw = v.osc('sawtooth', 17 * r, lp, 0, end); saw.frequency.exponentialRampToValueAtTime(44 * r, v.t + dur);
+  v.osc('sine', 5.5, v.gain(3, saw.frequency), 0, end); // the slip is not regular
+  bp.frequency.setValueAtTime(240 * r, v.t); bp.frequency.exponentialRampToValueAtTime(380 * r, v.t + dur);
+  const gg = v.gain(0); warnLine(v, gg, 0.01, 0.1, dur, 0.25, 0.08); // the groan under it: a strained body, rising
+  const o = v.osc('sine', 58 * r, gg, 0, end); o.frequency.exponentialRampToValueAtTime(96 * r, v.t + dur);
+  v.mark(end + 0.01);
+}
+/** the shield hits the ground: the heaviest thud in the game below 120 Hz, a wooden clap on top (a door slammed flat), dirt thrown up */
+function slam(v, p) {
+  const r = rate(p, 0.05);
+  v.tone('sine', 150 * r, 0.35, 0.0004, 0.02, { glide: 0.35, gt: 0.006, to: v.punch }); // the hit
+  // the door's body: lower and longer than the gun's thump; the three glide together (1 : 2/3 : 1/2), so they never cancel
+  v.tone('sine', 76 * r, 0.27, 0.0015, 0.55, { glide: 0.6, gt: 0.1, to: v.punch });
+  v.tone('sine', (76 * 2 / 3) * r, 0.4, 0.002, 1.0, { glide: 0.6, gt: 0.1, to: v.punch });
+  v.tone('sine', (76 / 2) * r, 0.42, 0.03, 1.3, { glide: 0.6, gt: 0.1, to: v.punch }); // the ground answering
+  v.burst('brown', 'lowpass', 150, 1.0, 0.65, 0.002, 0.7, { sweep: 0.5 });
+  v.burst('white', 'bandpass', 780 * r, 3, 0.6, 0.0004, 0.035); // the clap: two boards meeting
+  v.tone('sine', 205 * r, 0.5, 0.0006, 0.07, { glide: 0.75 });
+  v.burst('white', 'bandpass', 1150 * r, 5, 0.22, 0.0004, 0.02, { at: 0.004 });
+  v.burst('pink', 'lowpass', 600, 0.8, 0.22, 0.01, 0.3, { at: 0.02, sweep: 0.5 }); // dirt
+  v.burst('white', 'highpass', 5200, 0.7, 0.07, 0.01, 0.25, { at: 0.03 });
+}
+/** Bram's steel (or a slug) meets the shield: a dull clank of thick plate, inharmonic and short, all of it under 1.45 kHz and over 5 kHz,
+ *  no ring that lasts: it must never be taken for the parry's bell */
+function shield(v, p) {
+  const r = rate(p, 0.08), k = p.k === 'swing' ? 1 : 0.8, f = (p.k === 'slug' ? 330 : 290) * r;
+  [[1, 0.3, 0.16], [1.58, 0.2, 0.11], [2.33, 0.14, 0.08], [3.71, 0.08, 0.05], [4.6, 0.05, 0.04]].forEach(([m, a, d]) => v.tone('sine', f * m, a * k, 0.0006, d));
+  v.burst('brown', 'lowpass', 320, 0.8, 0.45 * k, 0.001, 0.07); // the weight behind the plate
+  v.burst('white', 'bandpass', 900 * r, 2, 0.3 * k, 0.0004, 0.025); // the knock
+  v.burst('white', 'highpass', 5600, 0.9, 0.08 * k, 0.0004, 0.03); // a scrape of grit
+}
+/** a pellet or mote stopped by the shield: a quiet tick (rate-limited by the engine, so a spread of seven is a patter, not a buzz) */
+function shieldTick(v, p) {
+  const r = rate(p, 0.3);
+  v.tone('sine', 1150 * r, 0.05, 0.0005, 0.025);
+  v.burst('white', 'highpass', 6000, 1, 0.05, 0.0003, 0.012);
+  v.tone('sine', 5600 * r, 0.018, 0.0005, 0.02);
+}
+/** the Intern's tank drips oil: a small glug, two bubbles that rise */
+function oil(v, p) {
+  const r = rate(p, 0.25);
+  v.tone('sine', 170 * r, 0.12, 0.004, 0.05, { glide: 2.0, gt: 0.02 });
+  v.tone('sine', 220 * r, 0.07, 0.004, 0.04, { at: 0.06, glide: 1.9, gt: 0.015 });
+  v.burst('brown', 'lowpass', 300, 0.8, 0.07, 0.002, 0.03);
+}
+/** the Intern whistles: a kettle coming to the boil. Two jets a little apart beat (a warble), both rising until the blast (p.dur s); steam
+ *  breathes over them, high-passed above the hound's whistle */
+function kettle(v, p) {
+  const dur = Math.max(0.1, p.dur || 0.55), end = dur + 0.25;
+  for (const [f0, f1, a0, a1] of [[5900, 7400, 0.008, 0.042], [5927, 7436, 0.0, 0.025]]) {
+    const g = v.gain(0), o = v.osc('sine', f0, g, 0, end); warnLine(v, g, a0, a1, dur, 0.25, 0.06);
+    o.frequency.setValueAtTime(f0, v.t); o.frequency.exponentialRampToValueAtTime(f1, v.t + dur);
+  }
+  const sg = v.gain(0), hp = v.filt('highpass', 8800, 0.7, sg); warnLine(v, sg, 0.025, 0.05, dur, 0.25, 0.03);
+  v.src(v.B.white, hp, 0, end, 1, v.grain + 0.3);
+  v.mark(end + 0.01);
+}
+/** the Bailiff whistles: a referee's pea whistle, two notes (short, then held until his first shot at p.dur s), the pea's rattle a 31 Hz trill */
+function pea(v, p) {
+  const dur = Math.max(0.1, p.dur || 0.3), end = dur + 0.25, n1 = Math.min(0.11, dur * 0.36), gap = 0.025;
+  const note = (f, at, len, peak) => {
+    const env = v.gain(0), am = v.gain(0.6, env), o = v.osc('sine', f, am, at, len);
+    const lfo = v.osc('sine', 31, v.gain(0.4, am.gain), at, len); lfo.connect(v.gain(35, o.frequency)); // the pea rattling: amplitude and a little pitch
+    const P = env.gain, t0 = v.t + at; P.setValueAtTime(0, t0); P.linearRampToValueAtTime(peak, t0 + 0.008); P.setValueAtTime(peak, t0 + len - 0.004); P.linearRampToValueAtTime(0, t0 + len);
+    v.burst('white', 'bandpass', f, 6, peak * 0.5, 0.002, 0.02, { at }); // the chiff of breath
+  };
+  note(4950, 0, n1, 0.11);
+  note(5480, n1 + gap, end - n1 - gap, 0.11);
+  v.mark(end + 0.01);
+}
+/** the tank goes up: a boom, the tank's metal ringing (inharmonic, under 1.45 kHz and over 5 kHz) and the hiss of the rest of the pressure.
+ *  Distinct from powder: it rings and hisses, and its boom sits a little lower */
+function tankBlast(v, p) {
+  const r = rate(p, 0.04);
+  v.tone('sine', 150 * r, 0.32, 0.0004, 0.022, { glide: 0.33, gt: 0.006, to: v.punch }); // the click
+  v.burst('white', 'highpass', 4500, 0.6, 0.55, 0.0008, 0.06);
+  v.tone('sine', 70 * r, 0.37, 0.002, 0.55, { glide: 0.5, gt: 0.09, to: v.punch }); // boom
+  v.tone('sine', (70 * 2 / 3) * r, 0.24, 0.002, 0.65, { glide: 0.5, gt: 0.09, to: v.punch }); // locked a fifth under
+  v.burst('brown', 'lowpass', 300 * r, 0.8, 0.8, 0.002, 0.45, { sweep: 0.4 });
+  [[347, 0.16, 0.9], [563, 0.12, 0.75], [921, 0.08, 0.55], [1297, 0.045, 0.4], [5310, 0.03, 0.45], [6890, 0.02, 0.35]].forEach(([f, a, d]) => v.tone('sine', f * r, a, 0.001, d, { at: 0.005 })); // the ring
+  v.burst('white', 'highpass', 6200, 0.7, 0.15, 0.03, 0.75, { at: 0.04 }); // the hiss
+  v.burst('pink', 'lowpass', 700, 0.7, 0.16, 0.02, 0.5, { at: 0.03, sweep: 0.6 });
+}
+/** the Bailiff vaults a low prop: a cloth whoosh on take-off and a two-paw pat where he lands (p.land s later) */
+function vault(v, p) {
+  const r = rate(p, 0.1), land = p.land || 0.25;
+  v.burst('pink', 'bandpass', 460 * r, 1.4, 0.26, land * 0.45, land * 0.6, { sweep: 2.6 });
+  v.burst('white', 'highpass', 5600, 0.7, 0.05, land * 0.4, land * 0.5);
+  v.burst('brown', 'lowpass', 280, 0.8, 0.32, 0.002, 0.06, { at: land });
+  v.burst('pink', 'bandpass', 720 * r, 2, 0.09, 0.002, 0.03, { at: land });
+  v.burst('brown', 'lowpass', 300, 0.8, 0.2, 0.002, 0.05, { at: land + 0.035 });
+}
+/** the Bailiff's pistols: smaller, higher and drier than the blunderbuss (a crack, a small charge, a little thump). k = both: two cracks 20 ms apart */
+function pistol(v, p) {
+  const r = rate(p, 0.08);
+  const crack = (at, k) => {
+    v.burst('white', 'highpass', 5600, 0.9, 0.5 * k, 0.0003, 0.022, { at });
+    v.burst('white', 'bandpass', 1150 * r, 1.4, 0.3 * k, 0.0005, 0.03, { at });
+    v.tone('sine', 150 * r, 0.4 * k, 0.0008, 0.07, { at, glide: 0.55 });
+  };
+  crack(0, 1); if (p.k === 'both') crack(0.02, 0.9);
 }
 /** THE PARRY. A6 bell, a soft octave, a little inharmonic shimmer, and a short crack below 400 Hz. The only voice in 1.5-3.6 kHz. */
 function parry(v, p) {
@@ -249,11 +380,13 @@ function clear(v, p) {
   for (let i = 0; i < 4; i++) v.tone('sine', [5274, 5920, 6645, 7040][i], 0.025, 0.004, 0.3, { at: 0.5 + 0.09 * i });
 }
 
-/** event type -> sound. Types that make no sound on their own are absent (the engine reads freeze, slow, cloud, ... itself). */
+/** sound key -> sound. Most keys are event types; engine.js soundOf maps each event to its key. Silent types are listed in engine.js SILENT. */
 export const SOUNDS = {
   step, roll, swing, swing_active: swingActive, swing_hit: swingHit, mow, fire, dry, shell, shove, shove_hit: shoveHit,
   player_hurt: playerHurt, player_die: playerDie,
   pellet_hit: pelletHit, powder, spark, detonate, cloud_blast: cloudBlast, ignite, burnout,
   shot, shot_end: shotEnd, slug_hit: slugHit, mote, enemy_tell: enemyTell, enemy_lock: enemyLock, enemy_fire: enemyFire,
   enemy_hurt: enemyHurt, enemy_stun: enemyStun, enemy_die: enemyDie, prop_hit: propHit, pitch, parry, scuff, clear,
+  // audio round 2: the animals (strain, kettle, pea, pistol and shield_tick are routed from other event types by engine.js soundOf)
+  strain, slam, shield, shield_tick: shieldTick, oil, kettle, pea, tank_blast: tankBlast, vault, pistol,
 };

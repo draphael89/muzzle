@@ -3,7 +3,11 @@
 //
 //   voices -> pan -> sfx bus ------\                                   (each voice also sends to the room)
 //   room (convolver) -> room gain -+-> sum -> BAND GUARD -> hurt dip -> compressor -> trim -> parry duck -+-> ceiling -> master
-//   breeze, birds, crackle -> amb bus/                                                        parry bus -/
+//   breeze, birds, crackle -> amb bus/                         punch -> LP 1.2k x2 -> punch comp -/      parry bus -/
+//
+// The punch path (audio round 2) carries the low weight of a few sounds (the blunderbuss's beater, thump and sub; the slam's body; the blasts' and
+// the kill's clicks) around the compressor: before it, the compressor flattened every loud sound to one level and pumped the warnings under
+// the gun. It is low-passed twice at 1.2 kHz (so it cannot reach the parry's band) and joins before the parry's duck.
 //
 // The band guard is a band-stop (1.5-3.6 kHz) on everything except the parry bus, which joins after the compressor so a
 // simultaneous blunderbuss cannot pump the bell. The ceiling is a soft clipper that never exceeds CEIL (-1.4 dBFS).
@@ -13,21 +17,71 @@ import { SOUNDS } from './sounds.js';
 
 export const MAX_VOICES = 24;
 export const CEIL = 0.85;
+/** the punch path's input level (its compressor adds make-up gain, as the Web Audio spec's compressor does) */
+const PUNCH = 0.8;
 const OPEN = 20000;
 /** Bram's own sounds sit in the middle; everything else is panned by x from the listener. */
 const CENTRED = new Set(['step', 'roll', 'swing', 'swing_active', 'mow', 'fire', 'dry', 'shell', 'shove', 'player_hurt', 'player_die', 'mote', 'parry', 'clear']);
-/** per-type limits: [most voices started per window, window seconds, most alive at once] */
+/** per-sound limits: [most voices started per window, window seconds, most alive at once] */
 const LIMIT = {
   pellet_hit: [2, 0.035, 3], powder: [2, 0.04, 2], spark: [2, 0.03, 3], detonate: [3, 0.05, 5], cloud_blast: [2, 0.05, 3],
   ignite: [1, 0.1, 2], burnout: [1, 0.2, 1], shot: [3, 0.03, 5], shot_end: [2, 0.04, 3], step: [1, 0.06, 2], enemy_hurt: [2, 0.03, 3],
   enemy_fire: [2, 0.04, 3], swing_hit: [2, 0.03, 2], enemy_die: [2, 0.05, 3], slug_hit: [2, 0.03, 2], shell: [1, 0.03, 2], mow: [1, 0.06, 1],
   enemy_lock: [2, 0.03, 2], mote: [2, 0.03, 3], prop_hit: [2, 0.04, 2],
+  // round 4: the animals
+  shield: [1, 0.06, 2], shield_tick: [2, 0.05, 2], oil: [1, 0.18, 1], pistol: [2, 0.015, 3], slam: [2, 0.1, 2], tank_blast: [2, 0.05, 2], vault: [1, 0.1, 2],
+  strain: [3, 0.03, 3], kettle: [3, 0.03, 3], pea: [3, 0.03, 3], enemy_tell: [3, 0.03, 3],
 };
 const DEFAULT_LIMIT = [3, 0.03, 4];
-/** room send per type (the blunderbuss and blasts get the roomy tail) */
-const SEND = { fire: 0.55, detonate: 0.45, cloud_blast: 0.4, slug_hit: 0.25, enemy_fire: 0.2, player_hurt: 0.15, enemy_die: 0.2, clear: 0.3, shove_hit: 0.2, swing_hit: 0.12 };
-/** nominal loudness of a type, for choosing which voice to steal */
-const LEVEL = { parry: 1, fire: 1, detonate: 0.9, slug_hit: 0.8, player_hurt: 0.8, player_die: 0.8, clear: 0.7, cloud_blast: 0.7, shove_hit: 0.7, swing_hit: 0.6, enemy_fire: 0.5, enemy_die: 0.5 };
+/** room send per sound (the blunderbuss and blasts get the roomy tail; the hound's pistols stay dry) */
+const SEND = { fire: 0.55, detonate: 0.45, cloud_blast: 0.4, slug_hit: 0.25, enemy_fire: 0.2, player_hurt: 0.15, enemy_die: 0.2, clear: 0.3, shove_hit: 0.2, swing_hit: 0.12,
+  slam: 0.35, tank_blast: 0.5, pistol: 0.06, shield: 0.15, vault: 0.05 };
+/** nominal loudness of a sound, for choosing which voice to steal */
+const LEVEL = { parry: 1, fire: 1, detonate: 0.9, slug_hit: 0.8, player_hurt: 0.8, player_die: 0.8, clear: 0.7, cloud_blast: 0.7, shove_hit: 0.7, swing_hit: 0.6, enemy_fire: 0.5, enemy_die: 0.6,
+  slam: 0.95, tank_blast: 0.9, pistol: 0.55, shield: 0.5, enemy_tell: 0.9, strain: 0.9, kettle: 0.9, pea: 0.9 };
+/** the warnings a player dodges by: like the parry, never dropped for the voice budget and never stolen (they keep per-sound limits) */
+export const WARNINGS = new Set(['enemy_tell', 'strain', 'kettle', 'pea']);
+const PROTECTED = new Set(['parry', ...WARNINGS]);
+
+/**
+ * Event -> sound key, or null for silence. Pure: reads only the event and sim.enemies[ev.id].kind. The engine and the check both use it.
+ *   enemy_warn  plant -> strain (the Bulwark); whistle -> kettle (the Intern) or pea (the Bailiff; kind unknown -> kettle)
+ *   enemy_fire  the Bailiff's pistols (kind bailiff, or k = muzzleL|muzzleR|both) -> pistol; the Surveyor -> enemy_fire
+ *   shield      Bram's steel (swing) or a slug -> shield (the clank); pellets and motes -> silent here, shot_end n 6 ticks instead
+ *   shot_end    0 spent, 1 wall -> shot_end; 6 met the shield -> shield_tick (not for a slug: its clank sounds); 2, 3, 4, 5 silent
+ *   powder      n <= 0 (stacks cleared by a detonation, which sounds instead) -> silent
+ */
+export function soundOf(ev, sim) {
+  const t = ev.type;
+  switch (t) {
+    case 'enemy_warn': return ev.k === 'plant' ? 'strain' : ev.k === 'whistle' ? (kindOf(ev, sim) === 'bailiff' ? 'pea' : 'kettle') : null;
+    case 'enemy_fire': return kindOf(ev, sim) === 'bailiff' || ev.k === 'muzzleL' || ev.k === 'muzzleR' || ev.k === 'both' ? 'pistol' : 'enemy_fire';
+    case 'shield': return ev.k === 'swing' || ev.k === 'slug' ? 'shield' : null;
+    case 'shot_end': return ev.n === 0 || ev.n === 1 ? 'shot_end' : ev.n === 6 && ev.k !== 'slug' ? 'shield_tick' : null;
+    case 'powder': return ev.n > 0 ? 'powder' : null;
+    default: return SOUNDS[t] ? t : null;
+  }
+}
+const kindOf = (ev, sim) => { const e = sim && sim.enemies && ev.id >= 0 ? sim.enemies[ev.id] : null; return e ? e.kind : ''; };
+/** event types soundOf routes to sounds of other names, and the sounds each can make */
+export const ROUTED = { enemy_warn: ['strain', 'kettle', 'pea'], enemy_fire: ['enemy_fire', 'pistol'], shield: ['shield'], shot_end: ['shot_end', 'shield_tick'] };
+/** event types that move the mix (or stop a held voice) without a sound of their own */
+export const MIX_ONLY = new Set(['freeze', 'enemy_state']);
+/** emitted event types the engine leaves silent on purpose, each with its reason. tools/audio-check.mjs scans src/game for emit(sim, '<type>')
+ *  and fails on any type that is neither handled (a sound, ROUTED or MIX_ONLY) nor listed here, and on any entry here that is handled or no longer emitted. */
+export const SILENT = {
+  blast_drop: 'a blast the per-tick cap dropped: the blasts that went off already sound, and a dropped one must not add a voice',
+  cloud: 'smoke appearing is part of the shot that made it (the blunderbuss and the Surveyor both have their own sound)',
+  cloud_end: 'a cloud thinning away unblasted is meant to pass quietly',
+  exit: 'leaving a room is a shell transition; there are no UI or transition sounds yet',
+  hurt_grace: 'unbuilt: a warning tick for the fire grace may be worth adding (see weak spots)',
+  interact: 'pressing E at a prop is a UI sound; there are none yet (the pitcher makes its own pitch sound)',
+  powder_clear: 'stacks lost to a death or a clear: the death or the Bloom sounds, and powder (n <= 0) is silent too',
+  roll_end: 'the roll sound already ends with its landing',
+  slow: 'slow motion is a time effect; the kill and freeze that start it carry the sound',
+};
+/** does the engine react to this event type? (a sound, a routed sound or a mix move) */
+export const handles = (type) => !!(SOUNDS[type] || ROUTED[type] || MIX_ONLY.has(type));
 
 export class Engine {
   constructor(ctx, o = {}) {
@@ -46,6 +100,10 @@ export class Engine {
     N.pre = this.g(0.25, N.ceiling); // the curve spans -4..4
     N.duck = this.g(1, N.pre); // after the compressor, so the compressor cannot undo the parry's duck
     N.trim = this.g(db(-1.5), N.duck);
+    // the punch path's own compressor: a single sound passes almost untouched (its threshold sits above one blunderbuss), a pile-up (a blast
+    // chain, the gun into a slam) is held. It also gives the path the main compressor's look-ahead, so a sound's weight lands with its crack.
+    N.punchComp = c.createDynamicsCompressor(); N.punchComp.threshold.value = -9; N.punchComp.knee.value = 4; N.punchComp.ratio.value = 6; N.punchComp.attack.value = 0.002; N.punchComp.release.value = 0.12; N.punchComp.connect(N.trim);
+    N.punch = this.g(PUNCH); N.punch.connect(this.bq('lowpass', 1200, 0.707, this.bq('lowpass', 1200, 0.707, N.punchComp)));
     N.comp = c.createDynamicsCompressor(); N.comp.threshold.value = -14; N.comp.knee.value = 6; N.comp.ratio.value = 8; N.comp.attack.value = 0.002; N.comp.release.value = 0.15; N.comp.connect(N.trim);
     N.dip = this.bq('lowpass', OPEN, 0.6, N.comp);
     // the band guard: low branch (LR4 at 1.2 kHz) + high branch (LR4 at 4.6 kHz), then a deep notch at the band's middle
@@ -92,20 +150,24 @@ export class Engine {
       case 'swing': this.hit = ev.n || 1; break;
       case 'parry': this.parryT = t; this.duckFor(t, db(-6), 0.15); break;
       case 'player_hurt': this.dipFor(t, 0.3); break;
-      case 'enemy_lock': case 'enemy_die': case 'enemy_stun': this.stopHeld('tell' + ev.id, t); break;
-      case 'shot_end': if (ev.n >= 2) return; break;
-      case 'powder': if (ev.n <= 0) return; break; // stacks cleared by a detonation, which sounds instead
+      case 'enemy_lock': this.stopHeld('tell' + ev.id, t); break;
+      case 'enemy_die': case 'enemy_stun': this.stopHeld('tell' + ev.id, t); this.stopHeld('warn' + ev.id, t); break;
+      case 'slam': case 'tank_blast': case 'enemy_fire': this.stopHeld('warn' + ev.id, t); break; // the blow the warning promised has landed
+      case 'enemy_state': if (ev.k === 'move' || ev.k === 'hurt' || ev.k === 'stun' || ev.k === 'die') this.stopHeld('warn' + ev.id, t); return; // a tell cut short
       case 'spark': if (t - this.parryT < 0.04) return; break; // the bell stands alone
     }
-    const fn = this.sounds[type]; if (!fn) return;
+    const key = soundOf(ev, sim), fn = key && this.sounds[key]; if (!fn) return;
     let x = ev.x, y = ev.y, centred = CENTRED.has(type);
     if (type === 'enemy_lock' || type === 'enemy_stun' || type === 'powder') { const e = sim && sim.enemies && sim.enemies[ev.id]; if (e) { x = e.x; y = e.y; } else if (type === 'enemy_lock') centred = true; }
     if (!centred && !x && !y) centred = true; // no position given
     const p = { n: ev.n, d: ev.d, k: ev.k, r: ev.r, dir: ev.dir, hit: this.hit, h: rnd(ev.tick | 0, x | 0, y | 0, this.counter, 1), h2: rnd(ev.tick | 0, this.counter, 2) };
     this.counter++;
-    if (type === 'enemy_tell') p.dur = Math.max(0.05, ((ev.d || 0) - (ev.tick || 0)) / 60) || 0.38;
-    const v = this.play(type, fn, t, p, centred ? null : x, centred ? null : y);
+    if (type === 'enemy_tell' || type === 'enemy_warn') p.dur = Math.max(0.05, ((ev.d || 0) - (ev.tick || 0)) / 60) || 0.38; // until the lock, the slam, the blast or the first shot
+    if (key === 'vault') { const V = sim && sim.C && sim.C.bailiff && sim.C.bailiff.vault; p.land = (V ? V.to : 15) / 60; } // he lands on vault tick `to`
+    if (key === 'tank_blast' || key === 'enemy_die') p.kind = kindOf(ev, sim) || ev.k;
+    const v = this.play(key, fn, t, p, centred ? null : x, centred ? null : y);
     if (v && type === 'enemy_tell') this.held.set('tell' + ev.id, v);
+    if (v && type === 'enemy_warn') { this.stopHeld('warn' + ev.id, t); this.held.set('warn' + ev.id, v); }
   }
   /** start a voice if the type's rate limit and the voice budget allow; returns the voice record or null */
   play(type, fn, t, p, x, y) {
@@ -114,7 +176,7 @@ export class Engine {
     const L = LIMIT[type] || DEFAULT_LIMIT, rec = (this.recent[type] ||= []);
     while (rec.length && rec[0] < t - L[1]) rec.shift();
     let alive = 0; for (const v of this.voices) if (v.type === type) alive++;
-    const isParry = type === 'parry'; // the parry is never rate-limited, dropped or stolen
+    const isParry = type === 'parry', guarded = PROTECTED.has(type); // the parry is never rate-limited, dropped or stolen; the warnings are never dropped for the budget or stolen
     if (!isParry && (rec.length >= L[0] || alive >= L[2])) { this.stats.dropped++; return null; }
     let gain = 1, pan = 0;
     if (x !== null && x !== undefined) {
@@ -124,8 +186,8 @@ export class Engine {
     const level = (LEVEL[type] || 0.3) * gain;
     if (this.voices.length >= this.maxVoices) {
       let worst = null, ws = Infinity; // oldest and quietest: lowest loudness x share of life left
-      for (const v of this.voices) { if (v.type === 'parry') continue; const left = clamp((v.end - t) / Math.max(0.01, v.end - v.t0), 0, 1), s = v.level * (0.25 + left); if (s < ws) { ws = s; worst = v; } }
-      if (!worst || (!isParry && ws > level * 1.25)) { if (!isParry) { this.stats.dropped++; return null; } } else { this.kill(worst, t); this.stats.stolen++; }
+      for (const v of this.voices) { if (PROTECTED.has(v.type)) continue; const left = clamp((v.end - t) / Math.max(0.01, v.end - v.t0), 0, 1), s = v.level * (0.25 + left); if (s < ws) { ws = s; worst = v; } }
+      if (!worst || (!guarded && ws > level * 1.25)) { if (!guarded) { this.stats.dropped++; return null; } } else { this.kill(worst, t); this.stats.stolen++; }
     }
     rec.push(t);
     const out = this.g(gain);
@@ -134,14 +196,15 @@ export class Engine {
       const pn = this.ctx.createStereoPanner(); pn.pan.value = pan; out.connect(pn); pn.connect(this.nodes.sfx);
       const s = SEND[type]; if (s) out.connect(this.g(s, this.nodes.room));
     }
-    const vo = new Voice(this.ctx, out, t, this.B, p.h2); fn(vo, p);
-    const v = { type, t0: t, end: vo.end, level, out, gain };
+    const pout = isParry ? out : this.g(gain, this.nodes.punch);
+    const vo = new Voice(this.ctx, out, t, this.B, p.h2, pout); fn(vo, p);
+    const v = { type, t0: t, end: vo.end, level, out, pout, gain };
     this.voices.push(v); this.stats.played++; if (this.voices.length > this.stats.maxVoices) this.stats.maxVoices = this.voices.length;
     return v;
   }
   prune(t) { this.voices = this.voices.filter((v) => v.end > t); }
-  kill(v, t) { const G = v.out.gain; G.cancelScheduledValues(t); G.setValueAtTime(G.value, t); G.linearRampToValueAtTime(0, t + 0.008); v.end = t + 0.01; this.voices.splice(this.voices.indexOf(v), 1); }
-  stopHeld(key, t) { const v = this.held.get(key); if (!v) return; this.held.delete(key); if (v.end > t) { const G = v.out.gain; G.cancelScheduledValues(t); G.setValueAtTime(v.gain, t); G.linearRampToValueAtTime(0, t + 0.003); v.end = t + 0.005; } }
+  kill(v, t) { for (const G of [v.out.gain, v.pout.gain]) { G.cancelScheduledValues(t); G.setValueAtTime(G.value, t); G.linearRampToValueAtTime(0, t + 0.008); } v.end = t + 0.01; this.voices.splice(this.voices.indexOf(v), 1); }
+  stopHeld(key, t) { const v = this.held.get(key); if (!v) return; this.held.delete(key); if (v.end > t) { for (const G of [v.out.gain, v.pout.gain]) { G.cancelScheduledValues(t); G.setValueAtTime(v.gain, t); G.linearRampToValueAtTime(0, t + 0.003); } v.end = t + 0.005; } }
 
   // ---------------------------------------------------------------- the mix moves
   /** the parry: everything else down 6 dB for ~150 ms */
@@ -157,7 +220,7 @@ export class Engine {
   setVolume({ master, sfx, ambience } = {}) {
     const t = this.ctx.currentTime, N = this.nodes;
     if (master !== undefined) this.vol = clamp(+master || 0, 0, 1);
-    if (sfx !== undefined) { N.sfx.gain.setTargetAtTime(clamp(+sfx || 0, 0, 1), t, 0.02); N.parry.gain.setTargetAtTime(clamp(+sfx || 0, 0, 1), t, 0.02); }
+    if (sfx !== undefined) for (const [n, k] of [[N.sfx, 1], [N.parry, 1], [N.punch, PUNCH]]) n.gain.setTargetAtTime(k * clamp(+sfx || 0, 0, 1), t, 0.02);
     if (ambience !== undefined) N.amb.gain.setTargetAtTime(0.8 * clamp(+ambience || 0, 0, 1), t, 0.05);
     this.applyMaster();
   }

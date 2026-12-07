@@ -1,6 +1,161 @@
 # Audio agent log
 
-## 2026-12-06: the whole sound of MUZZLE, synthesised; the check; NOT WIRED to the shell yet
+## 2026-12-06 (audio round 2): the Authority's animals get their sounds; weight under the gun, the kills and the blasts; an events check
+
+**Nobody has listened to any of this.** I cannot hear. Every statement below about a sound is a measurement or a design intent;
+whether the creak reads as a shield under strain, the kettle as a kettle, the pea whistle as a referee, or the gun as the star needs a
+human pass over `fight.wav`, `demo.wav` and the per-sound WAVs (paths at the end of this section).
+
+### What changed
+- **Routing** (`src/audio/engine.js`): one pure resolver, `soundOf(ev, sim)`, maps an event to a sound key (or null). The engine and
+  the check both use it. Rate limits, room sends, loudness and held voices hang off the key, not the event type.
+  - `enemy_warn` k plant → `strain` (the Bulwark); k whistle → `pea` if `sim.enemies[id].kind` is bailiff, else `kettle` (kind unknown
+    falls back to kettle).
+  - `enemy_fire` from a Bailiff (kind, or k muzzleL / muzzleR / both) → `pistol`; the Surveyor keeps `enemy_fire`.
+  - `shield` k swing or slug → `shield` (the clank). Shield k pellet or mote is silent there: the same pellet also emits `shot_end` n 6,
+    which plays `shield_tick`, so one pellet never makes both sounds. `shot_end` n 6 with k slug is silent (its clank sounds).
+  - `slam`, `oil`, `tank_blast`, `vault` play sounds of the same name.
+- **Held warnings**: `strain`, `kettle` and `pea` rise for `d − tick` ticks (the time until the slam, the blast or the first shot), then
+  hold their top for 250 ms so a blow delayed by hit-stop leaves no gap, exactly as the Surveyor's `enemy_tell` does. Each is stopped dead
+  (3 ms) by its own enemy's `slam`, `tank_blast` or `enemy_fire`, by `enemy_die`, `enemy_stun`, or an `enemy_state` to move, hurt, stun or
+  die (a tell cut short). `tankBlast` skips its `tank_blast` emit when the blast cap refuses it; `enemy_die` then still stops the kettle.
+- **The warnings are protected** like the parry: `enemy_tell`, `strain`, `kettle` and `pea` are never dropped for the voice budget and
+  never chosen to be stolen (they keep per-sound rate limits: 3 per 30 ms, 3 alive). Before this round `enemy_tell` had the default
+  stealing priority, so a busy moment could steal the Surveyor's tell.
+- **New sounds** (`src/audio/sounds.js`, measured from the WAVs; time from the event, energy shares by band of the band plan):
+  | sound | what it is | envelope | spectrum |
+  |---|---|---|---|
+  | `strain` | sawtooth stick-slip, 17 → 44 Hz pulse rate with a 5.5 Hz wobble, through a band-pass rising 240 → 380 Hz; a groan sine 58 → 96 Hz under it | swells from 0 to its top at the landing tick (0.5 s in the case), holds 250 ms, cut; peak −12.8 dBFS, RMS −25.3 | 96% < 120 Hz (the groan), 4% 120-600 (the creak); nothing in the parry's band |
+  | `slam` | a 150 → 52 Hz hit, a body of three phase-locked sines (76, 50.7, 38 Hz, gliding together), low brown noise, a wooden clap (780 Hz band-passed noise, a 205 Hz knock, a 1150 Hz click), dirt | peak at 80 ms (−8.4 dB RMS), −20 dB at 510 ms, −40 dB at 1.25 s; peak −2.0 dBFS | 95% < 120 Hz, centroid 51 Hz; the most energy below 120 Hz of any heavy one-shot (29.4 vs the gun's 27.8) |
+  | `shield` | thick plate: five inharmonic partials of 290 Hz (330 for a slug) up to 1.33 kHz, short; a low thud, a knock, grit above 5.6 kHz | peak at once, −20 dB at 90 ms, −40 dB at 260 ms; peak −5.4 dBFS (swing) | 90% in 120-600 Hz, centroid 363 Hz; band energy −65 dB vs the parry (windowed −61) |
+  | `shield_tick` | a 1150 Hz blip, a 6 kHz tick, a faint 5.6 kHz glint | gone in 40 ms; peak −23 dBFS | 58% in 600-1450 Hz, 19% > 4.4 kHz |
+  | `oil` | two rising bubbles (170 → 340 Hz, then 220 → 420 Hz 60 ms later) and a tiny plop | gone in 110 ms; peak −19 dBFS | 98% in 120-600 Hz |
+  | `kettle` | two sines 27 Hz apart (a warble) rising 5.9 → 7.4 kHz until the blast; steam high-passed at 8.8 kHz | swells to the blast tick (0.55 s), holds, cut; peak −17.5 dBFS, RMS −31.4 | 100% > 4.4 kHz |
+  | `pea` | two notes, 4.95 kHz (110 ms) then 5.48 kHz held to the first shot; a 31 Hz trill (amplitude and ±35 Hz pitch); a breath chiff on each | on at once, held, cut 250 ms after the shot tick; peak −19.2 dBFS, RMS −30.6 | 100% > 4.4 kHz, centroid 5.4 kHz |
+  | `tank_blast` | a 150 Hz click, a crack, a boom (70 Hz and its locked fifth below), brown noise; the tank's ring (347, 563, 921, 1297 Hz and 5.3, 6.9 kHz, inharmonic, 0.35-0.9 s); a long hiss over 6.2 kHz | peak at 40 ms, −20 dB at 350 ms, −40 dB at 720 ms (longer than powder: the ring and the hiss) | 75% < 120, 21% 120-600, 2.8% > 4.4 kHz (powder: 0.6%) |
+  | `vault` | a cloth whoosh (band-passed pink, sweeping up) over the jump, then two paw pats where he lands (`vault.to` = 15 ticks, read from `sim.C`) | quiet whoosh, loudest at the landing (250 ms); peak −18.4 dBFS | 46% 120-600, 23% 600-1450, 13% > 4.4 kHz |
+  | `pistol` | a crack high-passed at 5.6 kHz, a small charge (1150 Hz band), a 150 → 82 Hz thump; almost no room. k both: two cracks 20 ms apart | −20 dB at 50 ms (blunderbuss: 320 ms); peak −8.0 dBFS | centroid 826 Hz (blunderbuss: 148) |
+- **Weight** (gun, kills, blasts): a new **punch path** in the master chain. The blunderbuss's beater, thump and sub, the slam's body,
+  the blasts' clicks and booms, and the kill's pop go to `v.punch` instead of the main bus. It is low-passed twice at 1.2 kHz (it cannot
+  reach the parry's band), runs through its own gentle compressor (threshold −9 dB, 6:1) and joins after the main compressor and
+  before the parry's duck (so the parry still ducks it). Why: the main compressor (−14 dB, 8:1) flattened every loud sound to one level,
+  so adding low end to the gun only made it pump; and it pulled the warnings down 1.5-2.8 dB every time the gun fired. Two traps found on
+  the way, both measured: (1) the compressor looks ahead about 6 ms, so a bypass path lands before the crack; the punch path's own
+  compressor has the same look-ahead, so they line up (measured: the first sample of every sound is again at the same place). (2) Two sub
+  sines gliding at different rates cross in pitch and cancel (detonate_3 dipped 7 dB from 20 to 80 ms). Every sub here glides on the same
+  ratio and time constant as its partner (a fifth or an octave apart), so they stay phase-locked.
+- The gun: a 180 → 54 Hz beater on the first ms; the thump (96 Hz) and its sub (64 Hz) on the punch path with a longer decay (0.6 s); the
+  crack down from 0.95 to 0.4 (its peak was what hit the ceiling once the thump stopped driving the compressor).
+- The blasts: a click and the boom with a phase-locked sub on the punch path; detonate's brown noise 0.7 → 0.5 and the cloud's 0.85 →
+  0.7, so a six-deep chain stays near full scale.
+- The kill (`enemy_die`): a **pop** (260 → 70 Hz in about 25 ms, on the punch path, with a 5 kHz snap and a low knock), then a
+  **scatter** of seven bits over 40-190 ms, each smaller: paper for the Surveyor (as before, with its sigh), duller cloth-and-buckle
+  blips for an animal (`p.kind` from `sim.enemies[id].kind`).
+- `player_hurt`'s thud 0.8 → 0.62, so the blunderbuss leads it.
+- `kit.js`: `Voice` takes a `punch` destination (defaults to `dest`, so sounds still work on any voice).
+- `cases.js`: `SIM.enemies` now carry `kind` (ids 3, 4, 5 are a Bulwark, an Intern, a Bailiff); 14 new cases; bursts `burst_shield`
+  (a blunderbuss and seven pellets into the shield) and `burst_oil` (12 drips, 3 ticks apart).
+- `tools/audio-check.mjs` writes WAVs to `$AUDIO_OUT`, else `<os tmp>/muzzle-audio` (it was hard-coded to another worker's scratchpad).
+
+### Where the warnings live (the band decision)
+The band guard removes about 1.2-4.6 kHz from every voice but the parry, so a warning can only live under it or over it. Four warnings,
+four places, none in 1.5-3.6 kHz:
+| warning | home band | why there |
+|---|---|---|
+| `strain` (Bulwark plants) | 50-420 Hz | a heavy body under load; the slam it promises lands in the same register |
+| `enemy_tell` (Surveyor aims) | 430-1300 Hz | unchanged |
+| `pea` (Bailiff whistles) | 4.8-5.7 kHz | the low air band. It shares the Surveyor's `aim` token (`tokens.aim: 1` in `src/content/rules/sim.js`), so today it can never sound with the tell; it would not mask it anyway |
+| `kettle` (Intern whistles) | 5.8-8 kHz | the high air band; it can sound over anything, so it is the one furthest from the others |
+Measured (each other warning in the owner's home band, dB under the owner): the strain sits −16.8 dB in the tell's band (the next
+closest pair), the kettle −32.2 dB in the pea's; every other pair is under −47 dB. The birds also sing at 4.7-7 kHz, but during a
+fight the meadow is down (ambience 0.45, birds at half level and 5-14 s apart), about 35 dB under the pea; I left them.
+
+### Part 2 numbers (the check's measure: case rendered alone through the full chain; "80 ms" = the first 80 ms after the event)
+| sound | peak dBFS | pre-ceiling | RMS | < 120 Hz, 80 ms | RMS, 80 ms | peak in first 10 ms |
+|---|---|---|---|---|---|---|
+| fire | −4.6 → **−1.9** | −4.6 → −1.2 | −20.1 → **−17.9** | −11.7 → −11.1 | −11.5 → **−10.6** | −5.5 → **−1.9** |
+| detonate_1 | −5.1 → −3.7 | −5.1 → −3.7 | −22.3 → −21.3 | −13.8 → −13.5 | −13.5 → −13.1 | −5.1 → −3.7 |
+| detonate_3 | −4.4 → −2.4 | −4.4 → −2.1 | −19.5 → −19.6 | −12.2 → −11.9 | −12.0 → −11.4 | −4.4 → −2.4 |
+| detonate_3_d6 | −4.4 → −2.6 | −4.4 → −2.5 | −19.9 → −19.6 | −13.3 → −12.1 | −13.1 → −11.6 | −4.4 → −2.6 |
+| cloud_blast | −5.8 → −3.9 | −5.8 → −3.9 | −22.9 → −22.3 | −14.7 → −13.9 | −14.3 → −13.5 | −19.3 → −14.8 |
+| enemy_die (kill) | −9.2 → −6.9 | −9.2 → −6.9 | −29.7 → −28.1 | −34.2 → −25.4 | −24.6 → **−20.9** | −19.7 → **−6.9** |
+| player_hurt | −5.7 → −6.0 | | −19.8 → −20.5 | −11.4 → −12.1 | −11.3 → −12.0 | |
+| burst_chain | −3.7 → −1.6 | −3.7 → **+0.1** | −16.9 → −14.6 | | | |
+| demo | −3.0 → −1.7 | −3.0 → −0.5 | −21.9 → −20.9 | | | |
+The "first 10 ms" column is measured from the WAVs (from the first sample over −60 dBFS); the others are the check's table.
+- **The gun is the fattest sound**: it leads every case but the parry in RMS over its first 80 ms (−10.6 vs detonate_3 −11.4; before
+  this round player_hurt, the parry and detonate_3 all matched or beat it). Its total RMS rose 2.2 dB and its first 10 ms 3.6 dB.
+  Its pre-ceiling peak is −1.2 dBFS: the soft ceiling shapes it by 0.7 dB and never holds it.
+- **The slam is the heaviest thud below 120 Hz**: the most sub energy over its whole length of all heavy one-shots (29.4 vs the gun 27.8
+  vs detonate_3 26.0), while its first 80 ms stays under the gun's. That is how I read "heaviest thud" against "the gun is the fattest":
+  the gun wins the hit, the slam wins the weight. Both orderings are rules now.
+- **The warnings are not buried**: a blunderbuss fired 100 ms into a warning now pulls it down at most 0.2 dB in its home band (tell −0.2,
+  strain −0.1, kettle −0.1, pea −0.1). With the old gun the same test read tell −2.8, strain −1.5, kettle −1.6, pea −2.5.
+- **The low end gain is small.** Below 120 Hz in the first 80 ms the gun gained only 0.6 dB and the blasts 0.3-1.2 dB. The headroom is
+  the soft ceiling (−1.4 dBFS), which the parry passes too, so I could not move it without changing the parry. What the gun gained is
+  the hit (first 10 ms, +3.6 dB) and the length of its weight, and it no longer pumps everything else.
+- **Parry and Bloom untouched**: their sound functions and their path are unchanged. Their renders match the first audio round's WAVs to within
+  1 LSB at 16 bits in 2 (parry) and 24 (Bloom) of 288,000 samples: rounding at the summing node the punch path joins.
+
+### The check (`node tools/audio-check.mjs`, about 60 s now; `--prove` about 3 min)
+New rules, each with a planted fault that `--prove` confirms (run 2026-12-06: all 16 plants caught, exit 0):
+- **events** (Node only): scans `src/game/*.js` for `emit(sim, '<type>'`; every type (52 today) must be handled by the engine
+  (`handles()`: a sound, a routed sound, or a mix move: 43) or listed in `SILENT` in engine.js with a one-line reason (9: `blast_drop`,
+  `cloud`, `cloud_end`, `exit`, `hurt_grace`, `interact`, `powder_clear`, `roll_end`, `slow`). It also fails on a type both handled and
+  silent, and on a `SILENT` entry src/game no longer emits. On every run it plants `zz_planted_event` in memory (never in src/game) and
+  fails if the scan does not catch it. Plant `event` does the same through the normal path.
+- **fight**: runs seeded mixed fights (Bulwark, 2 Interns, Bailiff, grey-box yard, `tools/bots/roster.mjs`) until one reaches every new
+  sound through `soundOf` (today: seed 7003, the masher bot, 558 ticks), then plays that fight's 873 real events through the engine
+  (`fight.wav`) and fails unless the engine played a voice for each new sound. Plant `fight` pretends `vault` is never reached.
+- **warnband**: every other warning ≥ 12 dB under the owner in the owner's home band (closest today: 16.8). Plant: the pea moved into the
+  kettle's place.
+- **mask**: a blunderbuss fired into a warning may pull it down at most 3 dB in its home band. Measured with the warning rendered at both
+  polarities under the gun, halving the difference, which cancels the gun exactly; plain subtraction picked up gun leakage through the
+  compressors and read the strain +12 dB. Plant: a gun with a heavy 300 Hz body (−3.8 dB on the tell, caught).
+- **weight**: the gun leads every case but the parry in RMS over 80 ms by ≥ 0.5 dB (today 0.8); the slam leads the heavy one-shots in
+  energy below 120 Hz by ≥ 0.5 dB (today 1.6). Plant: the gun's punch at a quarter.
+- **preceil**: no sound reaches −1 dBFS before the ceiling; no burst (all-at-once aside) +0.5 dBFS. The burst limit is a trade-off:
+  the six-deep chain (24 blasts in 0.4 s) sits at +0.1, and holding it under 0 meant taking the blasts' new sub back out. Plant: the
+  slam's punch at 2.5x.
+- coverage now counts sound keys (`soundOf` over the cases), not event types.
+
+### Passes (by measurement)
+1. First render: strain at RMS −17 (louder than the gun) and the kettle at −25; cut 11 and 5 dB. The gun's 80 ms RMS had gone *down*
+   (−11.9): the compressor ate the new low end.
+2. Punch path, first try: its 92 Hz beat against the compressed 96 Hz thump and cancelled. Moved the whole low end onto it.
+3. Found the 6 ms look-ahead (the punch landed before the crack: the old WAVs have no sample in the first 6 ms) and the crossing subs.
+4. Aligned, the gun went +2.5 dB into the ceiling: the crack now peaked once the thump left the compressor. Added the punch compressor
+   (its make-up gain, which the Web Audio compressor applies, needed the input level at 0.8) and cut the crack.
+5. Balanced the slam (longer, lower body) against the gun, the blasts against the chain, `player_hurt` under the gun.
+6. The kettle's steam outweighed its tone (centroid 9.9 kHz); cut it 5 dB (centroid 8.4 kHz).
+
+### Weak spots
+- **Nobody has listened.** Character is unjudged: is the strain a creak or a buzz (it is a sawtooth through a band-pass; most of its
+  energy is the groan under it)? Is the kettle shrill at 7 kHz? Does the pea read as a whistle at 5 kHz, where a real one sits near 3 kHz
+  (the guard owns that)? Does the pistol pair sound like two shots?
+- The mix is hotter: the real fight's loudest ticks (a tank blast, a detonation and a kill on one tick) reach +1.1 dBFS before the
+  ceiling, which shapes them to −1.5. The demo went from −3.0 to −0.5 pre-ceiling. The ceiling is a soft clipper, so these moments get
+  some harmonic distortion. Unheard.
+- The punch path is a second compressor with make-up gain; its level (`PUNCH`) and threshold interact, and every sound on it moves
+  together. Tuning one heavy sound needs a re-run of the whole table.
+- 6 ms look-ahead alignment assumes the punch compressor and the main compressor delay alike (true in Chromium, where both are the same
+  node type). Another engine with a different compressor could smear the gun's attack.
+- Oil drips are rate-limited to one glug per 180 ms; an Intern running on a long trail glugs steadily (48 drips, 11 heard in the fight).
+  The oil fire's `ignite`/`burnout` events are mostly dropped by their existing rate limits (247 and 196 in the fight): intended, unheard.
+- `vault` is reached in only 1 of the first 12 seeded fights tried (vaults need a LOW prop in the way). Hollow's hedges are WALL, so in
+  Hollow it vaults only the fire pit, stump, barrel and log (sim round 4 notes).
+- The kettle falls back to `kettle` when the enemy's kind is unknown; any future whistling kind needs its own case in `soundOf`.
+- Birds share the air band with the pea and kettle (but sit about 35 dB under them during a fight).
+
+### WAVs
+`/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-a99771bb-a8c516037caddf86/4b056d4f-b51c-4879-bd3a-0d88a6840948/scratchpad/audio/`:
+`fight.wav` (the real seed-7003 fight, 11.8 s, every new sound), `demo.wav` (the scripted fight), and one file per case: `strain.wav`,
+`slam.wav`, `shield_swing.wav`, `shield_slug.wav`, `shield_tick.wav`, `oil.wav`, `kettle.wav`, `tank_blast.wav`, `pea.wav`,
+`pistol_l.wav`, `pistol_both.wav`, `vault.wav`, `enemy_die_animal.wav`, `burst_shield.wav`, `burst_oil.wav`, and the reworked
+`fire.wav`, `detonate_*.wav`, `cloud_blast.wav`, `enemy_die.wav`. The first audio round's WAVs for comparison are in `.../scratchpad/before/`.
+
+
+## 2026-12-06 (audio round 1): the whole sound of MUZZLE, synthesised; the check (the shell has since been wired: see NOT WIRED below)
 
 ### What changed
 - `src/audio/index.js`: `createAudio({ seed, mute })` → `{ unlock(), consume(sim), frame(sim, listener), setVolume({master, sfx, ambience}), mute(bool), ready, engine }`.
@@ -41,6 +196,10 @@ audio.frame(S.sim, S.sim && S.sim.player);                      // listener = Br
 | **1.5-3.6 kHz** | **the parry only**: A6 = 1760 Hz, octave 3520 Hz, fifth 2640 Hz. 98% of its energy is here |
 | > 4.4 kHz | air: flint, cracks, hiss, sparks, paper flutter, brass glints (5.2 kHz), birds (4.7-7 kHz), leaves |
 
+Audio round 2 added four warnings' homes to this plan (see that section): the Bulwark's `strain` 50-420 Hz, the Surveyor's tell
+430-1300 Hz (unchanged), the Bailiff's `pea` 4.8-5.7 kHz, the Intern's `kettle` 5.8-8 kHz; `node tools/audio-check.mjs` (rule
+`warnband`) keeps each other warning 12 dB under the owner there. The punch path (low-passed at 1.2 kHz) also skips the band guard.
+
 How it is enforced: every voice except the parry passes a **band guard** after it is summed: a low branch (two 1.2 kHz
 low-passes), a high branch (two 4.6 kHz high-passes) and a -18 dB peaking cut at 2.3 kHz. The parry has its own bus that
 skips the guard and the duck and joins **after** the compressor (so a blunderbuss on the same tick cannot pump the bell).
@@ -77,7 +236,7 @@ peak (ceiling removed and the blunderbuss routed around the compressor: +10.7 dB
 -10.4 dB), concentration (parry moved to 1 kHz: 0%), silent (`dry` emptied), long (`mow` with a 3.2 s tail),
 budget (voice cap lifted: 43 voices), duck (duck disabled: 0.0 dB), live (no `AudioContext`), console-error, console-warn.
 
-WAVs: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/audio/`
+WAVs: written to `$AUDIO_OUT`, else `<os tmp>/muzzle-audio` (audio round 2; this round's were in another worker's scratchpad, now gone)
 (`demo.wav` plus one file per sound).
 
 ### Decisions and why
@@ -111,11 +270,16 @@ WAVs: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e
   `hurt_grace` (a grace warning tick may be worth adding), `enemy_state`.
 - Voice stealing ramps the stolen voice out in 8 ms; under heavy load that can sound abrupt.
 
-### NOT WIRED
-- **The shell does not create, unlock, feed or frame the audio at all.** Nothing plays in the game until the render agent
-  (or the lead) adds the calls listed above to `src/shell/app.js`. `?mute=1` should be passed to `createAudio`.
+### NOT WIRED (corrected in audio round 2: this was true when written and is not now)
+- ~~The shell does not create, unlock, feed or frame the audio at all.~~ **Now wired**, checked by reading the code on 2026-12-06:
+  `src/shell/app.js` creates it (`createAudio({ seed, mute })`, so `?mute=1` works) and unlocks it on every `keydown` and on the canvas's
+  `pointerdown`; it hands it to the scene, and `src/play/game.js` calls `audio.consume(sim)` at the end of every sim step (not in
+  `app.step`). `app.draw` calls `audio.frame(S.sim, S.sim.player)` once per frame, only when the scene has a sim.
+- The lab scene (`?scene=lab`) has no sim and `createLab` ignores the audio, so after unlock it plays only the looping breeze and leaves
+  (they start with the engine); no birds (they are scheduled by `frame`), no events.
 - No settings UI for `setVolume` / `mute`.
-- The debug handle (`window.__game`) does not expose `audio`.
+- The debug handle has no `audio` field, but it reaches the audio as `window.__game.app.audio` (so a test can read
+  `__game.app.audio.engine.stats`).
 
 ### Notes for the lead
 - Wiring is about six lines in `src/shell/app.js` (above). The lab scene has no sim: it will get the meadow ambience

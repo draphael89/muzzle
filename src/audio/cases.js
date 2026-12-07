@@ -36,10 +36,25 @@ export const CASES = [
   ['pitch', E('pitch', { x: 260, y: 100 })],
   ['clear', E('clear', { x: 160, y: 120 })],
   ['parry', E('parry', { x: 170, y: 110, k: 'swing' })],
+  // audio round 2: the animals. Fields as the sim emits them (docs/agents/sim.md events table); ids 3, 4, 5 are a Bulwark, an Intern, a Bailiff in SIM
+  ['strain', E('enemy_warn', { x: 240, y: 120, id: 3, k: 'plant', n: 27, d: 30 })], // d = the tick the slam lands: plant 27 + hitAt 3
+  ['slam', E('slam', { x: 228, y: 122, id: 3, n: 1, d: 0.87, r: 52 })],
+  ['shield_swing', E('shield', { x: 200, y: 110, id: 3, k: 'swing' })], ['shield_slug', E('shield', { x: 225, y: 110, id: 3, k: 'slug' })],
+  ['shield_tick', E('shot_end', { x: 225, y: 108, id: 0, n: 6, k: 'pellet' })],
+  ['oil', E('oil', { x: 230, y: 150, id: 4 })],
+  ['kettle', E('enemy_warn', { x: 230, y: 150, id: 4, k: 'whistle', n: 33, d: 33 })], // whistle 33 ticks, the tank on its last
+  ['tank_blast', E('tank_blast', { x: 230, y: 150, id: 4, n: 1, d: 1, r: 46 })],
+  ['pea', E('enemy_warn', { x: 280, y: 140, id: 5, k: 'whistle', n: 18, d: 19 })], // whistle 18 ticks, the first shot on fire tick 1
+  ['pistol_l', E('enemy_fire', { x: 276, y: 132, id: 5, n: 1, d: 1, k: 'muzzleL' })], ['pistol_both', E('enemy_fire', { x: 276, y: 132, id: 5, n: 1, d: 3, k: 'both' })],
+  ['vault', E('vault', { x: 280, y: 140, id: 5, n: 300, d: 140, r: 20 })],
+  ['enemy_die_animal', E('enemy_die', { x: 240, y: 120, id: 3, k: 'bulwark' })],
 ];
 /** the sim stand-in the cases and the demo play against */
 export const LISTENER = { x: 160, y: 120 };
-export const SIM = { enemies: [{ x: 260, y: 100 }, { x: 230, y: 150 }, { x: 280, y: 140 }] };
+export const SIM = {
+  enemies: [{ x: 260, y: 100, kind: 'surveyor' }, { x: 230, y: 150, kind: 'surveyor' }, { x: 280, y: 140, kind: 'surveyor' },
+    { x: 240, y: 120, kind: 'bulwark' }, { x: 230, y: 150, kind: 'intern' }, { x: 280, y: 140, kind: 'bailiff' }],
+};
 
 /** burst cases: a list of [seconds, event]. Checked for the voice budget and the pre-ceiling peak. */
 const atTick = (s, ev) => [s, { ...ev, tick: Math.round(s * 60) }];
@@ -48,6 +63,9 @@ export const BURSTS = {
   burst_ignite: Array.from({ length: 30 }, (_, i) => atTick(i / 60, E('ignite', { x: 200 + i, y: 120, n: 1 + (i % 4) }))),
   burst_chain: Array.from({ length: 6 }, (_, d) => Array.from({ length: 4 }, (_, j) => atTick((d * 4) / 60, E(j ? 'cloud_blast' : 'detonate', { x: 220 + j * 12, y: 100 + d * 6, n: 3, d: d + 1 })))).flat(),
   burst_everything: CASES.map(([, ev]) => atTick(0, ev)),
+  // audio round 2: seven pellets into the shield (each emits shield k pellet, silent, and shot_end n 6, the tick); an Intern dripping as he runs
+  burst_shield: [atTick(0, E('fire', { n: 2, d: 7 })), ...Array.from({ length: 7 }, (_, i) => [E('shield', { x: 222 + i, y: 104 + i * 2, id: 3, k: 'pellet' }), E('shot_end', { x: 222 + i, y: 104 + i * 2, id: i, n: 6, k: 'pellet' })]).flat().map((ev) => atTick(0.05, ev))],
+  burst_oil: Array.from({ length: 12 }, (_, i) => atTick(i * 3 / 60, E('oil', { x: 230 + i * 3, y: 150, id: 4 }))),
 };
 
 /** ~12 s of a scripted fight for demo.wav: [seconds, event] plus world moves */

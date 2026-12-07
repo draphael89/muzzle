@@ -3,7 +3,8 @@
 //
 //   node tools/audio-check.mjs            the check: prints the table, writes WAVs + demo.wav, exit 1 on any failure
 //   node tools/audio-check.mjs --prove    plants each fault in turn and confirms its own rule catches it (exit 1 if one is missed)
-//   node tools/audio-check.mjs --plant band   one planted fault (peak|band|concentration|silent|long|budget|duck|live|console-error|console-warn)
+//   node tools/audio-check.mjs --plant band   one planted fault (peak|band|concentration|silent|long|budget|duck|live|warnband|mask|weight|preceil|
+//                                             console-error|console-warn|event|fight)
 //
 // Rules (a sound = one case in src/audio/cases.js, rendered alone, plus burst cases through the same event path):
 //   peak           every sound and burst peaks at or under -1 dBFS through the master chain
@@ -17,13 +18,29 @@
 //   console        the page logged no error and no warning
 //   live           createAudio() on a real AudioContext unlocks, consumes events and plays voices
 //   random         no Math.random in src/audio
+//   (audio round 2)
+//   events         every type src/game emits (emit(sim, '<type>')) is handled by the engine or listed in engine.js SILENT with a reason;
+//                  no SILENT entry is handled or stale. A planted unhandled type is caught on every run (it never touches src/game)
+//   fight          a seeded mixed fight against the animals reaches every new sound through soundOf, and the engine plays each one (fight.wav)
+//   warnband       each warning (tell, strain, kettle, pea) owns a home band; every other warning sits >= WARN_GAP dB under it there
+//   mask           a blunderbuss fired into a warning pulls it down at most MASK_DB in its band (the compressor pumping)
+//   weight         the blunderbuss leads every sound but the parry in rms over its first 80 ms; the slam leads the heavy one-shots below 120 Hz
+//   preceil        no sound reaches PRE_CEIL_DB before the ceiling, no burst (all-at-once aside) PRE_CEIL_BURST_DB: the ceiling shapes, never holds
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { withBrowser, ROOT } from './headless.mjs';
+import { soundOf, handles, SILENT } from '../src/audio/engine.js';
+import { rosterFight } from './bots/roster.mjs';
 
-const OUT = '/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/audio';
+// WAVs go outside the repo: $AUDIO_OUT, else <os tmp>/muzzle-audio
+const OUT = process.env.AUDIO_OUT || path.join(os.tmpdir(), 'muzzle-audio');
 const SR = 48000, BAND_GAP = 18, SHARE = 0.7, CEIL_DB = -1, MAX_DUR = 2.5, SILENT_DB = -50;
-const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', silent: 'silent', long: 'long', budget: 'budget', duck: 'duck', live: 'live', 'console-error': 'console', 'console-warn': 'console' };
+const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', silent: 'silent', long: 'long', budget: 'budget', duck: 'duck', live: 'live', warnband: 'warnband', mask: 'mask', weight: 'weight', preceil: 'preceil', 'console-error': 'console', 'console-warn': 'console' };
+// audio round 2 rules (the numbers are set from the first measurement; see docs/agents/audio.md)
+const WARN_GAP = 12, MASK_DB = -3, PRE_CEIL_DB = -1, PRE_CEIL_BURST_DB = 0.5, GUN_MARGIN = 0.5, SLAM_MARGIN = 0.5;
+/** the heavy one-shots the slam's sub is weighed against (player_die is a 1.5 s death phrase, not a thud) */
+const HEAVIES = ['fire', 'detonate_1', 'detonate_3', 'detonate_3_d6', 'cloud_blast', 'tank_blast', 'player_hurt', 'shove_hit', 'shove_hit_wall', 'swing_hit_3', 'slug_hit', 'enemy_die', 'enemy_die_animal'];
 
 function wavFile(file, b64) {
   const data = Buffer.from(b64, 'base64'), h = Buffer.alloc(44);
@@ -42,9 +59,58 @@ async function nodeSafe() {
   return a.ready === false && a.engine === null;
 }
 
+// ---- events: every type src/game emits is handled by the engine or listed in SILENT with a reason (Node only, no browser)
+/** emit(sim, '<type>' ...) call sites in src/game/*.js: type -> first file */
+function emittedTypes(extra = []) {
+  const dir = path.join(ROOT, 'src/game'), types = new Map();
+  for (const f of fs.readdirSync(dir).sort()) if (f.endsWith('.js')) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\bemit\(\s*sim\s*,\s*'([a-z_]+)'/g)) if (!types.has(m[1])) types.set(m[1], f);
+  for (const t of extra) types.set(t, '(planted)');
+  return types;
+}
+function eventCoverage(extra = []) {
+  const types = emittedTypes(extra), fails = [];
+  if (types.size < 40) fails.push({ rule: 'events', name: 'src/game', msg: `the scan found only ${types.size} emitted types; it is broken` });
+  for (const [t, f] of types) {
+    const h = handles(t), q = Object.prototype.hasOwnProperty.call(SILENT, t);
+    if (!h && !q) fails.push({ rule: 'events', name: t, msg: `emitted in ${f}, but the engine neither handles it nor lists it in SILENT (engine.js)` });
+    if (h && q) fails.push({ rule: 'events', name: t, msg: 'handled by the engine and also listed in SILENT' });
+  }
+  for (const t of Object.keys(SILENT)) if (!types.has(t)) fails.push({ rule: 'events', name: t, msg: 'listed in SILENT but src/game no longer emits it' });
+  return { types, fails };
+}
+/** the scan must catch a type nobody handles: plant one in memory (src/game is never touched) */
+function eventSelfTest() { const { fails } = eventCoverage(['zz_planted_event']); return fails.some((x) => x.name === 'zz_planted_event'); }
+
+// ---- the real engine path: a seeded fight against the animals, every event resolved by soundOf, each new sound reached
+const NEW_SOUNDS = ['strain', 'slam', 'shield', 'shield_tick', 'oil', 'kettle', 'tank_blast', 'pea', 'pistol', 'vault'];
+/** runs mixed fights (Bulwark, 2 Interns, Bailiff in the grey-box yard) until one reaches every new sound. drop: a key to pretend is never reached (a plant) */
+function realFight(drop = null) {
+  const tried = [];
+  for (let seed = 7000; seed < 7012; seed++) for (const bot of ['masher', 'careful']) {
+    const events = [], world = [], seen = {}; let C = null;
+    const r = rosterFight({ seed, fight: 'mixed', bot, tamper: (sim) => {
+      if (sim.__audio) return; sim.__audio = true; C = sim.C; const step = sim.step;
+      sim.step = (inp) => {
+        const ev = step.call(sim, inp);
+        for (const e of ev) {
+          const k = soundOf(e, sim); if (k && k !== drop) seen[k] = (seen[k] || 0) + 1;
+          const en = e.id >= 0 && sim.enemies[e.id] ? { x: sim.enemies[e.id].x, y: sim.enemies[e.id].y, kind: sim.enemies[e.id].kind } : null;
+          events.push({ t: e.tick / 60, ev: { ...e }, L: { x: sim.player.x, y: sim.player.y }, en });
+        }
+        if (sim.tick % 6 === 0) world.push([sim.tick / 60, sim.grid ? sim.grid.burning | 0 : 0, sim.alive | 0]);
+        return ev;
+      };
+    } });
+    const missing = NEW_SOUNDS.filter((k) => !seen[k]);
+    tried.push(`${seed}/${bot}: missing ${missing.join(',') || '-'}`);
+    if (!missing.length) return { ok: true, seed, bot, ticks: r.ticks, seen, events, world, vaultTo: C.bailiff.vault.to, tried };
+  }
+  return { ok: false, tried };
+}
+
 /** one full pass in a fresh page. Returns { rows, fails: [{rule, name, msg}] } */
-let liveInfo = null, duckDb = 0;
-async function runCheck(h, plant, write) {
+let liveInfo = null, duckDb = 0, warnInfo = null, weightInfo = null, fightInfo = null;
+async function runCheck(h, plant, write, fight = null) {
   const p = await h.open('/tools/audio-check.html'), fails = [], fail = (rule, name, msg) => fails.push({ rule, name, msg });
   try {
     await p.waitFor('window.ready === true');
@@ -55,17 +121,35 @@ async function runCheck(h, plant, write) {
     rows.push({ kind: 'bed', ...(await p.eval(`renderAmbience(${write})`, { timeout: 60000 })) });
     rows.push({ kind: 'bed', ...(await p.eval(`renderFireBed(${write})`, { timeout: 60000 })) });
     const maxV = await p.eval('MAX_VOICES'), lv = await p.eval('live()'), duck = await p.eval('duckTest()'), missing = await p.eval('coverage()');
+    const wb = await p.eval('warnBands()', { timeout: 60000 }), mk = await p.eval('maskTest()', { timeout: 60000 }); warnInfo = { wb, mk };
+    for (const own in wb) for (const o in wb[own]) if (wb[own][o] > -WARN_GAP) fail('warnband', own, `${o} is ${wb[own][o].toFixed(1)} dB against ${own} in ${own}'s home band; must be <= -${WARN_GAP}`);
+    for (const k in mk) if (!(mk[k] >= MASK_DB)) fail('mask', k, `a blunderbuss pulls ${k} down ${mk[k].toFixed(1)} dB in its home band; must stay above ${MASK_DB}`);
     duckDb = duck; if (!(duck <= -4.5)) fail('duck', 'parry', `everything else moves ${duck.toFixed(1)} dB at a parry; must be about -6 (<= -4.5)`);
     if (missing.length) fail('coverage', 'cases.js', 'sound types with no case: ' + missing.join(', '));
     if (!lv.ready || lv.played < 10) fail('live', 'createAudio', `live wrapper: ${JSON.stringify(lv)}`); else liveInfo = lv;
     if (write) { const d = await p.eval('renderDemo()', { timeout: 120000 }); rows.push({ kind: 'demo', ...d }); }
-    const par = rows.find((r) => r.name === 'parry');
+    if (write && fight && fight.ok) {
+      const d = await p.eval(`renderFight(${JSON.stringify({ events: fight.events, world: fight.world, vaultTo: fight.vaultTo })})`, { timeout: 180000 });
+      rows.push({ kind: 'demo', ...d }); fightInfo = { ...d.stats, keys: d.keys, drops: d.drops };
+      for (const k of NEW_SOUNDS) if (!d.keys[k]) fail('fight', k, `reached by the sim (seed ${fight.seed}) but the engine played no ${k} voice for it`);
+    }
+    const par = rows.find((r) => r.name === 'parry'), byName = Object.fromEntries(rows.map((r) => [r.name, r]));
+    { // weight: the gun is the fattest sound in its first 80 ms (the parry, on its own bus, aside); the slam is the heaviest thud below 120 Hz
+      const gun = byName.fire, rival = rows.filter((r) => r.kind === 'sound' && r.name !== 'fire' && r.name !== 'parry').sort((a, b) => b.rms80Db - a.rms80Db)[0];
+      if (!(gun.rms80Db >= rival.rms80Db + GUN_MARGIN)) fail('weight', 'fire', `rms in the first 80 ms ${gun.rms80Db.toFixed(1)} dB vs ${rival.name} ${rival.rms80Db.toFixed(1)}; the gun must lead by ${GUN_MARGIN}`);
+      const sl = byName.slam, heavy = HEAVIES.map((n) => byName[n]).sort((a, b) => b.lowAllDb - a.lowAllDb)[0];
+      if (!(sl.lowAllDb >= heavy.lowAllDb + SLAM_MARGIN)) fail('weight', 'slam', `energy below 120 Hz ${sl.lowAllDb.toFixed(1)} vs ${heavy.name} ${heavy.lowAllDb.toFixed(1)}; the slam must lead by ${SLAM_MARGIN}`);
+      weightInfo = { gun: gun.rms80Db, rival: rival.name, rivalDb: rival.rms80Db, slam: sl.lowAllDb, heavy: heavy.name, heavyDb: heavy.lowAllDb };
+    }
     for (const r of rows) {
       r.relBand = r.bandDb - par.bandDb; r.relWin = r.winDb - par.winDb;
       if (r.peakDb > CEIL_DB) fail('peak', r.name, `peak ${r.peakDb.toFixed(2)} dBFS > ${CEIL_DB}`);
+      // the ceiling may shape a peak a little, never hold one up: sounds reach it at most PRE_CEIL_DB, bursts PRE_CEIL_BURST_DB (all-at-once aside)
+      if (r.kind === 'sound' && r.preDb > PRE_CEIL_DB) fail('preceil', r.name, `pre-ceiling peak ${r.preDb.toFixed(2)} dBFS > ${PRE_CEIL_DB}`);
+      if (r.kind === 'burst' && r.name !== 'burst_everything' && r.preDb > PRE_CEIL_BURST_DB) fail('preceil', r.name, `pre-ceiling peak ${r.preDb.toFixed(2)} dBFS > ${PRE_CEIL_BURST_DB}`);
       if (r.kind === 'burst' && r.stats.maxVoices > maxV) fail('budget', r.name, `${r.stats.maxVoices} voices > ${maxV}`);
       if (r.name === 'parry') { if (r.share < SHARE) fail('concentration', r.name, `only ${(r.share * 100).toFixed(1)}% of the parry's energy is in the band`); continue; }
-      if (r.kind === 'demo' || r.name === 'burst_everything') continue; // these mixes contain a parry
+      if (r.kind === 'demo' || r.name === 'burst_everything') continue; // these mixes contain a parry (fight.wav too)
       if (r.relBand > -BAND_GAP || r.relWin > -BAND_GAP) fail('band', r.name, `band energy ${r.relBand.toFixed(1)} dB (window ${r.relWin.toFixed(1)} dB) vs the parry; must be <= -${BAND_GAP}`);
       if (r.peakDb < SILENT_DB) fail('silent', r.name, `peak ${r.peakDb.toFixed(1)} dBFS: silent`);
       if (r.kind === 'sound') {
@@ -85,8 +169,8 @@ async function runCheck(h, plant, write) {
 
 function table(rows) {
   const f = (v, d = 1) => (v <= -299 ? '-inf' : v.toFixed(d)), pad = (s, n) => String(s).padStart(n);
-  const lines = ['name                  kind    dur s  peak  pre-ceil   rms   band dB  win dB  in-band  voices'];
-  for (const r of rows) lines.push(`${r.name.padEnd(22)}${r.kind.padEnd(6)}${pad(r.dur.toFixed(2), 7)}${pad(f(r.peakDb), 6)}${pad(f(r.preDb), 9)}${pad(f(r.rmsDb), 7)}${pad(r.name === 'parry' ? 'ref' : f(r.relBand), 9)}${pad(r.name === 'parry' ? 'ref' : f(r.relWin), 8)}${pad((r.share * 100).toFixed(1) + '%', 9)}${pad(r.kind === 'sound' ? '' : r.stats.maxVoices, 8)}`);
+  const lines = ['name                  kind    dur s  peak  pre-ceil   rms   band dB  win dB  in-band  voices  <120Hz@80ms  rms@80ms  <120Hz all'];
+  for (const r of rows) lines.push(`${r.name.padEnd(22)}${r.kind.padEnd(6)}${pad(r.dur.toFixed(2), 7)}${pad(f(r.peakDb), 6)}${pad(f(r.preDb), 9)}${pad(f(r.rmsDb), 7)}${pad(r.name === 'parry' ? 'ref' : f(r.relBand), 9)}${pad(r.name === 'parry' ? 'ref' : f(r.relWin), 8)}${pad((r.share * 100).toFixed(1) + '%', 9)}${pad(r.kind === 'sound' ? '' : r.stats.maxVoices, 8)}${pad(f(r.low80Db), 13)}${pad(f(r.rms80Db), 10)}${pad(f(r.lowAllDb), 12)}`);
   return lines.join('\n');
 }
 
@@ -96,9 +180,17 @@ async function main(argv) {
   const pre = [];
   const rnd = grepRandom(); if (rnd.length) pre.push({ rule: 'random', name: 'src/audio', msg: 'Math.random at ' + rnd.join(', ') });
   if (!(await nodeSafe())) pre.push({ rule: 'node', name: 'index.js', msg: 'createAudio() is not a silent no-op in Node' });
+  const evc = eventCoverage(plant === 'event' ? ['zz_planted_event'] : []); pre.push(...evc.fails);
+  if (!eventSelfTest()) pre.push({ rule: 'events', name: 'scan', msg: 'a planted unhandled type was not caught: the events rule is blind' });
+  const fight = realFight(plant === 'fight' ? 'vault' : null);
+  if (!fight.ok) pre.push({ rule: 'fight', name: 'mixed', msg: 'no seeded fight reached every new sound: ' + fight.tried.slice(-3).join('; ') });
   return withBrowser(async (h) => {
     if (prove) {
       let missed = 0;
+      for (const [name, rule, run] of [['event', 'events', () => eventCoverage(['zz_planted_event']).fails], ['fight', 'fight', () => { const f = realFight('vault'); return f.ok ? [] : [{ rule: 'fight', name: 'vault', msg: 'no fight reached vault (planted: vault dropped)' }]; }]]) {
+        const own = run().filter((x) => x.rule === rule), ok = own.length > 0; if (!ok) missed++;
+        console.log(`plant ${name.padEnd(14)} -> ${ok ? 'CAUGHT' : 'MISSED'} by "${rule}"${own[0] ? ': ' + own[0].name + ', ' + own[0].msg : ''}`);
+      }
       for (const [name, rule] of Object.entries(PLANTS)) {
         const { fails } = await runCheck(h, name, false), own = fails.filter((x) => x.rule === rule), other = fails.filter((x) => x.rule !== rule);
         const ok = own.length > 0; if (!ok) missed++;
@@ -106,14 +198,22 @@ async function main(argv) {
       }
       return missed ? 1 : 0;
     }
-    const { rows, fails } = await runCheck(h, plant, !plant);
+    const { rows, fails } = await runCheck(h, PLANTS[plant] ? plant : null, !plant, fight);
     fails.unshift(...pre);
     console.log(table(rows));
     const demo = rows.find((r) => r.kind === 'demo');
     if (demo) console.log(`\ndemo: ${demo.dur.toFixed(1)} s, peak ${demo.peakDb.toFixed(2)} dBFS, most voices ${demo.stats.maxVoices}, played ${demo.stats.played}, dropped ${demo.stats.dropped}, stolen ${demo.stats.stolen}`);
     if (!plant) console.log(`WAVs: ${OUT}/ (demo.wav, one file per row)`);
+    console.log(`events: ${evc.types.size} types emitted in src/game; ${[...evc.types.keys()].filter((t) => handles(t)).length} handled, ${Object.keys(SILENT).length} silent on purpose; a planted unhandled type is caught: ${eventSelfTest()}`);
+    if (fight.ok) console.log(`real fight: mixed seed ${fight.seed} (${fight.bot}), ${fight.ticks} ticks, ${fight.events.length} events; new sounds reached by the sim: ${NEW_SOUNDS.map((k) => k + ' ' + fight.seen[k]).join(', ')}` + (fightInfo ? `; engine played ${fightInfo.played}, dropped ${fightInfo.dropped} by rate limits (${Object.entries(fightInfo.drops).map(([k, v]) => k + ' ' + v).join(', ')}), stolen ${fightInfo.stolen}, most voices ${fightInfo.maxVoices}` : ''));
     if (liveInfo) console.log(`live AudioContext: state ${liveInfo.state}, ${liveInfo.played} voices played through createAudio()`);
     console.log(`parry duck on a blunderbuss: ${duckDb.toFixed(1)} dB`);
+    if (weightInfo) console.log(`weight: gun rms@80ms ${weightInfo.gun.toFixed(1)} dB (next ${weightInfo.rival} ${weightInfo.rivalDb.toFixed(1)}); slam <120 Hz ${weightInfo.slam.toFixed(1)} (next ${weightInfo.heavy} ${weightInfo.heavyDb.toFixed(1)})`);
+    if (warnInfo) {
+      console.log('warnings, each other warning in the owner\'s home band (dB under the owner):');
+      for (const own in warnInfo.wb) console.log(`  ${own.padEnd(11)} ${Object.entries(warnInfo.wb[own]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
+      console.log('warnings under a blunderbuss (dB lost in the home band, 250 ms): ' + Object.entries(warnInfo.mk).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '));
+    }
     console.log(`renderer: ${h.renderer}`);
     if (fails.length) { console.log(`\nFAIL (${fails.length})`); for (const x of fails) console.log(`  ${x.rule}: ${x.name}: ${x.msg}`); return 1; }
     console.log('\nPASS: every rule held'); return 0;

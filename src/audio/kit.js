@@ -60,7 +60,8 @@ function impulse(ctx, len) {
 
 /** A tiny node-graph helper bound to a context, destination and start time. Each sound gets one. */
 export class Voice {
-  constructor(ctx, dest, t, B, grain = 0) { this.ctx = ctx; this.dest = dest; this.t = t; this.B = B; this.end = t; this.grain = grain * 1.7; } // grain: where in the noise each burst starts
+  // grain: where in the noise each burst starts. punch: the engine's post-compressor low path for a sound's weight (see engine.js); defaults to dest
+  constructor(ctx, dest, t, B, grain = 0, punch = dest) { this.ctx = ctx; this.dest = dest; this.t = t; this.B = B; this.end = t; this.grain = grain * 1.7; this.punch = punch; }
   gain(v = 1, to = this.dest) { const g = this.ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
   filt(type, f, q = 0.707, to = this.dest, gainDb = 0) { const b = this.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = gainDb; if (to) b.connect(to); return b; }
   /** envelope on a gain node: attack to peak, exponential decay to silence; returns the node */
