@@ -60,8 +60,8 @@ function fire(v, p) {
   v.burst('white', 'highpass', 4300, 0.6, 0.4, 0.0006, 0.06, { at: 0.002 }); // crack
   v.burst('white', 'bandpass', 900 * r, 0.8, 0.5, 0.001, 0.09, { at: 0.003, sweep: 0.5 }); // the charge
   // thump and sub glide by the same ratio on the same time constant, so they stay a fifth apart and never beat or cancel
-  v.tone('sine', 96 * r, 0.58, 0.0015, 0.6, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // thump
-  v.tone('sine', 64 * r, 0.34, 0.0015, 0.7, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // sub
+  v.tone('sine', 96 * r, 0.62, 0.0015, 0.6, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // thump
+  v.tone('sine', 64 * r, 0.38, 0.015, 0.7, { at: 0.002, glide: 0.5, gt: 0.08, to: v.punch }); // sub
   v.burst('brown', 'lowpass', 220, 0.9, 0.85, 0.002, 0.42, { at: 0.003, sweep: 0.4 }); // the shove of air
   v.burst('pink', 'lowpass', 1200, 0.7, 0.25, 0.01, 0.5, { at: 0.03, sweep: 0.3 }); // smoke rolling out
   v.burst('white', 'highpass', 5000, 0.7, 0.06, 0.04, 0.35, { at: 0.06 }); // pellets through grass

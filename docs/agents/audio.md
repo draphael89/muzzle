@@ -26,7 +26,7 @@ human pass over `fight.wav`, `demo.wav` and the per-sound WAVs (paths at the end
   | sound | what it is | envelope | spectrum |
   |---|---|---|---|
   | `strain` | sawtooth stick-slip, 17 → 44 Hz pulse rate with a 5.5 Hz wobble, through a band-pass rising 240 → 380 Hz; a groan sine 58 → 96 Hz under it | swells from 0 to its top at the landing tick (0.5 s in the case), holds 250 ms, cut; peak −12.8 dBFS, RMS −25.3 | 96% < 120 Hz (the groan), 4% 120-600 (the creak); nothing in the parry's band |
-  | `slam` | a 150 → 52 Hz hit, a body of three phase-locked sines (76, 50.7, 38 Hz, gliding together), low brown noise, a wooden clap (780 Hz band-passed noise, a 205 Hz knock, a 1150 Hz click), dirt | peak at 80 ms (−8.4 dB RMS), −20 dB at 510 ms, −40 dB at 1.25 s; peak −2.0 dBFS | 95% < 120 Hz, centroid 51 Hz; the most energy below 120 Hz of any heavy one-shot (29.4 vs the gun's 27.8) |
+  | `slam` | a 150 → 52 Hz hit, a body of three phase-locked sines (76, 50.7, 38 Hz, gliding together), low brown noise, a wooden clap (780 Hz band-passed noise, a 205 Hz knock, a 1150 Hz click), dirt | peak at 80 ms (−8.4 dB RMS), −20 dB at 510 ms, −40 dB at 1.25 s; peak −2.0 dBFS | 95% < 120 Hz, centroid 51 Hz; the most energy below 120 Hz of any heavy one-shot (29.4 vs the gun's 28.6; `player_die`, 30.2, is a death sting, not in the rule) |
   | `shield` | thick plate: five inharmonic partials of 290 Hz (330 for a slug) up to 1.33 kHz, short; a low thud, a knock, grit above 5.6 kHz | peak at once, −20 dB at 90 ms, −40 dB at 260 ms; peak −5.4 dBFS (swing) | 90% in 120-600 Hz, centroid 363 Hz; band energy −65 dB vs the parry (windowed −61) |
   | `shield_tick` | a 1150 Hz blip, a 6 kHz tick, a faint 5.6 kHz glint | gone in 40 ms; peak −23 dBFS | 58% in 600-1450 Hz, 19% > 4.4 kHz |
   | `oil` | two rising bubbles (170 → 340 Hz, then 220 → 420 Hz 60 ms later) and a tiny plop | gone in 110 ms; peak −19 dBFS | 98% in 120-600 Hz |
@@ -45,7 +45,10 @@ human pass over `fight.wav`, `demo.wav` and the per-sound WAVs (paths at the end
   sines gliding at different rates cross in pitch and cancel (detonate_3 dipped 7 dB from 20 to 80 ms). Every sub here glides on the same
   ratio and time constant as its partner (a fifth or an octave apart), so they stay phase-locked.
 - The gun: a 180 → 54 Hz beater on the first ms; the thump (96 Hz) and its sub (64 Hz) on the punch path with a longer decay (0.6 s); the
-  crack down from 0.95 to 0.4 (its peak was what hit the ceiling once the thump stopped driving the compressor).
+  crack down from 0.95 to 0.4 (its peak was what hit the ceiling once the thump stopped driving the compressor). The sub fades in over
+  15 ms instead of 1.5: beater, thump and sub all started in the same polarity within 2 ms, and their stacked first half-cycles drove the
+  punch compressor. With the sub eased in the compressor clamps less, so the pre-ceiling peak fell 0.4 dB and the low end rose 0.6 dB;
+  that headroom went into the thump (0.58 → 0.62) and the sub (0.34 → 0.38).
 - The blasts: a click and the boom with a phase-locked sub on the punch path; detonate's brown noise 0.7 → 0.5 and the cloud's 0.85 →
   0.7, so a six-deep chain stays near full scale.
 - The kill (`enemy_die`): a **pop** (260 → 70 Hz in about 25 ms, on the punch path, with a 5 kHz snap and a low knock), then a
@@ -73,7 +76,7 @@ fight the meadow is down (ambience 0.45, birds at half level and 5-14 s apart), 
 ### Part 2 numbers (the check's measure: case rendered alone through the full chain; "80 ms" = the first 80 ms after the event)
 | sound | peak dBFS | pre-ceiling | RMS | < 120 Hz, 80 ms | RMS, 80 ms | peak in first 10 ms |
 |---|---|---|---|---|---|---|
-| fire | −4.6 → **−1.9** | −4.6 → −1.2 | −20.1 → **−17.9** | −11.7 → −11.1 | −11.5 → **−10.6** | −5.5 → **−1.9** |
+| fire | −4.6 → **−2.0** | −4.6 → −1.4 | −20.1 → **−17.1** | −11.7 → **−10.3** | −11.5 → **−9.9** | −5.5 → **−2.0** |
 | detonate_1 | −5.1 → −3.7 | −5.1 → −3.7 | −22.3 → −21.3 | −13.8 → −13.5 | −13.5 → −13.1 | −5.1 → −3.7 |
 | detonate_3 | −4.4 → −2.4 | −4.4 → −2.1 | −19.5 → −19.6 | −12.2 → −11.9 | −12.0 → −11.4 | −4.4 → −2.4 |
 | detonate_3_d6 | −4.4 → −2.6 | −4.4 → −2.5 | −19.9 → −19.6 | −13.3 → −12.1 | −13.1 → −11.6 | −4.4 → −2.6 |
@@ -81,31 +84,40 @@ fight the meadow is down (ambience 0.45, birds at half level and 5-14 s apart), 
 | enemy_die (kill) | −9.2 → −6.9 | −9.2 → −6.9 | −29.7 → −28.1 | −34.2 → −25.4 | −24.6 → **−20.9** | −19.7 → **−6.9** |
 | player_hurt | −5.7 → −6.0 | | −19.8 → −20.5 | −11.4 → −12.1 | −11.3 → −12.0 | |
 | burst_chain | −3.7 → −1.6 | −3.7 → **+0.1** | −16.9 → −14.6 | | | |
+| burst_everything | −1.9 → −1.4 | −1.2 → **+2.8** | | | | |
+| real fight (seed 7003) | | **+1.1** | −17.8 | | | |
 | demo | −3.0 → −1.7 | −3.0 → −0.5 | −21.9 → −20.9 | | | |
-The "first 10 ms" column is measured from the WAVs (from the first sample over −60 dBFS); the others are the check's table.
-- **The gun is the fattest sound**: it leads every case but the parry in RMS over its first 80 ms (−10.6 vs detonate_3 −11.4; before
-  this round player_hurt, the parry and detonate_3 all matched or beat it). Its total RMS rose 2.2 dB and its first 10 ms 3.6 dB.
-  Its pre-ceiling peak is −1.2 dBFS: the soft ceiling shapes it by 0.7 dB and never holds it.
-- **The slam is the heaviest thud below 120 Hz**: the most sub energy over its whole length of all heavy one-shots (29.4 vs the gun 27.8
-  vs detonate_3 26.0), while its first 80 ms stays under the gun's. That is how I read "heaviest thud" against "the gun is the fattest":
+The "first 10 ms" column is measured from the WAVs (from the first sample over −60 dBFS); the others are the check's table. A second
+measure of the gun's low end from the WAVs (24 dB/oct low-pass at 120 Hz, a fixed 80 ms window from the event) reads −13.0 → −12.5:
+the same direction, smaller, because the two place the 80 ms window differently.
+- **The gun is the fattest sound**: it leads every case but the parry in RMS over its first 80 ms (−9.9 vs detonate_3 −11.4; before
+  this round player_hurt, the parry and detonate_3 all matched or beat it). Its total RMS rose 3.0 dB and its first 10 ms 3.5 dB.
+- **The ceiling (the lead's call).** The old gun peaked at −4.6 dBFS, under the soft ceiling's knee (0.62, about −4.2 dBFS). The new
+  one reaches −1.4 before the ceiling, so every shot now passes through the ceiling's soft shoulder (shaped by about 0.6 dB). Nothing
+  is held flat, but it is no longer "without touching the limiter": the real fight reaches +1.1 dBFS before the ceiling and
+  `burst_everything` went from −1.2 to +2.8. Whether that shoulder is acceptable is for ears to decide.
+- **The slam is the heaviest thud below 120 Hz**: the most sub energy over its whole length of all heavy one-shots (29.4 vs the gun 28.6
+  vs detonate_3 26.0), while its first 80 ms stays under the gun's. Two exceptions: `player_die` (30.2) carries more and is left out of
+  the rule (a death sting, not a hit); and in the first 80 ms below 120 Hz the slam (−12.5) sits under fire (−10.3), detonate_3 (−11.9),
+  detonate_3_d6 (−12.1) and player_hurt (−12.1). The slam wins on length, not on its first hit. That is how I read "heaviest thud" against "the gun is the fattest":
   the gun wins the hit, the slam wins the weight. Both orderings are rules now.
 - **The warnings are not buried**: a blunderbuss fired 100 ms into a warning now pulls it down at most 0.2 dB in its home band (tell −0.2,
   strain −0.1, kettle −0.1, pea −0.1). With the old gun the same test read tell −2.8, strain −1.5, kettle −1.6, pea −2.5.
-- **The low end gain is small.** Below 120 Hz in the first 80 ms the gun gained only 0.6 dB and the blasts 0.3-1.2 dB. The headroom is
-  the soft ceiling (−1.4 dBFS), which the parry passes too, so I could not move it without changing the parry. What the gun gained is
-  the hit (first 10 ms, +3.6 dB) and the length of its weight, and it no longer pumps everything else.
+- **The low end gain is modest.** Below 120 Hz in the first 80 ms the gun gained 1.4 dB (0.5 by the WAV measure) and the blasts 0.3-1.2 dB.
+  The headroom is the soft ceiling (−1.4 dBFS), which the parry passes too, so I could not move it without changing the parry. The
+  larger gains are the hit (first 10 ms, +3.5 dB) and the length of the weight, and the gun no longer pumps everything else.
 - **Parry and Bloom untouched**: their sound functions and their path are unchanged. Their renders match the first audio round's WAVs to within
   1 LSB at 16 bits in 2 (parry) and 24 (Bloom) of 288,000 samples: rounding at the summing node the punch path joins.
 
 ### The check (`node tools/audio-check.mjs`, about 60 s now; `--prove` about 3 min)
-New rules, each with a planted fault that `--prove` confirms (run 2026-12-06: all 16 plants caught, exit 0):
+New rules, each with a planted fault that `--prove` confirms (re-run on the final sounds, 2026-12-06: all 16 plants caught, exit 0):
 - **events** (Node only): scans `src/game/*.js` for `emit(sim, '<type>'`; every type (52 today) must be handled by the engine
   (`handles()`: a sound, a routed sound, or a mix move: 43) or listed in `SILENT` in engine.js with a one-line reason (9: `blast_drop`,
   `cloud`, `cloud_end`, `exit`, `hurt_grace`, `interact`, `powder_clear`, `roll_end`, `slow`). It also fails on a type both handled and
   silent, and on a `SILENT` entry src/game no longer emits. On every run it plants `zz_planted_event` in memory (never in src/game) and
   fails if the scan does not catch it. Plant `event` does the same through the normal path.
 - **fight**: runs seeded mixed fights (Bulwark, 2 Interns, Bailiff, grey-box yard, `tools/bots/roster.mjs`) until one reaches every new
-  sound through `soundOf` (today: seed 7003, the masher bot, 558 ticks), then plays that fight's 873 real events through the engine
+  sound through `soundOf` (seeds 7000-7059 × masher/careful, 120 fights, about 1 s; 8 of them reach all ten; today: seed 7003, the masher bot, 558 ticks), then plays that fight's 873 real events through the engine
   (`fight.wav`) and fails unless the engine played a voice for each new sound. Plant `fight` pretends `vault` is never reached.
 - **warnband**: every other warning ≥ 12 dB under the owner in the owner's home band (closest today: 16.8). Plant: the pea moved into the
   kettle's place.
@@ -113,7 +125,7 @@ New rules, each with a planted fault that `--prove` confirms (run 2026-12-06: al
   polarities under the gun, halving the difference, which cancels the gun exactly; plain subtraction picked up gun leakage through the
   compressors and read the strain +12 dB. Plant: a gun with a heavy 300 Hz body (−3.8 dB on the tell, caught).
 - **weight**: the gun leads every case but the parry in RMS over 80 ms by ≥ 0.5 dB (today 0.8); the slam leads the heavy one-shots in
-  energy below 120 Hz by ≥ 0.5 dB (today 1.6). Plant: the gun's punch at a quarter.
+  energy below 120 Hz by ≥ 0.5 dB (today 0.8; `player_die` is not a heavy one-shot here). Gun lead today 1.5. Plant: the gun's punch at a quarter.
 - **preceil**: no sound reaches −1 dBFS before the ceiling; no burst (all-at-once aside) +0.5 dBFS. The burst limit is a trade-off:
   the six-deep chain (24 blasts in 0.4 s) sits at +0.1, and holding it under 0 meant taking the blasts' new sub back out. Plant: the
   slam's punch at 2.5x.
@@ -128,6 +140,10 @@ New rules, each with a planted fault that `--prove` confirms (run 2026-12-06: al
    (its make-up gain, which the Web Audio compressor applies, needed the input level at 0.8) and cut the crack.
 5. Balanced the slam (longer, lower body) against the gun, the blasts against the chain, `player_hurt` under the gun.
 6. The kettle's steam outweighed its tone (centroid 9.9 kHz); cut it 5 dB (centroid 8.4 kHz).
+7. The gun's sub faded in over 15 ms (it stacked with beater and thump in the first half-cycle); the 0.4 dB of headroom it freed went
+   into thump and sub. Low end 80 ms −11.1 → −10.3, pre-ceiling −1.2 → −1.4; the slam's lead fell 1.6 → 0.8, so I stopped there.
+8. The `fight` rule searched 24 fights and only 2 reached all ten sounds; widened to 120 (8 reach them) so a sim change elsewhere does
+   not break the rule by luck.
 
 ### Weak spots
 - **Nobody has listened.** Character is unjudged: is the strain a creak or a buzz (it is a sawtooth through a band-pass; most of its
@@ -142,7 +158,7 @@ New rules, each with a planted fault that `--prove` confirms (run 2026-12-06: al
   node type). Another engine with a different compressor could smear the gun's attack.
 - Oil drips are rate-limited to one glug per 180 ms; an Intern running on a long trail glugs steadily (48 drips, 11 heard in the fight).
   The oil fire's `ignite`/`burnout` events are mostly dropped by their existing rate limits (247 and 196 in the fight): intended, unheard.
-- `vault` is reached in only 1 of the first 12 seeded fights tried (vaults need a LOW prop in the way). Hollow's hedges are WALL, so in
+- `vault` is rare: 8 of 120 seeded fights reach all ten sounds; vault is the rarest (vaults need a LOW prop in the way). Hollow's hedges are WALL, so in
   Hollow it vaults only the fire pit, stump, barrel and log (sim round 4 notes).
 - The kettle falls back to `kettle` when the enemy's kind is unknown; any future whistling kind needs its own case in `soundOf`.
 - Birds share the air band with the pea and kettle (but sit about 35 dB under them during a fight).
@@ -209,7 +225,8 @@ tone D5 is a fifth below A5, so the parry's A resolves it.
 
 Master chain: voices → pan → sfx bus (+ room convolver send) → sum (with ambience) → 28 Hz high-pass → band guard →
 hurt dip (low-pass to 500 Hz for 300 ms on `player_hurt`) → compressor (-14 dB, 8:1, 2 ms) → trim → parry duck → (+ parry
-bus) → soft ceiling (linear to 0.62, never above 0.85 = -1.4 dBFS) → master volume.
+bus) → soft ceiling (linear to 0.62, never above 0.85 = -1.4 dBFS) → master volume. Since audio round 2 a punch path (chosen voices'
+low end → low-pass 1.2 kHz ×2 → its own compressor, -9 dB, 6:1) joins after the trim and before the parry duck.
 
 Other mix rules: voice budget 24 (when full, the voice with the lowest loudness × share of life left is stolen, and only if
 the newcomer is louder; the parry is never rate-limited, dropped or chosen to be stolen); per-type rate limits (for example at most 2 `pellet_hit` voices per 35 ms, 1 `ignite` per 100 ms,
@@ -249,7 +266,8 @@ WAVs: written to `$AUDIO_OUT`, else `<os tmp>/muzzle-audio` (audio round 2; this
 - The duck sits after the compressor too. With it before, the compressor gave back most of the 6 dB on loud content. It now measures -6.0 dB under a blunderbuss.
 - Each burst starts at a different point in the noise (derived from the event's variation), so repeated steps and pellet hits do not share one grain.
 - The ceiling is a soft clipper, not a brick wall. The check reports the pre-ceiling peak so the ceiling's work stays
-  visible: nothing in the final run reaches 0 dBFS before it (the worst is `burst_everything`, all 50 sounds on one tick, at -1.5).
+  visible: in round 1 nothing reached 0 dBFS before it (the worst was `burst_everything`, all 50 sounds on one tick, at -1.5).
+  Corrected in round 2: `burst_everything` is now +2.8, `burst_chain` +0.1 and the real fight +1.1 before the ceiling.
 
 ### Passes (ground rule 12, by measurement: no ears in the loop)
 1. First render: ambience peaked at -6 dBFS (RMS -19, louder than the effects). Breeze cut about 12 dB (now RMS -31).

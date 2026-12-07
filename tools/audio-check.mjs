@@ -86,7 +86,7 @@ const NEW_SOUNDS = ['strain', 'slam', 'shield', 'shield_tick', 'oil', 'kettle', 
 /** runs mixed fights (Bulwark, 2 Interns, Bailiff in the grey-box yard) until one reaches every new sound. drop: a key to pretend is never reached (a plant) */
 function realFight(drop = null) {
   const tried = [];
-  for (let seed = 7000; seed < 7012; seed++) for (const bot of ['masher', 'careful']) {
+  for (let seed = 7000; seed < 7060; seed++) for (const bot of ['masher', 'careful']) {
     const events = [], world = [], seen = {}; let C = null;
     const r = rosterFight({ seed, fight: 'mixed', bot, tamper: (sim) => {
       if (sim.__audio) return; sim.__audio = true; C = sim.C; const step = sim.step;
