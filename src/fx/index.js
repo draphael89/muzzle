@@ -336,8 +336,7 @@ class Fx {
     const SH = sim.shots;
     if (SH) for (let i = 0; i < SH.length; i++) {
       const s = SH[i]; if (!s.alive) continue; const dd = Math.abs(s.x - px) + Math.abs(s.y - py);
-      if (s.kind === 'hard') this.cand(50 - dd / 24, 'shot', s.x, s.y + LIFT, LIFT, 14, 'danger', 5, 0.22, 0);
-      else if (s.kind === 'gold') this.cand(56 - dd / 24, 'shot', s.x, s.y + LIFT, LIFT, 18, 'glim', 6, 0.32, 0); // the ball lights the ground in its own pale blue
+      if (s.kind === 'gold') this.cand(56 - dd / 24, 'shot', s.x, s.y + LIFT, LIFT, 12, 'glim', 6, 0.2, 0); // only the ball to strike lights the ground, and barely: a tight pale-blue touch. The burr is a drawn thing with a dark heart, not a lamp (gate 1: a soft disc round each shot read as engine glow)
       else if (s.kind === 'slug') this.cand(58, 'spark', s.x, s.y + LIFT, LIFT, 22, 'glim', 6, 0.6, 0);
     }
     // the top CAP.lights by priority, written into the reused records
