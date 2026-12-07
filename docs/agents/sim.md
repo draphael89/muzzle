@@ -916,3 +916,7 @@ Each contract is a commit with its own test group and planted faults.
   `bailiff` group's aim check now reads Bram's position on the last tick before each lock. The `roster determinism` control that
   turned a Bulwark 1 degree at tick 300 now does it in his first plant, slam or rest after tick 200: under P3's fight flow he is
   walking at tick 300 in all three seeds, and in his walk he turns 3 degrees a tick and closes the nudge on the next tick.
+- **Stops** (`feel.always`: `block`, `kill`, `parry`). A killing blow by Bram's hand forces its stop on the dying body and on Bram
+  (`resolve` passes `force` for the kill's own stop and for Bram's hand stop when a kill came from it); a parry forces its stop on
+  Bram and on the struck shot. Any other stop inside the 4-tick gap is still swallowed. The shot's stop reads one less than Bram's at
+  the end of the parry's step, because shots step after Bram (pre-existing, unchanged). Group `stops`.

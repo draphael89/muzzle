@@ -33,6 +33,8 @@ export function applyStop(sim, o, s, force) {
   if (!force && sim.tick - o.stopAt < sim.C.feel.stopGap) return false;
   o.stop = s; o.stopAt = sim.tick; return true;
 }
+/** is this kind of stop one the gap may not swallow (feel.always: block, kill, parry)? */
+export function always(sim, k) { return sim.C.feel.always.indexOf(k) >= 0; }
 export function setKnock(o, dir, px, ticks) {
   if (px <= 0 || ticks <= 0) return;
   if (o.kbT < o.kbN && o.kbPx * (o.kbN - o.kbT) / o.kbN > px) return; // keep the stronger push
@@ -142,7 +144,7 @@ export function killEnemy(sim, ei, dir, hand) {
   sim.alive--; sim.stats.kills++;
   emit(sim, 'enemy_die', e.x, e.y, dir, 0, 0, 0, ei, e.kind);
   emit(sim, 'enemy_state', e.x, e.y, 0, 0, 0, 0, ei, 'die');
-  if (hand) { applyStop(sim, e, K.stop); trauma(sim, K.trauma); e.flash = K.flash; setKnock(e, dir, K.knock, K.knockT); }
+  if (hand) { applyStop(sim, e, K.stop, always(sim, 'kill')); trauma(sim, K.trauma); e.flash = K.flash; setKnock(e, dir, K.knock, K.knockT); }
   sim.lastKill.x = e.x; sim.lastKill.y = e.y; // where the clear is said, if this was the last (decided at the end of the step: outcome())
   return hand ? K.stop : 0;
 }
@@ -162,7 +164,7 @@ export function releaseToken(sim, e) { e.volT = 0; if (e.token) { sim.tokens[e.t
 
 /** resolve everything queued this step, in order; blasts append to the queue while it runs */
 export function resolve(sim) {
-  const F = sim.C.feel.hits; let bramStop = 0;
+  const F = sim.C.feel.hits; let bramStop = 0, bramKill = false;
   for (let i = 0; i < sim.hitN; i++) {
     const h = sim.hits[i];
     if (h.type === SPARK) { spark(sim, h); continue; }
@@ -186,26 +188,27 @@ export function resolve(sim) {
     if (h.shells) addShells(sim, h.shells, 'hit');
     if (h.stun > 0 && e.state !== 'die') stun(sim, h.e, h.stun);
     e.flash = f.flash > e.flash ? f.flash : e.flash; trauma(sim, f.trauma);
-    let st = f.stop;
+    let st = f.stop, killed = false;
     if (e.hp <= 0 && sim.C[e.kind].fuse) e.hp = 1; // the Intern: lethal damage only lights his fuse
-    if (e.hp <= 0 && e.kind !== 'dummy') { const ks = killEnemy(sim, h.e, h.dir, h.hand); if (ks > st) st = ks; }
+    if (e.hp <= 0 && e.kind !== 'dummy') { const ks = killEnemy(sim, h.e, h.dir, h.hand); if (ks > st) st = ks; killed = ks > 0; }
     else if (!e.fixed && e.state !== 'vault') setKnock(e, h.dir, h.knock >= 0 ? h.knock : f.knock, h.knock >= 0 ? h.knockT : f.knockT);
     if (h.src === 'shove' && h.knock >= 0 && e.shoveWall === 2) e.shoveWall = 1; // round 4 fix: the shove's push is now running (before, shoveWall was cleared on the tick it was set, so the wall bonus never came)
     if (e.state !== 'die') react(sim, h.e, h, dmg); // the new kinds: hurt, the shove turning the Bulwark, the Intern knocked mid-whistle
-    applyStop(sim, e, st);
+    applyStop(sim, e, st, killed && always(sim, 'kill')); // a killing blow always gets its stop (P3)
     if (h.hand && st > bramStop) bramStop = st;
+    if (h.hand && killed) bramKill = true;
     if (h.spark) { h.type = SPARK; h.depth = 1; spark(sim, h); }
   }
   sim.hitN = 0;
   if (sim.player.blockE >= 0) block(sim);
-  if (bramStop > 0) applyStop(sim, sim.player, bramStop);
+  if (bramStop > 0) applyStop(sim, sim.player, bramStop, bramKill && always(sim, 'kill'));
   if (sim.pend.on) { sim.pend.on = false; hurtPlayer(sim); }
 }
 /** a swing met a closed shield this step: Bram and the bearer hold feel.block.stop ticks (both from the next step, so they hold the same ticks;
  *  the gap rule may not swallow it), and Bram is pushed back block.push px over block.pushT along the line from the bearer to him, after the stop */
 function block(sim) {
   const p = sim.player, K = sim.C.feel.block, b = sim.enemies[p.blockE];
-  const force = sim.C.feel.always.indexOf('block') >= 0;
+  const force = always(sim, 'block');
   for (let i = 0; i < sim.enemies.length; i++) { const e = sim.enemies[i]; if (!e.blockPend) continue; e.blockPend = false; if (e.alive && e.state !== 'die') applyStop(sim, e, K.stop, force); }
   p.blockE = -1; if (p.dead) return;
   applyStop(sim, p, K.stop, force); setKnock(p, datan2(p.y - b.y, p.x - b.x), K.push, K.pushT);

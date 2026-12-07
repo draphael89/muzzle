@@ -3,7 +3,7 @@
 import { DEG, dcos, dsin, datan2, angDiff, dist2 } from '../core/math.js';
 import { emit } from './events.js';
 import { tileAtPx, blocksShot } from './grid.js';
-import { queueHit, queueSpark, offerHurt, applyStop } from './combat.js';
+import { queueHit, queueSpark, offerHurt, applyStop, always } from './combat.js';
 import { shieldBlocks } from './enemies.js';
 
 export function makeShot() { return { alive: false, kind: '', x: 0, y: 0, vx: 0, vy: 0, r: 0, friendly: false, owner: -1, ownerGen: 0, life: 0, stop: 0, stopAt: -99, seen: 0, warn: 0, id: 0, blast: 0, target: -1, targetGen: 0, pierced: -1, hits: 0, speed: 0 }; }
@@ -42,7 +42,7 @@ export function parryShot(sim, si, aim) {
   if (t < 0) { let bd = 1e18; for (let i = 0; i < sim.enemies.length; i++) { const e = sim.enemies[i]; if (!e.alive || e.state === 'die') continue; let o = angDiff(aim, datan2(e.y - e.lift - s.y, e.x - s.x)); if (o < 0) o = -o; if (o > P.cone * DEG) continue; const d = dist2(e.x, e.y - e.lift, s.x, s.y); if (d < bd) { bd = d; t = i; } } }
   const sp = s.speed * P.speedMul > P.minSpeed ? s.speed * P.speedMul : P.minSpeed, a = t >= 0 ? datan2(sim.enemies[t].y - sim.enemies[t].lift - s.y, sim.enemies[t].x - s.x) : aim;
   sim.hostileN--; s.friendly = true; s.kind = 'slug'; s.speed = sp; s.vx = dcos(a) * sp; s.vy = dsin(a) * sp; s.r = P.r; s.life = P.life;
-  s.target = t; s.targetGen = t >= 0 ? sim.enemies[t].gen : 0; s.pierced = -1; s.hits = 0; s.stop = 0; applyStop(sim, s, P.stop);
+  s.target = t; s.targetGen = t >= 0 ? sim.enemies[t].gen : 0; s.pierced = -1; s.hits = 0; s.stop = 0; applyStop(sim, s, P.stop, always(sim, 'parry'));
   return t;
 }
 

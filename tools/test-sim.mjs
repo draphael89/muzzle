@@ -1520,6 +1520,39 @@ group('lock', lockCheck, [
   { name: 'no enemy_lock event', fault: { patch: (sim) => wrapStep(sim, (s, ev) => { for (let i = ev.length - 1; i >= 0; i--) if (ev[i].type === 'enemy_lock') ev.splice(i, 1); }) } },
 ]);
 
+// 20f. stops (P3): a killing blow and a parry always get their hit-stop, whatever the 4-tick gap says; an ordinary hit inside the gap still gets none
+function stopsCheck(fault) {
+  const f = fault || {}, Fh = ref.feel.hits, S = ref.hedge_cleaver.swings[0], out = [];
+  const recent = (sim, at) => wrapStep(sim, (s) => { if (s.tick === at) { s.player.stopAt = s.tick; for (const e of s.enemies) if (e.alive) e.stopAt = s.tick; for (const q of s.shots) if (q.alive) q.stopAt = s.tick; } }); // a stop began on tick `at` (2 ticks before the blow)
+  { // the killing swing, 2 ticks after a stop on Bram and the victim
+    const sim = mk(f.over, { room: openRoom() }); if (f.patch) f.patch(sim); const p = sim.player, ei = sim.spawn('surveyor', p.x + 22, p.y), e = sim.enemies[ei]; e.hp = 1; sim.C.surveyor.speed = 0;
+    recent(sim, S.wind - 1); let kt = -1, es = -1, ps = -1;
+    for (let k = 1; k <= 12 && kt < 0; k++) for (const q of sim.step(I(sim, { swing: k === 1, ax: e.x, ay: e.y - e.lift }))) if (q.type === 'enemy_die' && q.id === ei) { kt = q.tick; es = e.stop; ps = p.stop; }
+    need(kt > 0, 'the swing never killed'); eq(kt, S.wind + 1, 'the kill on the first active tick');
+    eq(es, Fh.kill.stop, 'the dying body\'s stop on a kill 2 ticks after its last stop'); eq(ps, Fh.kill.stop, 'Bram\'s stop on a kill 2 ticks after his last stop');
+    out.push(`kill ${Fh.kill.stop} on both`);
+  }
+  { // an ordinary (light) swing hit, 2 ticks after a stop: the gap still swallows it
+    const sim = mk(f.over, { room: openRoom() }); if (f.patch) f.patch(sim); const p = sim.player, ei = sim.spawn('surveyor', p.x + 22, p.y), e = sim.enemies[ei]; sim.C.surveyor.speed = 0;
+    recent(sim, S.wind - 1); let es = -1, ps = -1;
+    for (let k = 1; k <= 12 && es < 0; k++) for (const q of sim.step(I(sim, { swing: k === 1, ax: e.x, ay: e.y - e.lift }))) if (q.type === 'swing_hit' && q.id === ei) { es = e.stop; ps = p.stop; }
+    eq(es, 0, 'a light hit 2 ticks after a stop: the victim\'s stop'); eq(ps, 0, 'a light hit 2 ticks after a stop: Bram\'s stop');
+  }
+  { // the parry, 2 ticks after a stop on Bram and the shot
+    const P = ref.hedge_cleaver.parry, sim = mk(f.over, { room: openRoom() }); if (f.patch) f.patch(sim); const p = sim.player, band = S.reach + P.reachPad - P.sweet / 2;
+    const s = shotAt(sim, 'gold', p.x + band, p.y - LIFT); recent(sim, S.wind - P.windTicks - 1); let pt = -1, ps = -1, ss = -1;
+    for (let k = 1; k <= 12 && pt < 0; k++) for (const q of sim.step(I(sim, { swing: k === 1 }))) if (q.type === 'parry') { pt = q.tick; ps = p.stop; ss = s.stop; }
+    need(pt > 0, 'no parry'); eq(ps, P.stop, 'Bram\'s stop on a parry 2 ticks after his last stop'); eq(ss, P.stop - 1, 'the struck shot\'s stop on a parry 2 ticks after its last (shots step after Bram: one tick of it is spent in the parry\'s own step)');
+    out.push(`parry ${P.stop} on Bram and the shot`);
+  }
+  return out.join(', ') + `, inside the ${ref.feel.stopGap}-tick gap; a light hit there still none`;
+}
+group('stops', stopsCheck, [
+  { name: 'the gap swallows a kill (kill not in feel.always)', fault: { over: { feel: { always: ['block', 'parry'] } } } },
+  { name: 'the gap swallows a parry (parry not in feel.always)', fault: { over: { feel: { always: ['block', 'kill'] } } } },
+  { name: 'no gap at all (every stop forced)', fault: { over: { feel: { stopGap: 0 } } } },
+]);
+
 // =====================================================================================================================
 const rows = []; let failed = 0, xfailed = 0;
 const t0 = Date.now();

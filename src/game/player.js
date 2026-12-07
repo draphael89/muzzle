@@ -3,7 +3,7 @@ import { DEG, PI, dcos, dsin, datan2, facing8, outShare, sdSector, angDiff, dist
 import { SOLID } from '../world/room.js';
 import { emit } from './events.js';
 import { moveCircle, tileAtPx, mowSector } from './grid.js';
-import { queueHit, applyStop, trauma, freeze, addShells, knockStep } from './combat.js';
+import { queueHit, applyStop, trauma, freeze, addShells, knockStep, always } from './combat.js';
 import { spawnShot, spawnCloud, parryShot, scuffShot } from './shots.js';
 import { shieldBlocks } from './enemies.js';
 import { setAnim, loopAnim } from './anim.js';
@@ -166,7 +166,7 @@ export function parry(sim, p, si, how) {
   const P = sim.C.hedge_cleaver.parry, F = sim.C.feel.hits.parry;
   const target = parryShot(sim, si, p.aim);
   addShells(sim, P.shellThirds, 'parry'); p.shoveCd = p.shoveCd > sim.C.bram.shove.parryCut ? p.shoveCd - sim.C.bram.shove.parryCut : 0;
-  applyStop(sim, p, P.stop); trauma(sim, F.trauma); freeze(sim, P.worldStop, 'parry');
+  applyStop(sim, p, P.stop, always(sim, 'parry')); trauma(sim, F.trauma); freeze(sim, P.worldStop, 'parry'); // a parry always gets its stop (P3)
   const s = sim.shots[si]; emit(sim, 'parry', s.x, s.y, datan2(s.vy, s.vx), 0, target, 0, si, how);
   sim.stats.parries++;
 }

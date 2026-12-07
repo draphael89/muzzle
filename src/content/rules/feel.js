@@ -13,7 +13,7 @@ export default {
     kill: { stop: 5, trauma: 0.28, knock: 28, knockT: 8, flash: 4 }, // kill by Bram's own hand. knock 20 over 6 -> 28 over 8: the body is thrown
   },
   stopGap: 4, // a new stop may begin at most every this many ticks, per entity
-  always: ['block'], // stops the gap never swallows (P3, combat.md "Frame contracts"): a blocked swing
+  always: ['block', 'kill', 'parry'], // stops the gap never swallows (P3, combat.md "Frame contracts"): a blocked swing, a killing blow (on the body and on Bram), a parry (on Bram and the shot)
   // a swing met by a shield: Bram and the shield's bearer hold for `stop` ticks (the 4-tick gap may not swallow it) and Bram is pushed back `push` px over
   // `pushT` along the line from the bearer to him, after the stop. The swing does nothing more to the bearer (combat.md "Frame contracts")
   block: { stop: 3, push: 3, pushT: 3 },
