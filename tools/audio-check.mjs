@@ -4,7 +4,9 @@
 //   node tools/audio-check.mjs            the check: prints the table, writes WAVs + demo.wav, exit 1 on any failure
 //   node tools/audio-check.mjs --prove    plants each fault in turn and confirms its own rule catches it (exit 1 if one is missed)
 //   node tools/audio-check.mjs --plant band   one planted fault (peak|band|concentration|silent|long|budget|duck|live|warnband|mask|weight|preceil|
-//                                             console-error|console-warn|event|fight)
+//                                             determinism|console-error|console-warn|event|fight)
+//   node tools/audio-check.mjs --mix      the two mixes alone (demo, the real fight) and their report: pre-ceiling peak, loudness, crest,
+//                                         ticks the ceiling worked, energy under 40 Hz, the loudest five moments; no rules, ~12 s
 //
 // Rules (a sound = one case in src/audio/cases.js, rendered alone, plus burst cases through the same event path):
 //   peak           every sound and burst peaks at or under -1 dBFS through the master chain
@@ -28,6 +30,10 @@
 //   preceil        no sound reaches PRE_CEIL_DB before the ceiling, no burst (all-at-once aside) PRE_CEIL_BURST_DB: the ceiling shapes, never holds
 //   (the audit plan, 7 December)
 //   mixceil        the demo and the real fight (the mixes) stay at or under MIX_CEIL_DB before the ceiling
+//   (audio round 3)
+//   determinism    the scripted demo rendered twice through the shipped chain: the engine's decisions (every voice played, dropped,
+//                  stolen, its time, variation, level and gain) are identical, and the samples agree within 2^-16 (Chrome's offline
+//                  renderer jitters by ~1e-6 on its own; see determinism() in audio-check.html)
 //
 // A rule in XFAIL is a bar a later pass must meet: its failures are reported as xfail and do not fail the run, but if it HOLDS the run
 // fails until the mark is removed. Its planted fault waits for the mark to go.
@@ -41,9 +47,10 @@ import { rosterFight } from './bots/roster.mjs';
 // WAVs go outside the repo: $AUDIO_OUT, else <os tmp>/muzzle-audio
 const OUT = process.env.AUDIO_OUT || path.join(os.tmpdir(), 'muzzle-audio');
 const SR = 48000, BAND_GAP = 18, SHARE = 0.7, CEIL_DB = -1, MAX_DUR = 2.5, SILENT_DB = -50;
-const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', silent: 'silent', long: 'long', budget: 'budget', duck: 'duck', live: 'live', warnband: 'warnband', mask: 'mask', weight: 'weight', preceil: 'preceil', 'console-error': 'console', 'console-warn': 'console' };
+const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', silent: 'silent', long: 'long', budget: 'budget', duck: 'duck', live: 'live', warnband: 'warnband', mask: 'mask', weight: 'weight', preceil: 'preceil', determinism: 'determinism', 'console-error': 'console', 'console-warn': 'console' };
 // audio round 2 rules (the numbers are set from the first measurement; see docs/agents/audio.md)
 const WARN_GAP = 12, MASK_DB = -3, PRE_CEIL_DB = -1, PRE_CEIL_BURST_DB = 0.5, GUN_MARGIN = 0.5, SLAM_MARGIN = 0.5;
+const CEIL_LIN = 0.85; // engine.js CEIL
 const MIX_CEIL_DB = -0.5; // the audit plan P5: a fight at most -0.5 dB before the ceiling (+1.1 at eb6a6c9)
 const XFAIL = { mixceil: 'P5' }; // rule -> the pass that must make it hold
 /** the heavy one-shots the slam's sub is weighed against (player_die is a 1.5 s death phrase, not a thud) */
@@ -125,7 +132,7 @@ function realFight(drop = null) {
 }
 
 /** one full pass in a fresh page. Returns { rows, fails: [{rule, name, msg}] } */
-let liveInfo = null, duckDb = 0, warnInfo = null, weightInfo = null, fightInfo = null;
+let detInfo = null, liveInfo = null, duckDb = 0, warnInfo = null, weightInfo = null, fightInfo = null;
 async function runCheck(h, plant, write, fight = null) {
   const p = await h.open('/tools/audio-check.html'), fails = [], fail = (rule, name, msg) => fails.push({ rule, name, msg });
   try {
@@ -140,6 +147,8 @@ async function runCheck(h, plant, write, fight = null) {
     const wb = await p.eval('warnBands()', { timeout: 60000 }), mk = await p.eval('maskTest()', { timeout: 60000 }); warnInfo = { wb, mk };
     for (const own in wb) for (const o in wb[own]) if (wb[own][o] > -WARN_GAP) fail('warnband', own, `${o} is ${wb[own][o].toFixed(1)} dB against ${own} in ${own}'s home band; must be <= -${WARN_GAP}`);
     for (const k in mk) if (!(mk[k] >= MASK_DB)) fail('mask', k, `a blunderbuss pulls ${k} down ${mk[k].toFixed(1)} dB in its home band; must stay above ${MASK_DB}`);
+    const det = await p.eval('determinism()', { timeout: 60000 }); detInfo = det;
+    if (!det.ok) fail('determinism', 'demo', `the same script rendered twice: decisions ${det.decisions ? 'identical' : 'DIFFER'}, samples differ by up to ${det.maxDiff.toExponential(2)} at ${det.at.toFixed(3)} s (bar: under 2^-16)`);
     duckDb = duck; if (!(duck <= -4.5)) fail('duck', 'parry', `everything else moves ${duck.toFixed(1)} dB at a parry; must be about -6 (<= -4.5)`);
     if (missing.length) fail('coverage', 'cases.js', 'sound types with no case: ' + missing.join(', '));
     if (!lv.ready || lv.played < 10) fail('live', 'createAudio', `live wrapper: ${JSON.stringify(lv)}`); else liveInfo = lv;
@@ -191,6 +200,18 @@ function table(rows) {
   return lines.join('\n');
 }
 
+/** the mix report: per mix, the peak before the ceiling, loudness, crest, how often the ceiling worked, the low end, the loudest moments */
+function mixTable(rows) {
+  const out = [];
+  for (const r of rows) {
+    const m = r.mix; if (!m) continue;
+    out.push(`${r.name}: pre-ceiling ${m.preDb.toFixed(2)} dBFS, rms ${m.rmsDb.toFixed(1)} dB, ${m.lufs.toFixed(1)} LUFS (${m.lufsPost.toFixed(1)} after the ceiling), crest ${m.crest.toFixed(1)} dB, ` +
+      `ceiling worked on ${m.kneeTicks} of ${m.ticks} ticks (${m.overTicks} past ${CEIL_LIN}), under 40 Hz ${m.sub40Db.toFixed(1)} dB (${(m.sub40Share * 100).toFixed(1)}% of the energy)`);
+    for (const q of m.top) out.push(`    ${q.t.toFixed(2).padStart(6)} s  ${q.peakDb.toFixed(2).padStart(6)} dBFS  ${q.events}`);
+  }
+  return out.join('\n');
+}
+
 async function main(argv) {
   const prove = argv.includes('--prove'), pi = argv.indexOf('--plant'), plant = pi >= 0 ? argv[pi + 1] : null;
   const deadline = setTimeout(() => { console.error('deadline reached'); process.exit(2); }, 600000); deadline.unref();
@@ -216,15 +237,26 @@ async function main(argv) {
       }
       return missed ? 1 : 0;
     }
+    if (argv.includes('--mix')) { // the mixes alone (demo and the real fight) and their report; no rules
+      const p = await h.open('/tools/audio-check.html');
+      try {
+        await p.waitFor('window.ready === true');
+        const d = await p.eval('renderDemo()', { timeout: 120000 }), f = await p.eval(`renderFight(${JSON.stringify({ events: fight.events, world: fight.world, vaultTo: fight.vaultTo })})`, { timeout: 180000 });
+        console.log(mixTable([{ name: 'demo', ...d }, { name: 'fight', ...f }]));
+      } finally { await p.close(); }
+      return 0;
+    }
     const { rows, fails } = await runCheck(h, PLANTS[plant] ? plant : null, !plant, fight);
     fails.unshift(...pre);
     console.log(table(rows));
     const demo = rows.find((r) => r.kind === 'demo');
+    console.log('\n' + mixTable(rows.filter((r) => r.kind === 'demo')));
     if (demo) console.log(`\ndemo: ${demo.dur.toFixed(1)} s, peak ${demo.peakDb.toFixed(2)} dBFS, most voices ${demo.stats.maxVoices}, played ${demo.stats.played}, dropped ${demo.stats.dropped}, stolen ${demo.stats.stolen}`);
     if (!plant) console.log(`WAVs: ${OUT}/ (demo.wav, one file per row)`);
     console.log(`events: ${evc.types.size} types emitted in src/game; ${[...evc.types.keys()].filter((t) => handles(t)).length} handled, ${Object.keys(SILENT).length} silent on purpose; a planted unhandled type is caught: ${eventSelfTest()}`);
     if (fight.ok) console.log(`real fight: mixed seed ${fight.seed} (${fight.bot}), ${fight.ticks} ticks, ${fight.events.length} events; new sounds reached by the sim: ${NEW_SOUNDS.map((k) => k + ' ' + fight.seen[k]).join(', ')}` + (fightInfo ? `; engine played ${fightInfo.played}, dropped ${fightInfo.dropped} by rate limits (${Object.entries(fightInfo.drops).map(([k, v]) => k + ' ' + v).join(', ')}), stolen ${fightInfo.stolen}, most voices ${fightInfo.maxVoices}` : ''));
     if (liveInfo) console.log(`live AudioContext: state ${liveInfo.state}, ${liveInfo.played} voices played through createAudio()`);
+    if (detInfo) console.log(`determinism: decisions ${detInfo.decisions ? 'identical' : 'DIFFER'} across two renders; samples differ by at most ${detInfo.maxDiff.toExponential(2)} (bar 2^-16)`);
     console.log(`parry duck on a blunderbuss: ${duckDb.toFixed(1)} dB`);
     if (weightInfo) console.log(`weight: gun rms@80ms ${weightInfo.gun.toFixed(1)} dB (next ${weightInfo.rival} ${weightInfo.rivalDb.toFixed(1)}); slam <120 Hz ${weightInfo.slam.toFixed(1)} (next ${weightInfo.heavy} ${weightInfo.heavyDb.toFixed(1)})`);
     if (warnInfo) {

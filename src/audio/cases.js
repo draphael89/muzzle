@@ -71,6 +71,8 @@ export const BURSTS = {
 /** ~12 s of a scripted fight for demo.wav: [seconds, event] plus world moves */
 export function demoScript() {
   const s = [], at = (t, type, f) => s.push(atTick(t, E(type, f)));
+  // audio round 3: the loop's start, in the sim's order on one tick (src/game/sim.js): the notice comes down, the yard props leave, the fight is on
+  at(0.1, 'notice_torn', { x: 176, y: 96, id: 2 }); at(0.1, 'prop_leave', { x: 120, y: 140, id: 0, k: 'dummy' }); at(0.1, 'prop_leave', { x: 210, y: 150, id: 1, k: 'pitcher' }); at(0.1, 'fight_start', { x: 176, y: 96, n: 3 });
   for (let k = 0, t = 0.3; t < 1.0; t += 0.27, k++) at(t, 'step', { k: k & 1 ? 'grass' : 'turf', n: k & 1 });
   at(1.0, 'enemy_tell', { x: 260, y: 100, id: 0, n: 39, d: 60 + 23 });
   at(1.0 + 23 / 60, 'enemy_lock', { x: 160, y: 120, id: 0 });
@@ -100,7 +102,7 @@ export function demoScript() {
   for (let k = 0, t = 9.1; t < 9.7; t += 0.25, k++) at(t, 'step', { k: k & 1 ? 'dirt' : 'stone', n: k & 1 });
   at(9.4, 'burnout', { x: 270, y: 140, n: 12 });
   at(9.8, 'swing', { n: 1 }); at(9.87, 'swing_active', { n: 1 }); at(9.9, 'swing_hit', { x: 250, y: 102, id: 0, n: 12, k: 'light' });
-  at(9.9, 'enemy_die', { x: 250, y: 102, id: 0, k: 'surveyor' }); at(9.9, 'freeze', { n: 8, k: 'last' }); at(10.03, 'clear', { x: 160, y: 120 });
+  at(9.9, 'enemy_die', { x: 250, y: 102, id: 0, k: 'surveyor' }); at(9.9, 'clear', { x: 250, y: 102 }); at(9.9, 'freeze', { n: 8, k: 'last' }); // clear on the kill's tick, as combat.js emits it
   const world = [[0, 'alive', 3], [5.36, 'alive', 2], [5.43, 'alive', 1], [9.9, 'alive', 0], [5.3, 'fire', 8], [5.8, 'fire', 30], [7.5, 'fire', 45], [9.2, 'fire', 12], [10.2, 'fire', 0]];
   return { events: s.sort((a, b) => a[0] - b[0]), world, length: 12.5 };
 }
