@@ -33,6 +33,26 @@ function vn1(x, y, seed) {
   const a = hr(ix, iy, seed), b = hr(ix + 1, iy, seed), c = hr(ix, iy + 1, seed), d = hr(ix + 1, iy + 1, seed);
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
+// Rule C for painters that do not go through put() (a blast's flame and its ring): hold(F) before they draw, pass(F) after. What they put
+// inside the guard then lies on the ground layer, under him: the fireball stays whole and he stands in front of it, never lost in it.
+const HW = 40, HH = 48, HR = new Uint8Array(HW * HH), HS = new Uint8Array(HW * HH), HE = new Uint8Array(HW * HH); let hx = 0, hy = 0, held = false;
+export function hold(F) {
+  held = !!GUARD.on && F === GUARD.F; if (!held) return;
+  hx = Math.round(GUARD.x) - 10 - BAND - 4 - F.cx; hy = Math.round(GUARD.y) - 33 - BAND - 4 - F.cy; // the box's corner, in layer px
+  for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) {
+    const x = hx + i, y = hy + j, k = j * HW + i; if (x < 0 || y < 0 || x >= F.w || y >= F.h) { HR[k] = 0; continue; }
+    const q = y * F.w + x; HR[k] = F.ramp[q]; HS[k] = F.step[q]; HE[k] = F.em[q];
+  }
+}
+export function pass(F) {
+  if (!held) return; held = false; const G = GUARD.G;
+  for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) {
+    const x = hx + i, y = hy + j; if (x < 0 || y < 0 || x >= F.w || y >= F.h) continue; const q = y * F.w + x, k = j * HW + i;
+    if ((F.ramp[q] === HR[k] && F.step[q] === HS[k] && F.em[q] === HE[k]) || !guarded(x + F.cx, y + F.cy)) continue;
+    if (F.ramp[q]) G.set(F.ramp[q], F.step[q], F.em[q]).px(x + F.cx, y + F.cy);
+    F.ramp[q] = HR[k]; F.step[q] = HS[k]; F.em[q] = HE[k];
+  }
+}
 /** two octaves (5 px and a third of 3 px, rotated off the grid), so holes and edges never run along lattice lines */
 function vn(x, y, seed) { return vn1(x * 0.6 + y * 0.12, y * 0.6 - x * 0.12, seed) * 0.7 + vn1(x * 0.9 - y * 0.4, y * 0.9 + x * 0.4, seed + 3) * 0.3; }
 /** is world pixel (x, y) inside the guard (box plus its ragged band)? */

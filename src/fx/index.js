@@ -18,7 +18,7 @@ import { tileAtPx, blocksShot } from '../game/grid.js';
 import { Overlay } from './overlay.js';
 import { blastBody, blastRing, smokeCluster, chunkAt, chunkCount, chunkDeath, hr } from './blast.js';
 import { TONGUE } from './tongues.js';
-import { GUARD, GLOW, lobes, lobe, billow, put, scorchMask, scorchDraw, SW, SH } from './smoke.js';
+import { GUARD, GLOW, lobes, lobe, billow, put, scorchMask, scorchDraw, SW, SH, hold, pass } from './smoke.js';
 
 export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
@@ -507,11 +507,13 @@ class Fx {
   /** part 1 the body (spikes, fireball, chunks), 2 the shock ring, 3 both (the checks draw the parts apart) */
   drawBlasts(F, part) {
     const B = this.blasts, f = this.fault;
+    hold(F); // rule C: a blast on Bram burns behind him (smoke.js)
     for (let i = 0; i < B.n; i++) {
       if (B.life[i] <= 0) continue; const t = B.t[i] | 0, r = B.r[i], x = Math.round(B.x[i]), y = Math.round(B.y[i]), sd = B.seed[i] | 0, n = B.stk[i] | 0;
       if (part & 2) blastRing(F, x, y, r, n, sd, t, f);
       if (part & 1) blastBody(this.scratch, F, x, y, r, n, sd, t, f);
     }
+    pass(F);
   }
 
   drawRings(G, F) {
