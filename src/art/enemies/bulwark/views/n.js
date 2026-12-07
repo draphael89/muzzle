@@ -24,15 +24,15 @@ const BACK = (o = {}) => ({ map: 'BACK', ...o });
 const arm = (sh, el, ha, o = {}) => ({ p: [sh, el, ha], ...o });
 
 // carried: the plate held square ahead of him (higher on the screen than his shoulders), its rim and both top corners over his back
-// his hands on its edges either side of his head, the elbows out: he holds it, it is not slung on his back
+// both elbows out and bent forward, the hands hidden ahead of him on the plate: he holds it out in front, it is not slung on his back
 const CARRY = [3, -6];
-const hold = (b, s) => [arm([-10, -21 + b], [-14, -24 + b], [-10, -27 + s], { z: 'armMid' }), arm([10, -21 + b], [14, -24 + b], [10, -27 + s], { z: 'armMid' })];
-export const idle = IDLE.body.map((b, i) => at(STAND, { body: [0, b], head: [0, IDLE.head[i]], helm: [0, IDLE.helm[i]], sh: [CARRY[0], CARRY[1] + IDLE.sh[i]], hv: IDLE.hv[i], arms: hold(b, IDLE.sh[i]) }));
+const hold = (b) => [arm([-10, -21 + b], [-15, -18 + b], [-10, -16 + b], { far: true, hand: 'none' }), arm([10, -21 + b], [15, -18 + b], [10, -16 + b], { far: true, hand: 'none' })];
+export const idle = IDLE.body.map((b, i) => at(STAND, { body: [0, b], head: [0, IDLE.head[i]], helm: [0, IDLE.helm[i]], sh: [CARRY[0], CARRY[1] + IDLE.sh[i]], hv: IDLE.hv[i], arms: hold(b) }));
 
 // walking away: a landing trotter is higher on the screen, a planted one slides down it 3 px a cel; the rim rocks past his shoulder
 export const walk = WALK.bob.map((b, i) => {
   const leg = (l, ph) => { const [a, u] = legAt(i, ph); return { ...step(l, 0, -a + u, b), pl: u === 0, far: u < -1 }; };
-  return at(STAND, { body: [0, b], head: [0, WALK.head[i]], helm: [0, WALK.helm[i]], sh: [CARRY[0] + WALK.rock[i][1], CARRY[1] + WALK.sh[i]], st: BACK({ shear: WALK.rock[i] }), legs: [leg(L0, 3), leg(R0, 0)], arms: hold(b, WALK.sh[i]) });
+  return at(STAND, { body: [0, b], head: [0, WALK.head[i]], helm: [0, WALK.helm[i]], sh: [CARRY[0] + WALK.rock[i][1], CARRY[1] + WALK.sh[i]], st: BACK({ shear: WALK.rock[i] }), legs: [leg(L0, 3), leg(R0, 0)], arms: hold(b) });
 });
 
 const WIDE = (hy = -8) => [{ hip: [-6, hy], x: -8, y: 0 }, { hip: [5, hy], x: 7, y: 0, mirror: true }];

@@ -50,9 +50,9 @@ export const plant = [
   // wide gripping its edges, the helmet's crown over its burning rim
   at(STAND, { body: [0, -4], head: [0, -1], sh: [0, -11], st: UPF, hot: true, legs: WIDE(-14),
     arms: [arm([-9, -26], [-13, -31], [-5, -33]), arm([9, -26], [14, -30], [6, -33])] }),
-  // held at the top two pixels higher; the ears flat, the helmet thrown back a pixel late
-  at(STAND, { body: [0, -5], head: [0, -1], helm: [0, -1], hv: 'flat', sh: [0, -13], st: UPF, hot: true, legs: WIDE(-15),
-    arms: [arm([-9, -27], [-13, -33], [-5, -35]), arm([9, -27], [14, -32], [6, -35])] }),
+  // held at the top, reared up 3 more on his toes, the plate 2 higher; the ears flat, the helmet thrown back a pixel late
+  at(STAND, { body: [0, -7], head: [0, -1], helm: [0, -1], hv: 'flat', sh: [0, -15], st: UPF, hot: true, legs: WIDE(-17),
+    arms: [arm([-9, -29], [-14, -35], [-5, -37]), arm([9, -29], [15, -34], [6, -37])] }),
 ];
 
 const CROUCH = (hy) => [{ hip: [-6, hy], kn: [-9, -3], x: -8, y: 0 }, { hip: [5, hy], kn: [8, -3], x: 7, y: 0, mirror: true }];
