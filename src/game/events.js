@@ -25,6 +25,9 @@ export const EVENTS = {
   hurt_grace: 'Bram is standing in fire and the grace is running out. n = ticks in fire, d = grace',
   player_hurt: 'Bram was hit. x,y, dir = from, n = pips lost (0 in a safe room at 1 health), d = health left, k = shot|fire|slam|blast (slam: the Bulwark; blast: an Intern\'s tank), r = warning ticks (fairness)',
   interact: 'E pressed near a prop: the nearest within sim.interactR (34 px) of his feet. id = index into room.props, k = prop type, x,y = prop centre. The pitcher switches itself on this',
+  notice_torn: 'E at the barricade tore the Authority\'s notice down (the fight starts: fight_start follows). x,y = the barricade prop, id = its index into room.props',
+  fight_start: 'the fight is on: the room is lethal, the dummy and the pitcher leave, the crew (room.crew) begins to arrive. n = crew members due, x,y = the barricade',
+  prop_leave: 'a yard prop is out of the fight (no kill, no effects of one). k = dummy|pitcher, x,y = where it stood, id = its index into room.props',
   exit: 'Bram\'s feet entered an exit rect while sim.canLeave. Once on the step it becomes true, again only after he leaves it. id = index into room.exits, k = to, x,y = feet',
   player_die: 'Bram reached 0 health. x,y',
   // powder, sparks, fire

@@ -74,10 +74,19 @@ function emittedTypes(extra = []) {
   for (const t of extra) types.set(t, '(planted)');
   return types;
 }
+// the loop pass (7 December) added these events; src/audio is the audio agent's, so until engine.js handles each or lists it in SILENT
+// it waits here with its reason (a pending entry the engine has taken up, or src/game no longer emits, fails)
+const PENDING = {
+  notice_torn: 'the notice torn off the barricade: a paper rip wants a sound (P5, four new sounds)',
+  fight_start: 'the fight begins: the crew\'s arrival wants a cue (P5)',
+  prop_leave: 'the dummy and the pitcher leave the yard: drawn by the lead, no sound asked for yet',
+};
 function eventCoverage(extra = []) {
   const types = emittedTypes(extra), fails = [];
   if (types.size < 40) fails.push({ rule: 'events', name: 'src/game', msg: `the scan found only ${types.size} emitted types; it is broken` });
+  for (const t of Object.keys(PENDING)) { if (!types.has(t)) fails.push({ rule: 'events', name: t, msg: 'listed in PENDING (audio-check.mjs) but src/game no longer emits it' }); else if (handles(t) || Object.prototype.hasOwnProperty.call(SILENT, t)) fails.push({ rule: 'events', name: t, msg: 'the engine now handles it or lists it in SILENT: take it off PENDING' }); }
   for (const [t, f] of types) {
+    if (Object.prototype.hasOwnProperty.call(PENDING, t)) continue;
     const h = handles(t), q = Object.prototype.hasOwnProperty.call(SILENT, t);
     if (!h && !q) fails.push({ rule: 'events', name: t, msg: `emitted in ${f}, but the engine neither handles it nor lists it in SILENT (engine.js)` });
     if (h && q) fails.push({ rule: 'events', name: t, msg: 'handled by the engine and also listed in SILENT' });

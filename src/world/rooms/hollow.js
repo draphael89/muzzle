@@ -3,7 +3,8 @@
 //
 // Blocking (lead's, refined; see docs/agents/env.md):
 //   north     the oak's base (x ~140..340) with roots sprawling to y ~128; lantern in the alcove between the two east roots.
-//             East of it a hedge, broken at x 466..526 by the path; the Authority's barricade across the lane at y ~32..46.
+//             East of it a hedge, broken at x 466..526 by the path; the Authority's barricade across the lane at y ~32..46. Its notice is
+//             the fight's door: torn down, the crew (room.crew) comes in through the lane.
 //   west/sw   a brook enters the west edge at y ~232 and leaves through the south edge at x ~150; stepping stones; hedge behind.
 //   hearth    campfire at (208, 176) on worn dirt, a log, the Run Stump (160, 150).
 //   east      practice yard in full sun: dummy socket (416, 168), pitcher stand (488, 232), tall dry grass 352..432 x 256..312, barrel.
@@ -123,6 +124,12 @@ export function hollow() {
     { type: 'barrel', x: F.barrel.x, y: F.barrel.y }, { type: 'barricade', x: F.barricade.x + F.barricade.w / 2, y: F.barricade.y },
     { type: 'lantern', x: F.oak.lantern.x, y: F.oak.lantern.y }, { type: 'stake', x: F.stake.x, y: F.stake.y },
   );
+  // the survey crew: who comes through the barricade once Bram tears the Authority's notice off it (E at the barricade), in order.
+  // delay: ticks after the notice; x, y: where each steps in, at the mouth of the lane just inside the barricade, on open ground and apart
+  r.crew = [
+    { kind: 'bulwark', delay: 0, x: 496, y: 60 }, { kind: 'bailiff', delay: 40, x: 474, y: 68 },
+    { kind: 'intern', delay: 80, x: 516, y: 68 }, { kind: 'surveyor', delay: 120, x: 490, y: 86 },
+  ];
   return r;
 }
 export { inPoly };

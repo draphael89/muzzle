@@ -114,6 +114,26 @@ for (const k of ['bram.idle', 'bram.run', 'bram.roll', 'bram.swing1', 'bram.swin
   if (!L.title.done) fail('first minute: the wordmark never left');
   console.log(`first minute: act ${M.act} parry ${M.parry} fire ${M.fire} powder ${M.powder} spark ${M.spark} (ticks), hp ${p.hp}, motes ${H.ambient.alive}`);
 }
+// 5. the door (the audit plan, P2): the lesson points at the Authority's notice, E tears it, the yard's toys leave, the crew comes in;
+// and createHollow's other ways in: { fight: true } (the retry), { cast } (a lethal room, no toys), the tools' { foes: 0, lesson: false }
+{
+  const { createHollow } = await import('../src/play/hollow.js'); const { Overlay } = await import('../src/fx/overlay.js');
+  const H = createHollow({ seed }), L = H.lesson, sim = H.sim, p = sim.player, ui = new Overlay(480, 270), bar = sim.room.props.find((q) => q.type === 'barricade');
+  const I = { mx: 0, my: 0, ax: null, ay: null, fire: false, swing: false, roll: false, shove: false, interact: false };
+  const tick = (o = {}) => { Object.assign(I, { mx: 0, my: 0, interact: false }, o); H.step(I); H.cam = { x: Math.max(0, p.x - 240), y: Math.max(0, p.y - 150) }; ui.begin(0, 0); H.ui(ui); for (const a of H.actors) frameOf(a); };
+  tick(); if (L.door) fail(`door: the tear prompt shows before the lesson is done and far from the barricade (${L.door})`);
+  L.marks.free = sim.tick; for (let k = 0; k < 425; k++) tick(); if (L.door !== 'chevron') fail(`door: lesson done, far off: want a chevron, got "${L.door}"`);
+  p.x = bar.x; p.y = bar.y + 22; tick(); if (L.door !== 'row') fail(`door: at the barricade: want the [E] TEAR IT DOWN row, got "${L.door}"`);
+  tick({ interact: true }); if (!sim.fight.on) fail('door: E at the barricade did not start the fight'); if (L.door) fail('door: the prompt stays after the notice is torn');
+  if (H.actors.some((a) => a.kind === 'pitcher' || a.kind === 'dummy')) fail('door: the dummy or the pitcher is still drawn in the fight');
+  p.x = 280; p.y = 208; for (let k = 0; k < 130; k++) tick();
+  const crew = sim.enemies.filter((e) => e.alive).map((e) => e.kind).join(); if (crew !== 'bulwark,bailiff,intern,surveyor') fail('door: the crew in the room after 130 ticks: ' + crew);
+  const F = createHollow({ seed, fight: true }); if (!F.sim.fight.on || F.lesson || !F.banners || F.sim.room.safe) fail('createHollow({ fight }): the notice torn, no lesson, banners, lethal');
+  F.step(I); if (F.sim.alive !== 1) fail('createHollow({ fight }): the first of the crew arrives on tick 1');
+  const C = createHollow({ seed, cast: ['intern'] }); if (C.sim.room.safe || C.sim.dummy || C.sim.pitcher || C.lesson || C.sim.alive !== 1) fail('createHollow({ cast }): a lethal room with the cast and no toys, no lesson');
+  const T = createHollow({ seed, foes: 0, lesson: false }); if (!T.sim.room.safe || !T.sim.dummy || !T.sim.pitcher || T.banners || T.lesson || T.sim.fight.on) fail('createHollow({ foes: 0, lesson: false }): the tools\' yard as it was');
+  console.log(`door: chevron, row, torn at tick ${sim.fight.tick}, crew ${crew}`);
+}
 const st = S.sim.stats;
 console.log([...seen].sort().map(([k, n]) => `${k} ${n}`).join('  '));
 console.log(`classes: ${[...classes.keys()].sort().join(' ')}   kills ${st.kills} parries ${st.parries} blasts ${st.blasts} hits taken ${st.hitsTaken} hp ${S.sim.player.hp} over ${S.sim.over}`);

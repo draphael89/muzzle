@@ -110,7 +110,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     let n = 0; actors[n++] = hero;
     for (let i = 0; i < BODIES; i++) if (body[i].on) actors[n++] = body[i];
     for (let i = 0; i < foe.length; i++) if (foe[i].on) actors[n++] = foe[i];
-    if (pitcher) {
+    if (pitcher && !sim.pitcher.gone) { // gone: the fight took it out of the yard (prop_leave)
       const P = sim.pitcher, C = ART.pitcher.clips; let clip = P.on ? 'on' : 'off', t = sim.tick;
       if (pitcher.throwT < 8) { clip = 'throw'; t = pitcher.throwT + 1; } else if (P.on && P.every - P.t <= 24) { clip = 'wind'; t = 24 - (P.every - P.t) + 1; }
       pitcher.clip = clip; pitcher.cel = celAt(C[clip], t < 1 ? 1 : t); actors[n++] = pitcher;

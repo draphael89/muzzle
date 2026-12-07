@@ -35,13 +35,16 @@ export function createSim({ seed, room, loadout, content, props }) {
     fx: { trauma: 0, freeze: 0, slow: { t: 0, num: 1, den: 1, acc: 0 } },
     fair: { unfair: 0, trapped: 0 },
     pend: { on: false, n: 0, dir: 0, src: '', warn: 0 },
+    fight: { on: false, tick: 0 }, crewDue: new Int32Array((room.crew || []).length).fill(-1), // the fight: on once the notice is torn; crewDue[i]: the tick room.crew[i] arrives, -1 done or not called
     canLeave: true, exitIn: -1, // canLeave: the exits let Bram out (the glue may lock a fight room; the sim opens it on clear). exitIn: the exit his feet were in last step, -1 none
     tokens: { aim: 0 }, alive: 0, fightN: 0, hostileN: 0, zoneN: 0, shotSerial: 0, enemySerial: 0, blastSerial: 0, blastsThisTick: 0, worldSteps: 0,
     stats: newStats(), events: [], evPool: pool(P.events, blank), evCount: 0,
     step(input) { return step(sim, input || NO_INPUT); },
     spawn(kind, x, y) { return spawnEnemy(sim, kind, x, y); },
     hash() { return hashSim(sim); },
-    setPitcher(on) { if (sim.pitcher) { sim.pitcher.on = !!on; sim.pitcher.t = sim.C.pitcher.every - sim.C.pitcher.first; } },
+    setPitcher(on) { if (sim.pitcher && !sim.pitcher.gone) { sim.pitcher.on = !!on; sim.pitcher.t = sim.C.pitcher.every - sim.C.pitcher.first; } },
+    /** tear the notice: the fight starts (E at the barricade does this; src/play/hollow.js calls it for { fight: true }). False if it is already on */
+    startFight() { return startFight(sim); },
     walkable(x, y) { return !blocksBody(tileAtPx(room, x, y)); },
     matName(x, y) { const i = cellOf(sim.grid, x, y); return i < 0 ? 'void' : MAT_NAME[sim.grid.mat[i]]; },
     // test hooks: queue damage or a spark as if something in the sim had (resolved at the end of the next step)
@@ -51,8 +54,8 @@ export function createSim({ seed, room, loadout, content, props }) {
   sim.player = makePlayer(sim, room.spawn.x, room.spawn.y, loadout);
   const want = props || {};
   for (const pr of room.props) {
-    if (pr.type === 'dummy' && want.dummy !== false) { const i = spawnEnemy(sim, 'dummy', pr.x, pr.y); sim.dummy = { type: 'dummy', x: pr.x, y: pr.y, enemy: i, ring: new Float64Array(C.dummy.window), win: 0, total: 0 }; sim.props.push(sim.dummy); }
-    if (pr.type === 'pitcher' && want.pitcher !== false) { sim.pitcher = { type: 'pitcher', x: pr.x, y: pr.y, on: !!want.pitcher, t: C.pitcher.every - C.pitcher.first, every: C.pitcher.every, prop: room.props.indexOf(pr) }; sim.props.push(sim.pitcher); }
+    if (pr.type === 'dummy' && want.dummy !== false) { const i = spawnEnemy(sim, 'dummy', pr.x, pr.y); sim.dummy = { type: 'dummy', x: pr.x, y: pr.y, enemy: i, ring: new Float64Array(C.dummy.window), win: 0, total: 0, gone: false, prop: room.props.indexOf(pr) }; sim.props.push(sim.dummy); }
+    if (pr.type === 'pitcher' && want.pitcher !== false) { sim.pitcher = { type: 'pitcher', x: pr.x, y: pr.y, on: !!want.pitcher, t: C.pitcher.every - C.pitcher.first, every: C.pitcher.every, prop: room.props.indexOf(pr), gone: false }; sim.props.push(sim.pitcher); }
   }
   return sim;
 }
@@ -73,6 +76,7 @@ function step(sim, inp) {
   const s = fx.slow;
   if (s.t > 0) { s.t--; s.acc += s.num; if (s.acc < s.den) return sim.events; s.acc -= s.den; }
   sim.worldSteps++;
+  if (sim.crewLeft > 0) arrive(sim);
   stepPlayer(sim, inp);
   stepEnemies(sim); stepPitcher(sim);
   pushOut(sim.room, sim.player, sim.C.bram.bodyR);
@@ -89,14 +93,39 @@ function step(sim, inp) {
   return sim.events;
 }
 
-/** E near a prop: the nearest prop whose centre is within interactR of Bram's feet answers. The pitcher switches itself. */
+/** E near a prop: the nearest prop whose centre is within interactR of Bram's feet answers. The pitcher switches itself; the barricade's
+ *  notice, torn, starts the fight. A prop that has left (the dummy and the pitcher, once the fight is on) does not answer. */
 function interact(sim) {
   const p = sim.player, R = sim.C.sim.interactR, props = sim.room.props; if (p.dead) return;
   let best = -1, bd = R * R;
-  for (let i = 0; i < props.length; i++) { const pr = props[i], dx = pr.x - p.x, dy = pr.y - p.y, d2 = dx * dx + dy * dy; if (d2 <= bd) { bd = d2; best = i; } }
+  for (let i = 0; i < props.length; i++) { if (gone(sim, i)) continue; const pr = props[i], dx = pr.x - p.x, dy = pr.y - p.y, d2 = dx * dx + dy * dy; if (d2 <= bd) { bd = d2; best = i; } }
   if (best < 0) return;
   const pr = props[best]; emit(sim, 'interact', pr.x, pr.y, 0, 0, 0, 0, best, pr.type);
   if (sim.pitcher && sim.pitcher.prop === best) sim.setPitcher(!sim.pitcher.on);
+  if (pr.type === 'barricade' && sim.crewDue.length > 0) startFight(sim);
+}
+const gone = (sim, i) => (sim.dummy && sim.dummy.gone && sim.dummy.prop === i) || (sim.pitcher && sim.pitcher.gone && sim.pitcher.prop === i);
+/** the notice comes down: a lethal room, the yard's toys out of it (no kill, no effects of one), the crew called in (room.crew) */
+function startFight(sim) {
+  if (sim.fight.on) return false;
+  const room = sim.room, bi = room.props.findIndex((q) => q.type === 'barricade'), bar = bi >= 0 ? room.props[bi] : room.spawn; // once, never per tick
+  sim.fight.on = true; sim.fight.tick = sim.tick; room.safe = false; sim.canLeave = false;
+  emit(sim, 'notice_torn', bar.x, bar.y, 0, 0, 0, 0, bi);
+  if (sim.dummy && !sim.dummy.gone) {
+    const d = sim.dummy, e = sim.enemies[d.enemy]; d.gone = true;
+    if (e && e.alive && e.kind === 'dummy') { e.alive = false; e.powder = 0; e.kbT = e.kbN = 0; }
+    emit(sim, 'prop_leave', d.x, d.y, 0, 0, 0, 0, d.prop, 'dummy');
+  }
+  if (sim.pitcher && !sim.pitcher.gone) { const P = sim.pitcher; P.on = false; P.gone = true; emit(sim, 'prop_leave', P.x, P.y, 0, 0, 0, 0, P.prop, 'pitcher'); }
+  const crew = room.crew || [];
+  for (let i = 0; i < sim.crewDue.length; i++) { sim.crewDue[i] = sim.tick + (crew[i] ? crew[i].delay : 0) + 1; sim.crewLeft++; }
+  emit(sim, 'fight_start', bar.x, bar.y, 0, sim.crewLeft);
+  return true;
+}
+/** the crew members who are due step in, one each at its own place (their AI takes them from there) */
+function arrive(sim) {
+  const crew = sim.room.crew, due = sim.crewDue;
+  for (let i = 0; i < due.length; i++) if (due[i] >= 0 && sim.tick >= due[i]) { due[i] = -1; sim.crewLeft--; if (crew && crew[i]) spawnEnemy(sim, crew[i].kind, crew[i].x, crew[i].y); }
 }
 /** Bram's feet in an exit rect while the room lets him leave: one exit event on the step that becomes true (again after he steps out) */
 function exits(sim) {
@@ -134,6 +163,8 @@ export function hashSim(sim) {
   H = 0x811c9dc5; const p = sim.player, f = sim.fx, g = sim.grid;
   num(sim.tick); num(sim.worldSteps); num(f.freeze); num(f.slow.t); num(f.slow.acc); num(f.trauma); num(sim.alive); num(sim.hostileN); num(sim.zoneN); num(sim.shotSerial); num(sim.blastSerial); num(sim.tokens.aim); num(sim.canLeave ? 1 : 0); num(sim.exitIn); if (sim.pitcher) { num(sim.pitcher.on ? 1 : 0); num(sim.pitcher.t); }
   num(sim.rng.ai.s); num(sim.rng.grid.s); num(sim.rng.spawn.s); num(sim.rng.fx.s); num(sim.fair.unfair); num(sim.fair.trapped); str(sim.over || '');
+  num(sim.fight.on ? 1 : 0); num(sim.fight.tick); num(sim.crewLeft); for (let i = 0; i < sim.crewDue.length; i++) num(sim.crewDue[i]); num(sim.room.safe ? 1 : 0);
+  if (sim.dummy) num(sim.dummy.gone ? 1 : 0); if (sim.pitcher) num(sim.pitcher.gone ? 1 : 0);
   num(p.x); num(p.y); num(p.vx); num(p.vy); num(p.aim); num(p.hp); num(p.ammo); num(ST[p.state] || 0); num(p.t); num(p.roll); num(p.immune); num(p.stop); num(p.stopAt); num(p.flash);
   num(p.swingN); num(p.swingSerial); num(p.lapse); num(p.fireCd); num(p.recoilT); num(p.shoveCd); num(p.shoveSerial); num(p.bufT); str(p.buf); num(p.fireT); num(p.kbT);
   if (p.swing) { num(p.swing.angle); num(p.swing.t); }
