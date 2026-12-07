@@ -174,13 +174,13 @@ class Fx {
         this.star(SK.PARRY, x, y);
         const g = this.rings.take(9); this.rings.kind[g] = RK.PARRY; this.rings.x[g] = x; this.rings.y[g] = y; this.rings.r0[g] = 9; this.rings.r1[g] = 32; this.rings.seed[g] = (this.rand() * 65536) | 0;
         for (let k = 0; k < 14; k++) this.spark(x, y + LIFT, LIFT, d + this.r(-0.55, 0.55), this.r(2.6, 6), (this.r(9, 16)) | 0, k < 5 ? 1 : 0);
-        this.kick(dcos(d), dsin(d), 2.5, 5); this.flashT = this.flashL = 1; this.flashV = 0.12; break; // one tick, barely: a veil over the whole screen hid the shots beside him (outside read, juice pass)
+        this.kick(dcos(d), dsin(d), 3.5, 6); this.flashT = this.flashL = 1; this.flashV = 0.12; break; // one tick, barely: a veil over the whole screen hid the shots beside him (outside read, juice pass)
       }
       case 'swing_hit': {
         const big = e.k === 'third', cx = x + dcos(d) * 7, cy = y + dsin(d) * 5; this.star(big ? SK.HITBIG : SK.HIT, cx, cy); // where the blow leaves the body, half over the ground: on the body itself the burst was white on a white flash
         for (let k = 0; k < (big ? 12 : 8); k++) this.spark(cx, cy + LIFT, LIFT, d + this.r(-0.75, 0.75), this.r(2.4, big ? 5.6 : 4.6), (this.r(7, 13)) | 0, k < (big ? 6 : 4) ? 1 : 0);
         this.puffAt(PK.DUST, 0, x - dcos(d) * 3, y + LIFT + 2, dcos(d) * 0.5, 0, 1); if (big) this.puffAt(PK.DUST, 0, x + dcos(d) * 7, y + LIFT + 3, dcos(d) * 0.7, 0, 3); // his feet scrape as the blow moves him
-        if (big) this.kick(dcos(d), dsin(d), 1.5, 4);
+        this.kick(dcos(d), dsin(d), big ? 3 : 1, big ? 5 : 3); // every blow moves the camera a little along the cut; the third moves it 3 px
         break;
       }
       case 'mow': { const n = Math.min(12, 2 + e.n); for (let k = 0; k < n; k++) this.bit(BK.CLIP, x + this.r(-6, 6), y + LIFT + this.r(-3, 3), this.r(3, 8), d + this.r(-1.1, 1.1), this.r(0.8, 2.2), this.r(0.5, 1.2), (this.r(40, 70)) | 0); break; }
@@ -196,7 +196,7 @@ class Fx {
         const wall = e.d === 1, n = wall ? 8 : 5; this.star(wall ? SK.HITBIG : SK.HIT, x, y);
         for (let k = 0; k < (wall ? 2 : 1); k++) { const a = this.r(0, TAU); this.puffAt(PK.DUST, 0, x + dcos(a) * 4, y + LIFT + dsin(a) * 2, dcos(a) * 0.4, 0, k * 2); }
         const g = this.rings.take(wall ? 10 : 7); this.rings.kind[g] = RK.DUST; this.rings.x[g] = x; this.rings.y[g] = y + LIFT; this.rings.r0[g] = 3; this.rings.r1[g] = wall ? 18 : 12; this.rings.seed[g] = (this.rand() * 65536) | 0;
-        this.kick(dcos(d), dsin(d), wall ? 3 : 2, wall ? 8 : 5); break;
+        this.kick(dcos(d), dsin(d), wall ? 4 : 3, wall ? 8 : 5); break;
       }
       case 'step': this.stepFleck(x, y, e.k, e.n); break;
       case 'roll': {
@@ -204,7 +204,7 @@ class Fx {
         for (let k = 0; k < 3; k++) this.bit(BK.LEAF, x, y, 2, d + PI + this.r(-1.2, 1.2), this.r(0.6, 1.4), this.r(0.8, 1.4), (this.r(40, 60)) | 0);
         break;
       }
-      case 'player_hurt': this.hurtT = 22; this.flashB = 3; this.shatT = e.k === 'shot' ? 0 : -1; this.shatNew = 1; this.shatX = x; this.shatY = y - 14; this.shatD = d; this.shatSeed = (this.rand() * 65536) | 0; this.star(SK.HURT, x, y - 14); this.kick(dcos(d), dsin(d), 3, 8); for (let k = 0; k < 5; k++) this.spark(x, y, 14, this.r(0, TAU), this.r(1.5, 3), 8); break;
+      case 'player_hurt': this.hurtT = 22; this.flashB = 3; this.shatT = e.k === 'shot' ? 0 : -1; this.shatNew = 1; this.shatX = x; this.shatY = y - 14; this.shatD = d; this.shatSeed = (this.rand() * 65536) | 0; this.star(SK.HURT, x, y - 14); this.kick(dcos(d), dsin(d), 4, 8); for (let k = 0; k < 5; k++) this.spark(x, y, 14, this.r(0, TAU), this.r(1.5, 3), 8); break;
       case 'clear': this.bloomT = 0; this.bloomX = x; this.bloomY = y; for (let k = 0; k < 22; k++) this.bit(BK.PETAL, x, y, this.r(4, 14), (k / 22) * TAU + this.r(-0.2, 0.2), this.r(1, 2.6), this.r(0.8, 1.8), (this.r(70, 110)) | 0); break;
       case 'detonate': this.blast(x, y, e.r, e.n, e.d); break;
       case 'cloud_blast': this.blast(x, y + LIFT, e.r, 1, e.d); break;
@@ -321,7 +321,7 @@ class Fx {
     const O = this.out, K = this.kicks; let sx = 0, sy = 0;
     for (let i = 0; i < K.n; i++) if (K.life[i] > 0) { const f = 1 - K.t[i] / K.life[i], m = K.mag[i] * f * f; sx += K.dx[i] * m; sy += K.dy[i] * m; }
     K.age();
-    const tr = sim.fx && sim.fx.trauma > 0 ? sim.fx.trauma : 0, amp = Math.min(1, tr) ** 2 * 5;
+    const tr = sim.fx && sim.fx.trauma > 0 ? sim.fx.trauma : 0, amp = Math.min(1, tr) ** 1.5 * 7; // was trauma^2 x 5, under which nothing below a shove moved the screen at all (a third blow 0.3 px, a kill 0.4): now a third blow is about 1 px, a kill 1, a hit on Bram 1.5, a shove 2
     if (amp > 0.3) { sx += (this.rand() * 2 - 1) * amp; sy += (this.rand() * 2 - 1) * amp; }
     O.shake.x = Math.max(-6, Math.min(6, Math.round(sx))); O.shake.y = Math.max(-6, Math.min(6, Math.round(sy)));
     if (this.hurtT > 0) this.hurtT--; if (this.flashT > 0) this.flashT--;
