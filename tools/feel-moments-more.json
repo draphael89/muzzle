@@ -1,0 +1,10 @@
+[
+ {"name":"7-third-hit-kill","type":"swing_hit","tick":564,"offs":[-3,-1,0,1,2,3,4,5,6,8,11,16]},
+ {"name":"8-tank-blast","type":"tank_blast","tick":657,"offs":[-12,-6,-2,-1,0,1,2,3,5,8,12,20],"on":"event"},
+ {"name":"9-hound-fires","type":"enemy_fire","tick":564,"offs":[-18,-10,-4,-1,0,1,2,6,14,15,28,29],"on":"event"},
+ {"name":"10-pellets-on-shield","type":"shield","tick":147,"offs":[-4,-2,-1,0,1,2,3,4,5,7,10,14]},
+ {"name":"11-hound-dies","type":"enemy_die","tick":902,"offs":[-2,0,1,2,3,5,8,11,15,20,28,40],"on":"event"},
+ {"name":"12-machine-dies","type":"enemy_die","tick":351,"offs":[-2,0,1,2,3,5,8,11,15,20,28,40],"on":"event"},
+ {"name":"13-shot-plain","type":"fire","tick":143,"offs":[-1,0,1,2,3,4,5,6,8,12,18,26]},
+ {"name":"14-boar-dies","type":"enemy_die","tick":202,"offs":[-2,0,1,2,3,5,8,11,15,20,28,40],"on":"event"}
+]

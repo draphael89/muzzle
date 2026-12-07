@@ -1,0 +1,299 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MUZZLE audio check</title>
+<!-- Driven by tools/audio-check.mjs. Renders every sound through the real master chain in an OfflineAudioContext and measures it. -->
+<script type="module">
+import { Engine, MAX_VOICES, soundOf, WARNINGS, FAMILIES, PUNCH_HP } from '../src/audio/engine.js';
+import { SOUNDS } from '../src/audio/sounds.js';
+import { CASES, BURSTS, LISTENER, SIM, demoScript } from '../src/audio/cases.js';
+import { BAND } from '../src/audio/kit.js';
+
+const SR = 48000;
+const sounds = { ...SOUNDS };
+let hook = null, cur = null, engineOpts = {};
+window.setEngineOpts = (o) => { engineOpts = o || {}; }; window.__sounds = sounds; window.__SOUNDS = SOUNDS; // experiments (a high-pass sweep); the check itself never sets any
+const identity = (() => { const n = 4097, c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = (i / (n - 1)) * 8 - 4; return c; })();
+
+// ---- planted faults (tools/audio-check.mjs --prove): each must make exactly its own rule fail
+const PLANTS = {
+  peak: () => { hook = (e) => { e.nodes.ceiling.curve = identity; }; sounds.fire = (v, p) => { v.dest = v.gain(2, cur.nodes.parry); SOUNDS.fire(v, p); }; }, // ceiling gone + fire routed around the compressor
+  band: () => { sounds.swing_active = (v, p) => { SOUNDS.swing_active(v, p); v.osc('sine', 2400, v.env(cur.nodes.parry, 0.2, 0.005, 0.2), 0, 0.2); }; },
+  concentration: () => { sounds.parry = (v) => { v.tone('sine', 1000, 0.5, 0.0015, 0.36); v.tone('sine', 230, 0.22, 0.001, 0.035); }; },
+  silent: () => { sounds.dry = () => {}; },
+  long: () => { sounds.mow = (v, p) => { SOUNDS.mow(v, p); v.tone('sine', 300, 0.1, 0.01, 3.2); }; },
+  live: () => { window.AudioContext = undefined; window.webkitAudioContext = undefined; },
+  duck: () => { hook = (e) => { e.duckFor = () => {}; }; },
+  budget: () => { hook = (e) => { e.maxVoices = 999; }; },
+  hp: () => { engineOpts = { punchHp: 10 }; }, // the punch path's high-pass let down to 10 Hz
+  mixceil: () => { hook = (e) => { e.nodes.trim.gain.value *= 1.6; }; }, // the main bus 4 dB hotter
+  cue: () => { sounds.notice_torn = (v, p) => { v.tone('sine', 90, 0.4, 0.01, 0.6); }; }, // the rip made a dull, long hum
+  cuemask: () => { sounds.fight_start = (v, p) => { SOUNDS.fight_start(v, p); v.burst('white', 'highpass', 5000, 0.7, 1.2, 0.002, 0.25); v.tone('sine', 60, 2.5, 0.002, 0.3, { to: v.punch }); }; }, // the drum lands with the rip, over it
+  cap: () => { hook = (e) => { e.tickCap = 999; }; }, // the per-tick cap (and the same-tick duck with it) off
+  warnband: () => { sounds.pea = (v, p) => SOUNDS.kettle(v, p); }, // the hound's whistle moved into the rat's place
+  mask: () => { sounds.fire = (v, p) => { SOUNDS.fire(v, p); v.tone('sine', 300, 2.5, 0.002, 0.6); }; }, // a gun whose body slams the compressor shut
+  weight: () => { sounds.fire = (v, p) => { v.punch = v.gain(0.25, v.punch); SOUNDS.fire(v, p); }; }, // the gun loses its weight
+  preceil: () => { sounds.slam = (v, p) => { v.punch = v.gain(6, v.punch); SOUNDS.slam(v, p); }; }, // the slam hits the ceiling
+  determinism: () => { let n = 0; hook = (e) => { e.counter = n++; }; }, // state leaking from one render into the next
+  'console-error': () => { console.error('planted fault'); },
+  'console-warn': () => { console.warn('planted fault'); },
+};
+window.setPlant = (name) => { if (!PLANTS[name]) throw new Error('no plant ' + name); PLANTS[name](); return name; };
+
+async function render(len, fill, { linear = false, ambience = false, snd = sounds } = {}) {
+  const ctx = new OfflineAudioContext(2, Math.ceil(len * SR), SR);
+  const eng = (cur = new Engine(ctx, { sounds: snd, ambience, seed: 1, ...engineOpts }));
+  if (hook) hook(eng);
+  if (linear) eng.nodes.ceiling.curve = identity;
+  fill(eng);
+  const buf = await ctx.startRendering();
+  return { buf, stats: { ...eng.stats, famMax: Object.fromEntries(Object.keys(FAMILIES).map((n, i) => [n, eng.famMax[i]])) } };
+}
+
+// ---- analysis
+function fft(re, im) { // in place, radix 2
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = (-2 * Math.PI) / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const u = i + k, v = u + len / 2, tr = re[v] * cr - im[v] * ci, ti = re[v] * ci + im[v] * cr; re[v] = re[u] - tr; im[v] = im[u] - ti; re[u] += tr; im[u] += ti; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } }
+  }
+}
+/** energy in [lo, hi) Hz and in total, over a block (zero padded to a power of two), with an optional window */
+function spectrum(x, off, len, win) {
+  let n = 1; while (n < len) n <<= 1; const re = new Float64Array(n), im = new Float64Array(n);
+  for (let i = 0; i < len; i++) re[i] = x[off + i] * (win ? 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (len - 1)) : 1);
+  fft(re, im); let band = 0, total = 0, low = 0; const lo = Math.ceil((BAND.lo * n) / SR), hi = Math.floor((BAND.hi * n) / SR), lc = Math.floor((120 * n) / SR);
+  for (let k = 1; k < n / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; total += p; if (k >= lo && k <= hi) band += p; if (k <= lc) low += p; }
+  return { band, total, low, n };
+}
+const dB = (e) => (e > 0 ? 10 * Math.log10(e) : -300);
+function analyse(buf) {
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, m = new Float32Array(n);
+  let peak = 0, last = -1;
+  for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (a > peak) peak = a; if (a > 0.001) last = i; m[i] = (L[i] + R[i]) / 2; } // -60 dBFS
+  const dur = (last + 1) / SR, end = Math.max(1, last + 1);
+  let sq = 0; for (let i = 0; i < end; i++) sq += m[i] * m[i];
+  const whole = spectrum(m, 0, n, false);
+  let winMax = 0; const W = 2048; for (let o = 0; o + W <= n; o += W / 2) { const s = spectrum(m, o, W, true); if (s.band > winMax) winMax = s.band; }
+  // weight: energy below 120 Hz, and all energy, in the first 80 ms after the event (cases start at 0.05 s), as mean-square dB
+  const a0 = Math.round(0.05 * SR), aw = Math.round(0.08 * SR); let low80 = 0, all80 = 0;
+  { let nn = 1; while (nn < aw) nn <<= 1; const re = new Float64Array(nn), im = new Float64Array(nn); for (let i = 0; i < aw && a0 + i < n; i++) re[i] = m[a0 + i];
+    fft(re, im); const kc = Math.floor((120 * nn) / SR); for (let k = 1; k < nn / 2; k++) { const q = (2 * (re[k] * re[k] + im[k] * im[k])) / (nn * aw); all80 += q; if (k <= kc) low80 += q; } }
+  return { low80Db: dB(low80), rms80Db: dB(all80), lowAllDb: dB((2 * whole.low) / whole.n), // lowAll: summed energy below 120 Hz over the render (sample-energy units)
+    peakDb: 20 * Math.log10(peak || 1e-15), rmsDb: 10 * Math.log10(sq / end || 1e-30), dur, bandDb: dB(whole.band), totalDb: dB(whole.total), share: whole.total ? whole.band / whole.total : 0, winDb: dB(winMax) };
+}
+function wav64(buf) { // 16-bit stereo PCM, base64 (the header is written by the Node side)
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, out = new Uint8Array(n * 4), dv = new DataView(out.buffer);
+  for (let i = 0; i < n; i++) { dv.setInt16(i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(i * 4 + 2, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
+  let s = ''; for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000)); return btoa(s);
+}
+async function measure(len, fill, opt = {}) {
+  const a = await render(len, fill, opt), b = await render(len, fill, { ...opt, linear: true });
+  const r = analyse(a.buf), pre = analyse(b.buf).peakDb;
+  return { ...r, preDb: pre, stats: a.stats, mix: opt.mix ? mixStats(b.buf, a.buf, sounded(opt.mix)) : undefined, wav: opt.wav === false ? undefined : wav64(a.buf) };
+}
+
+// ---- the mix report (audio round 3): what a whole mix does before the ceiling
+/** ITU-R BS.1770 integrated loudness at 48 kHz (K-weighting, 400 ms blocks every 100 ms, gates at -70 LUFS and -10 LU) */
+function lufs(buf) {
+  const K = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]];
+  const n = buf.length, sq = new Float64Array(n);
+  for (let c = 0; c < 2; c++) {
+    const x = buf.getChannelData(c); let y = Float64Array.from(x);
+    for (const [b0, b1, b2, a1, a2] of K) { const o = new Float64Array(n); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < n; i++) { const v = b0 * y[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; o[i] = v; } y = o; }
+    for (let i = 0; i < n; i++) sq[i] += y[i] * y[i];
+  }
+  const B = Math.round(0.4 * SR), H = Math.round(0.1 * SR), blocks = [];
+  for (let o = 0; o + B <= n; o += H) { let s = 0; for (let i = o; i < o + B; i++) s += sq[i]; blocks.push(s / B); }
+  const L = (z) => -0.691 + 10 * Math.log10(z), mean = (a) => a.reduce((q, v) => q + v, 0) / (a.length || 1);
+  const abs = blocks.filter((z) => L(z) > -70), rel = L(mean(abs)) - 10, g = abs.filter((z) => L(z) > rel);
+  return g.length ? L(mean(g)) : -300;
+}
+/** energy below `hz` as a share of all energy, whole render (mono) */
+function lowShare(m, hz) {
+  let nn = 1; while (nn < m.length) nn <<= 1; const re = new Float64Array(nn), im = new Float64Array(nn); re.set(m);
+  fft(re, im); const kc = Math.floor((hz * nn) / SR); let lo = 0, all = 0;
+  for (let k = 1; k < nn / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; all += p; if (k <= kc) lo += p; }
+  return { lowDb: dB((2 * lo) / nn), share: all ? lo / all : 0 };
+}
+/** pre: the render with the ceiling taken out (linear); post: as shipped. labels: [[t, name], ...] for every event handled.
+ *  The loudest five moments: local peaks of the linear mix at least 120 ms apart, each named by the events that started in the 60 ms before it.
+ *  Limiter ticks: 1/60 s ticks in which the linear mix passes the ceiling's knee (0.62, -4.2 dBFS), so the soft clipper shaped something. */
+function mixStats(pre, post, labels) {
+  const L = pre.getChannelData(0), R = pre.getChannelData(1), n = L.length, T = SR / 60, nt = Math.ceil(n / T), tp = new Float32Array(nt), m = new Float32Array(n);
+  let peak = 0, last = 0, sq = 0;
+  for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(R[i])); m[i] = (L[i] + R[i]) / 2; if (a > tp[(i / T) | 0]) tp[(i / T) | 0] = a; if (a > peak) peak = a; if (a > 0.001) last = i; }
+  for (let i = 0; i <= last; i++) sq += (L[i] * L[i] + R[i] * R[i]) / 2;
+  const rms = 10 * Math.log10(sq / (last + 1)), pk = 20 * Math.log10(peak);
+  let knee = 0, over = 0; for (let k = 0; k < nt; k++) { if (tp[k] > 0.62) knee++; if (tp[k] > 0.85) over++; }
+  const cands = []; for (let k = 0; k < nt; k++) cands.push(k); cands.sort((a, b) => tp[b] - tp[a]);
+  const top = []; for (const k of cands) { if (top.length >= 5) break; if (top.some((q) => Math.abs(q.k - k) < 7)) continue; const t = k / 60, names = labels.filter(([lt]) => lt <= t + 1 / 60 && lt > t - 0.06).map(([, nm]) => nm); top.push({ k, t: +t.toFixed(3), peakDb: +(20 * Math.log10(tp[k])).toFixed(2), events: [...new Set(names)].join('+') || '(tail)' }); }
+  const s40 = lowShare(m, 40);
+  return { preDb: pk, rmsDb: rms, lufs: lufs(pre), lufsPost: lufs(post), crest: pk - rms, kneeTicks: knee, overTicks: over, ticks: nt, top, sub40Db: s40.lowDb, sub40Share: s40.share };
+}
+
+window.cases = () => CASES.map((c) => c[0]);
+window.bursts = () => Object.keys(BURSTS);
+window.renderCase = async (i, wav = true) => {
+  const [name, ev, extra = {}] = CASES[i];
+  return { name, ...(await measure(extra.len || 3, (e) => { if (extra.hit) e.hit = extra.hit; e.handle(ev, 0.05, LISTENER, SIM); }, { wav })) };
+};
+window.renderBurst = async (name, wav = true) => {
+  const keys = {}, r = await measure(3, (e) => { const L = []; labelPlays(e, L); for (const [s, ev] of BURSTS[name]) e.handle(ev, 0.05 + s, LISTENER, SIM); for (const k in keys) delete keys[k]; for (const [, k] of sounded(L)) keys[k] = (keys[k] || 0) + 1; }, { wav });
+  return { name, ...r, keys };
+};
+window.renderAmbience = async (wav = true) => ({ name: 'ambience', ...(await measure(8, (e) => { e.setAlive(0, 0); e.birds(0, 8); }, { ambience: true, wav })) });
+window.renderFireBed = async (wav = true) => ({ name: 'fire_bed', ...(await measure(3, (e) => { e.setFire(60, 0); }, { wav })) });
+/** name the voices that played (not the ones the rate limits dropped), for the mix report's loudest moments */
+function labelPlays(e, labels) { const play = e.play.bind(e); e.play = (key, fn, t, ...a) => { const v = play(key, fn, t, ...a); if (v) labels.push([t, key, v]); return v; }; }
+/** the labels of voices that sounded (a voice the per-tick cap evicted was started, then silenced before its first sample) */
+const sounded = (labels) => labels.filter((l) => !l[2] || !l[2].evicted);
+window.renderDemo = async () => {
+  const labels = [], D = demoScript(), line = [...D.events.map(([t, ev]) => [t, 0, ev]), ...D.world.map(([t, k, v]) => [t, 1, k, v])].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const r = await measure(D.length, (e) => {
+    let bt = 0; labels.length = 0; labelPlays(e, labels); // measure() renders twice; keep one
+    for (const it of line) {
+      const t = it[0] + 0.2;
+      if (it[1] === 0) e.handle(it[2], t, LISTENER, SIM);
+      else if (it[2] === 'alive') { e.birds(bt, t); bt = t; e.setAlive(it[3], t); }
+      else e.setFire(it[3], t);
+    }
+    e.birds(bt, D.length);
+  }, { ambience: true, mix: labels });
+  return { name: 'demo', ...r };
+};
+/** a real seeded fight (recorded in Node from the sim, every event with Bram's position and the enemy it names) through the engine, as fight.wav */
+window.renderFight = async ({ events, world, vaultTo }) => {
+  const len = Math.min(40, (events.length ? events[events.length - 1].t - events[0].t : 0) + 2.5), t0 = events.length ? events[0].t : 0, keys = {}, drops = {}, labels = [];
+  const r = await measure(len, (e) => {
+    for (const k in keys) delete keys[k]; for (const k in drops) delete drops[k]; labels.length = 0; // measure() renders twice; count one
+    const sim = { enemies: [], C: { bailiff: { vault: { to: vaultTo } } } }, play = e.play.bind(e);
+    e.play = (key, fn, t, ...a) => { const v = play(key, fn, t, ...a); if (v) { keys[key] = (keys[key] || 0) + 1; labels.push([t, key]); } else drops[key] = (drops[key] || 0) + 1; return v; };
+    let wi = 0, bt = 0;
+    for (const it of events) {
+      const t = it.t - t0 + 0.2; if (t > len) break;
+      while (wi < world.length && world[wi][0] - t0 + 0.2 <= t) { const w = world[wi++], wt = w[0] - t0 + 0.2; e.setFire(w[1], wt); e.birds(bt, wt); bt = wt; e.setAlive(w[2], wt); }
+      sim.enemies.length = 0; if (it.en) sim.enemies[it.ev.id] = it.en;
+      e.handle(it.ev, t, it.L, sim);
+    }
+  }, { ambience: true, mix: labels });
+  return { name: 'fight', ...r, keys, drops };
+};
+window.live = async () => { // the shipped wrapper on a real AudioContext: unlock, a few steps of events, frames
+  const { createAudio } = await import('../src/audio/index.js'), a = createAudio({ seed: 3 });
+  a.frame(null); a.consume({ events: [CASES[0][1]] }); // before unlock: no-ops
+  a.unlock(); for (let k = 0; k < 50 && !a.ready; k++) await new Promise((r) => setTimeout(r, 20));
+  const sim = { tick: 100, events: [], player: { x: 160, y: 120 }, enemies: SIM.enemies, alive: 2, grid: { burning: 12 } };
+  for (let s = 0; s < 30; s++) { sim.tick++; sim.events = CASES.filter((_, i) => i % 30 === s).map(([, ev]) => ({ ...ev, tick: sim.tick })); a.consume(sim); if (s % 2) a.frame(sim); }
+  a.setVolume({ master: 0.8, sfx: 0.9, ambience: 0.5 }); a.mute(true); a.mute(false);
+  return { ready: a.ready, state: a.engine && a.engine.ctx.state, played: a.engine ? a.engine.stats.played : 0 };
+};
+/** the parry's duck, measured: fire alone vs fire + a parry event whose bell is emptied; RMS 20-150 ms after the parry */
+window.duckTest = async () => {
+  const rms = (b) => { const L = b.getChannelData(0), a = Math.round(0.12 * SR), z = Math.round(0.25 * SR); let q = 0; for (let i = a; i < z; i++) q += L[i] * L[i]; return 10 * Math.log10(q / (z - a)); };
+  const fireEv = CASES.find((c) => c[0] === 'fire')[1], parryEv = CASES.find((c) => c[0] === 'parry')[1], snd = { ...sounds, parry: () => {} };
+  const a = await render(0.6, (e) => e.handle(fireEv, 0.05, LISTENER, SIM), { snd }), b = await render(0.6, (e) => { e.handle(fireEv, 0.05, LISTENER, SIM); e.handle(parryEv, 0.1, LISTENER, SIM); }, { snd });
+  return rms(b.buf) - rms(a.buf);
+};
+/** sounds with no case: every SOUNDS key must be what soundOf picks for at least one case */
+window.coverage = () => { const hit = new Set(CASES.map((c) => soundOf(c[1], SIM))); return Object.keys(SOUNDS).filter((k) => !hit.has(k)); };
+/** the case name and sound key of every case */
+window.caseKeys = () => CASES.map((c) => [c[0], soundOf(c[1], SIM)]);
+/** where each warning lives (docs/agents/audio.md, audio round 2): the band it owns, in Hz */
+const HOME = { enemy_tell: [430, 1300], strain: [50, 420], pea: [4800, 5700], kettle: [5800, 8000] };
+window.HOME = HOME;
+const mono = (b) => { const L = b.getChannelData(0), R = b.getChannelData(1), m = new Float32Array(L.length); for (let i = 0; i < m.length; i++) m[i] = (L[i] + R[i]) / 2; return m; };
+function bandE(x, off, len, [lo, hi]) {
+  let n = 1; while (n < len) n <<= 1; const re = new Float64Array(n), im = new Float64Array(n);
+  for (let i = 0; i < len && off + i < x.length; i++) re[i] = x[off + i];
+  fft(re, im); let e = 0; const a = Math.ceil((lo * n) / SR), z = Math.floor((hi * n) / SR); for (let k = Math.max(1, a); k <= z && k < n / 2; k++) e += re[k] * re[k] + im[k] * im[k]; return e;
+}
+const warnCases = () => CASES.filter((c) => WARNINGS.has(soundOf(c[1], SIM))).map(([name, ev]) => ({ name, ev, key: soundOf(ev, SIM) }));
+/** every warning's energy in every warning's home band: { owner: { other: dB under the owner, ... } }. Rule: others sit >= WARN_GAP dB under */
+window.warnBands = async () => {
+  const W = warnCases(), E = {};
+  for (const w of W) { const r = await render(1.5, (e) => e.handle(w.ev, 0.05, LISTENER, SIM)), m = mono(r.buf); E[w.key] = {}; for (const k in HOME) E[w.key][k] = dB(bandE(m, 0, m.length, HOME[k])); }
+  const out = {}; for (const own of W) { out[own.key] = {}; for (const o of W) if (o.key !== own.key) out[own.key][o.key] = E[o.key][own.key] - E[own.key][own.key]; }
+  return out;
+};
+/** a blunderbuss fired 100 ms into each warning: how far the warning drops in its own band over the next 250 ms (the compressor pumping).
+ *  The warning is rendered under the gun twice, once with its polarity flipped; half the difference is the warning as heard, with the gun
+ *  cancelled exactly (the gun dominates the detectors, so both renders get the same gain). Compared with the warning alone. */
+window.maskTest = async () => {
+  const fireEv = CASES.find((c) => c[0] === 'fire')[1], tF = 0.15, a0 = Math.round((tF + 0.006) * SR), len = Math.round(0.25 * SR), out = {};
+  const flipped = { ...sounds }; for (const k of WARNINGS) flipped[k] = (v, p) => { v.dest = v.gain(-1, v.dest); v.punch = v.gain(-1, v.punch); sounds[k](v, p); };
+  for (const w of warnCases()) {
+    const alone = mono((await render(1.2, (e) => e.handle(w.ev, 0.05, LISTENER, SIM))).buf);
+    const both = async (snd) => mono((await render(1.2, (e) => { e.handle(w.ev, 0.05, LISTENER, SIM); e.handle(fireEv, tF, LISTENER, SIM); }, { snd })).buf);
+    const a = await both(sounds), b = await both(flipped), heard = new Float32Array(a.length); for (let i = 0; i < a.length; i++) heard[i] = (a[i] - b[i]) / 2;
+    out[w.key] = dB(bandE(heard, a0, len, HOME[w.key])) - dB(bandE(alone, a0, len, HOME[w.key]));
+  }
+  return out;
+};
+/** the same scripted mix rendered twice through the shipped chain. Two measures:
+ *  - the engine's own decisions (every voice played, dropped, stolen or evicted, with its time, key, level and gain) must be identical;
+ *  - the samples must agree to within half a 16-bit step (2^-16). Chrome's offline renderer itself is not bit-exact from run to run: with the
+ *    room, both compressors and every mix move disconnected, two renders of one script still differ by up to ~1e-6 (-120 dBFS) from the first
+ *    voice on (measured 7 December, audio round 3). That jitter is far under a 16-bit step; a real leak (state carried between renders,
+ *    a clock, Math.random) moves whole sounds. */
+window.determinism = async () => {
+  const D = demoScript(), go = async () => { const log = []; const { buf } = await render(D.length, (e) => {
+    const play = e.play.bind(e); e.play = (key, fn, t, p, ...a) => { const v = play(key, fn, t, p, ...a); log.push(`${key}@${t.toFixed(5)}:${p.h.toFixed(6)}:${v ? v.level.toFixed(4) + '/' + v.gain.toFixed(4) : '-'}`); return v; };
+    for (const [t, ev] of D.events) e.handle(ev, t + 0.2, LISTENER, SIM); e.birds(0, D.length); }, { ambience: true }); return { buf, log: log.join(' ') }; };
+  const a = await go(), b = await go();
+  let max = 0, at = -1;
+  for (let c = 0; c < 2; c++) { const x = a.buf.getChannelData(c), y = b.buf.getChannelData(c); for (let i = 0; i < x.length; i++) { const d = Math.abs(x[i] - y[i]); if (d > max) { max = d; at = i / SR; } } }
+  return { decisions: a.log === b.log, maxDiff: max, at, ok: a.log === b.log && max < 1 / 65536 };
+};
+/** one case over n draws (the event's tick moves, so its variation h and its noise grain move): the pre-ceiling peak of each draw.
+ *  A sound built on noise peaks differently from draw to draw; the mix meets the worst draw, not the one the solo case happens to take. */
+window.draws = async (name, n = 12, at = null, ambience = false, t0 = 0.05) => {
+  const [, ev, extra = {}] = CASES.find((c) => c[0] === name), out = [];
+  for (let k = 0; k < n; k++) { const r = await render(t0 + 1.5, (e) => { if (extra.hit) e.hit = extra.hit; e.handle({ ...ev, ...(at || {}), tick: 7 + k * 13 }, t0, LISTENER, SIM); }, { linear: true, ambience }); out.push(+analyse(r.buf).peakDb.toFixed(2)); }
+  return out;
+};
+/** the punch path alone (the main bus and the parry cut), carrying the heavies one after another (the gun, the slam, a 3-stack detonation, the tank,
+ *  a cloud): the share of its energy under PUNCH_HP and its energy in 40-120 Hz (the weight that must stay) */
+window.punchLow = async () => {
+  const at = { x: 160, y: 121 }, evs = ['fire', 'slam', 'detonate_3', 'tank_blast', 'cloud_blast'].map((n) => ({ ...CASES.find((c) => c[0] === n)[1], ...at }));
+  const r = await render(4, (e) => { e.nodes.comp.disconnect(); e.nodes.parry.disconnect(); evs.forEach((ev, i) => e.handle(ev, 0.05 + i * 0.75, LISTENER, SIM)); });
+  const m = mono(r.buf), under = lowShare(m, PUNCH_HP), u120 = lowShare(m, 120);
+  // the filter itself, whatever the sounds carry: a quiet 25 Hz sine and an 80 Hz one fed straight into the punch path, steady-state rms out
+  const probe = async (f) => { const q = await render(1, (e) => { e.nodes.comp.disconnect(); e.nodes.parry.disconnect(); const o = e.ctx.createOscillator(); o.frequency.value = f; const g = e.ctx.createGain(); g.gain.value = 0.03; o.connect(g); g.connect(e.nodes.punch); o.start(0); });
+    const x = mono(q.buf); let a = 0, n = 0; for (let i = Math.floor(0.5 * SR); i < x.length; i++) { a += x[i] * x[i]; n++; } return 10 * Math.log10(a / n || 1e-30); };
+  const sub = await probe(25), body = await probe(80);
+  return { corner: PUNCH_HP, underShare: under.share, underDb: under.lowDb, weightDb: dB(Math.pow(10, u120.lowDb / 10) - Math.pow(10, under.lowDb / 10)), probeDb: body - sub };
+};
+/** spectral centroid, Hz, of a mono signal (whole render) */
+function centroid(m) {
+  let nn = 1; while (nn < m.length) nn <<= 1; const re = new Float64Array(nn), im = new Float64Array(nn); re.set(m);
+  fft(re, im); let a = 0, b = 0; for (let k = 1; k < nn / 2; k++) { const q = re[k] * re[k] + im[k] * im[k]; a += q * (k * SR / nn); b += q; } return b ? a / b : 0;
+}
+/** the cues of audio round 3, each alone through the shipped chain: length from its first sample over 40 dB under its own peak to its last, peak, centroid;
+ *  and the rip and the drum on one tick: each one's energy in its own band, as heard (the other cancelled by a polarity-flipped second
+ *  render, as maskTest does), against itself alone, in dB (mask); and the other one's energy in each one's band, dB under its own (over) */
+const CUE_BAND = { notice_torn: [4600, 12000], fight_start: [40, 400] };
+window.cueTest = async () => {
+  const out = {}, ev = (n) => CASES.find((c) => c[0] === n)[1];
+  for (const name of ['notice_torn', 'fight_start', 'prop_leave_dummy', 'prop_leave_pitcher', 'clear']) {
+    const r = await render(2, (e) => e.handle(ev(name), 0.05, LISTENER, SIM)), m = mono(r.buf), L = r.buf.getChannelData(0), R = r.buf.getChannelData(1);
+    let first = -1, last = -1, peak = 0; for (let i = 0; i < m.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+    for (let i = 0; i < m.length; i++) if (Math.max(Math.abs(L[i]), Math.abs(R[i])) > peak * 0.01) { if (first < 0) first = i; last = i; } // 40 dB under its own peak
+    out[name] = { len: first < 0 ? 0 : (last - first) / SR, onset: first / SR - 0.05, peakDb: 20 * Math.log10(peak || 1e-15), centroid: centroid(m) };
+  }
+  const flip = (k) => ({ ...sounds, [k]: (v, p) => { v.dest = v.gain(-1, v.dest); v.punch = v.gain(-1, v.punch); sounds[k](v, p); } });
+  const pair = (snd) => render(2, (e) => { e.handle(ev('notice_torn'), 0.05, LISTENER, SIM); e.handle(ev('fight_start'), 0.05, LISTENER, SIM); }, { snd });
+  const both = mono((await pair(sounds)).buf), mask = {}, over = {}, solo = {};
+  for (const k of ['notice_torn', 'fight_start']) solo[k] = mono((await render(2, (e) => e.handle(ev(k), 0.05, LISTENER, SIM))).buf);
+  for (const k of ['notice_torn', 'fight_start']) { const o = k === 'notice_torn' ? 'fight_start' : 'notice_torn'; over[k] = dB(bandE(solo[o], 0, solo[o].length, CUE_BAND[k])) - dB(bandE(solo[k], 0, solo[k].length, CUE_BAND[k])); }
+  for (const k of ['notice_torn', 'fight_start']) {
+    const b = mono((await pair(flip(k))).buf), heard = new Float32Array(both.length);
+    for (let i = 0; i < both.length; i++) heard[i] = (both[i] - b[i]) / 2; // the other cancels, k stays (as the mix treated it)
+    const alone = mono((await render(2, (e) => e.handle(ev(k), 0.05, LISTENER, SIM))).buf);
+    mask[k] = dB(bandE(heard, 0, heard.length, CUE_BAND[k])) - dB(bandE(alone, 0, alone.length, CUE_BAND[k]));
+  }
+  return { cues: out, mask, over };
+};
+window.MAX_VOICES = MAX_VOICES;
+window.ready = true;
+</script>

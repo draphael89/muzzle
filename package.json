@@ -1,0 +1,10 @@
+{
+  "type": "module",
+  "private": true,
+  "name": "muzzle",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "verify": "node tools/verify.mjs",
+    "test": "node tools/verify.mjs --fast"
+  }
+}
