@@ -66,6 +66,19 @@ export const BURSTS = {
   // audio round 2: seven pellets into the shield (each emits shield k pellet, silent, and shot_end n 6, the tick); an Intern dripping as he runs
   burst_shield: [atTick(0, E('fire', { n: 2, d: 7 })), ...Array.from({ length: 7 }, (_, i) => [E('shield', { x: 222 + i, y: 104 + i * 2, id: 3, k: 'pellet' }), E('shot_end', { x: 222 + i, y: 104 + i * 2, id: i, n: 6, k: 'pellet' })]).flat().map((ev) => atTick(0.05, ev))],
   burst_oil: Array.from({ length: 12 }, (_, i) => atTick(i * 3 / 60, E('oil', { x: 230 + i * 3, y: 150, id: 4 }))),
+  // audio round 3: a blast that kills three, all on one tick, in the sim's order: debris and the kills first, Bram hurt and the gun LAST, so the
+  // per-tick cap must evict to keep them (the cap rule: at most TICK_CAP voices start, each family within its cap, player_hurt and fire play)
+  burst_flood: [
+    ...[0, 1, 2].flatMap((i) => [E('step', { k: 'dirt', n: i & 1 }), E('pellet_hit', { x: 230 + i * 8, y: 100, id: i, n: 5, d: 2 }), E('pellet_hit', { x: 232 + i * 8, y: 104, id: i, n: 5, d: 3 }),
+      E('powder', { x: 230 + i * 8, y: 100, id: i, n: 3, d: 1 }), E('spark', { x: 230 + i * 8, y: 100, id: i, k: 'chain', d: 1 + i }), E('enemy_hurt', { x: 230 + i * 8, y: 100, id: i, n: 30, k: 'detonate' }),
+      E('detonate', { x: 230 + i * 8, y: 100, id: i, n: 3, d: 1 + i }), E('enemy_die', { x: 230 + i * 8, y: 100, id: i, k: 'surveyor' })]),
+    E('cloud_blast', { x: 240, y: 110, r: 30, d: 2 }), E('ignite', { x: 236, y: 104, n: 12 }), E('burnout', { x: 236, y: 104, n: 3 }), E('shell', { n: 3, d: 1, k: 'hit' }),
+    E('player_hurt', { x: 160, y: 120, n: 1, d: 4, k: 'blast' }), E('fire', { n: 1, d: 7 }),
+  ].map((ev) => atTick(0, ev)),
+  // a swarm over 12 ticks: no tick past the cap, but enough long voices alive at once to press the voice budget (the budget rule's own burst,
+  // since burst_everything is one tick and the cap now keeps it small)
+  burst_swarm: Array.from({ length: 12 }, (_, k) => ['detonate', 'cloud_blast', 'enemy_die', 'slug_hit', 'shove_hit', 'enemy_fire', 'player_hurt', 'swing_hit', 'shield', 'pistol']
+    .map((type, j) => atTick(k * 3 / 60, E(type, { x: 200 + j * 9, y: 90 + k * 4, id: j % 3, n: 3, d: 1 + (k % 3), k: type === 'shield' ? 'swing' : type === 'pistol' ? 'muzzleL' : type === 'swing_hit' ? 'light' : '' })))).flat(),
 };
 
 /** ~12 s of a scripted fight for demo.wav: [seconds, event] plus world moves */

@@ -265,15 +265,18 @@ function strain(v, p) {
   const o = v.osc('sine', 58 * r, gg, 0, end); o.frequency.exponentialRampToValueAtTime(96 * r, v.t + dur);
   v.mark(end + 0.01);
 }
-/** the shield hits the ground: the heaviest thud in the game below 120 Hz, a wooden clap on top (a door slammed flat), dirt thrown up */
+/** the shield hits the ground: the heaviest thud in the game below 120 Hz, a wooden clap on top (a door slammed flat), dirt thrown up.
+ *  Audio round 3: the punch path is high-passed at 40 Hz now (24 dB/oct), so the body barely glides (84 : 56 : 42 Hz -> 81 : 54 : 41, still
+ *  phase-locked) instead of falling to 0.6 (down to 23 Hz, rumble the filter now takes); it is longer and its lower partials swell in
+ *  (10 and 50 ms) so the weight is in its length, not in its first peak: a close slam no longer outpeaks the gun. */
 function slam(v, p) {
   const r = rate(p, 0.05);
-  v.tone('sine', 150 * r, 0.35, 0.0004, 0.02, { glide: 0.35, gt: 0.006, to: v.punch }); // the hit
+  v.tone('sine', 150 * r, 0.3, 0.0004, 0.02, { glide: 0.35, gt: 0.006, to: v.punch }); // the hit
   // the door's body: lower and longer than the gun's thump; the three glide together (1 : 2/3 : 1/2), so they never cancel
-  v.tone('sine', 76 * r, 0.27, 0.0015, 0.55, { glide: 0.6, gt: 0.1, to: v.punch });
-  v.tone('sine', (76 * 2 / 3) * r, 0.4, 0.002, 1.0, { glide: 0.6, gt: 0.1, to: v.punch });
-  v.tone('sine', (76 / 2) * r, 0.42, 0.03, 1.3, { glide: 0.6, gt: 0.1, to: v.punch }); // the ground answering
-  v.burst('brown', 'lowpass', 150, 1.0, 0.65, 0.002, 0.7, { sweep: 0.5 });
+  v.tone('sine', 84 * r, 0.22, 0.0015, 0.9, { glide: 0.97, gt: 0.12, to: v.punch });
+  v.tone('sine', 56 * r, 0.5, 0.01, 1.6, { glide: 0.97, gt: 0.12, to: v.punch });
+  v.tone('sine', 42 * r, 0.6, 0.05, 1.8, { glide: 0.97, gt: 0.12, to: v.punch }); // the ground answering
+  v.burst('brown', 'lowpass', 150, 1.0, 0.4, 0.002, 0.7, { sweep: 0.5 });
   v.burst('white', 'bandpass', 780 * r, 3, 0.6, 0.0004, 0.035); // the clap: two boards meeting
   v.tone('sine', 205 * r, 0.5, 0.0006, 0.07, { glide: 0.75 });
   v.burst('white', 'bandpass', 1150 * r, 5, 0.22, 0.0004, 0.02, { at: 0.004 });
