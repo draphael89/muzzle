@@ -21,6 +21,8 @@ import { TONGUE } from './tongues.js';
 import { GUARD, GLOW, CLEAR, smokeCel, scorchKind, scorchDraw, hold, pass } from './smoke.js';
 import { Ranks } from './ranks.js'; // r5-ranks
 import { Gun } from './gun.js'; // r5-gun
+import { Boom, sizeOf } from './blast.js'; // r5-boom
+import { Kill } from './kill.js'; // r5-boom
 
 export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
@@ -74,6 +76,7 @@ class Fx {
     this.pools = [this.sparks, this.embers, this.bits, this.puffs, this.stars, this.rings, this.blasts, this.decals, this.muzzles, this.kicks, this.tails];
     this.gun = new Gun(seed, fault); // r5-gun
     this.scratch = new Overlay(144, 144); // the fireball is composed here, so hollowing it never cuts other effects
+    this.boom = new Boom(); this.kill = new Kill(); // r5-boom
     this.ne = 0; this.ns = 0; this.gridN = 0; this.grow = [];
     // light candidates (struct of arrays) and the output records
     const C = CAP.cand; this.cn = 0; this.cPri = new Float32Array(C); this.cX = new Float32Array(C); this.cY = new Float32Array(C); this.cZ = new Float32Array(C); this.cR = new Float32Array(C);
@@ -92,6 +95,7 @@ class Fx {
     for (const p of this.pools) p.clear();
     this.ranks.reset(); // r5-ranks
     this.gun.reset(); // r5-gun
+    this.boom.reset(); this.kill.reset(); // r5-boom
     this.wt = 0; this.lastWS = -1; this.hurtT = 0; this.flashT = 0; this.flashL = 1; this.flashV = 0; this.flashB = 0; this.bloomT = -1; this.bloomX = 0; this.bloomY = 0;
     this.out.lights.length = 0; this.out.bloomRing = null; this.out.shake.x = this.out.shake.y = 0; this.out.flashBram = 0; this.out.particles.n = 0;
     const P = this.out.post; P.vignette = P.hurt = P.flash = P.danger = P.freezeTint = 0;
@@ -227,8 +231,9 @@ class Fx {
       case 'enemy_stun': if (e.id >= 0 && e.id < this.ne) this.stunT[e.id] = e.n; break;
       case 'enemy_die': {
         if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 0; this.stunT[e.id] = 0; }
-        for (let k = 0; k < 12; k++) this.bit(BK.PAPER, x + this.r(-4, 4), y, this.r(12, 26), d + this.r(-1.4, 1.4), this.r(0.8, 2.6), this.r(0.4, 1.6), (this.r(80, 120)) | 0);
-        this.puffAt(PK.L, 1, x, y - 10, 0, 0); this.puffAt(PK.S, 1, x + (this.rand() < 0.5 ? -8 : 8), y - 18, 0, 0, 4);
+        for (let k = 0; k < 5; k++) this.bit(BK.PAPER, x + this.r(-4, 4), y, this.r(12, 26), d + this.r(-1.4, 1.4), this.r(0.8, 2.6), this.r(0.4, 1.6), (this.r(80, 120)) | 0);
+        this.kill.add(this, x, y, d, e.k); // a white pop, then scraps along the killing hit that stay on the floor (kill.js)
+        this.puffAt(PK.S, 1, x + (this.rand() < 0.5 ? -8 : 8), y - 18, 0, 0, 4); // one small puff off the shoulder: nothing sits over the body
         this.kick(dcos(d), dsin(d), 2, 6); break;
       }
       case 'prop_hit': if (e.id >= 0 && e.id < this.ne) { this.numT[e.id] = 0; this.numV[e.id] = Math.round(e.r); } break;
@@ -252,16 +257,12 @@ class Fx {
     const i = this.bit(BK.DOT, x + s * 2, y, 1, -PI / 2 + s * 0.7, this.r(0.2, 0.5), this.r(0.5, 0.9), 16); this.bits.flip[i] = RID('turf'); this.bits.ph[i] = 6; this.bits.spin[i] = 0;
   }
 
+  /** a blast (blast.js): drawn at r shrunk by chain depth, its ring at the sim's reach r. Other events call this too: keep the signature */
   blast(x, y, r, n, depth) {
-    const B = this.blasts, i = B.take(14), k = Math.max(0.7, 1 - 0.07 * (depth > 0 ? depth - 1 : 0));
-    B.x[i] = x; B.y[i] = y; B.r[i] = Math.max(8, r * k); B.stk[i] = n; B.d[i] = depth; B.seed[i] = (this.rand() * 65536) | 0;
-    const D = this.decals, j = D.take(300); D.x[j] = x; D.y[j] = y; D.seed[j] = B.seed[i]; D.k[j] = scorchKind(B.r[i], B.seed[i] | 0); D.flip[j] = (B.seed[i] | 0) & 2 ? 1 : 0;
-    for (let q = 0; q < 10; q++) { const a = this.r(0, TAU); this.bit(BK.ASH, x + dcos(a) * 4, y + dsin(a) * 3, 2, a, this.r(1.2, 3.2), this.r(1, 2.4), (this.r(30, 50)) | 0); }
-    for (let q = 0; q < 3; q++) { const a = this.r(0, TAU); this.spark(x, y, 6, a, this.r(2.5, 4.5), (this.r(8, 14)) | 0, 2); }
-    // one cloud, born as the fireball hollows, sitting on the blast's ground; a big stack adds one large puff off a shoulder, later
-    const sd = B.seed[i] | 0; this.puffAt(PK.CLOUD, 1, x, y + 3, this.r(-0.2, 0.2), 0, 5, 0, (sd & 4) !== 0); // on its own ground, over the scorch, rising
-    if (n >= 3) { const s = sd & 8 ? 1 : -1; this.puffAt(PK.L, 1, x + s * B.r[i] * 0.5, y - 14, s * 0.2, 0, 12, 1); }
-    for (let q = 0; q < 4; q++) this.ember(x + this.r(-r * 0.5, r * 0.5), y + this.r(-r * 0.3, r * 0.3), this.r(4, 12));
+    const k = Math.max(0.7, 1 - 0.07 * (depth > 0 ? depth - 1 : 0)), rd = Math.max(8, r * k), sd = this.boom.add(this, x, y, rd, r, n, depth);
+    // 3-5 small dark-bottomed puffs off the top of the fire, rising, gone by tick 40; they leave the scorch on the ground in view
+    const D = [26, 38, 50][sizeOf(rd)], np = Math.min(5, 3 + (sd % 2) + (n >= 3 ? 1 : 0));
+    for (let q = 0; q < np; q++) { const s = (q & 1) ? 1 : -1, dx = s * D * (0.15 + 0.25 * this.rand()); this.puffAt(q < 2 ? PK.M : PK.S, 1, x + dx, y - D * 0.62 - this.r(0, 6), s * this.r(0.1, 0.3), -0.05, 5 + q * 2, 0, s > 0); }
     const a = this.r(0, TAU); this.kick(dcos(a), dsin(a), Math.min(5, 1.5 + n * 0.9) * k, 9);
   }
 
@@ -277,6 +278,7 @@ class Fx {
       if (B.z[i] <= 0) { B.z[i] = 0; if (B.kind[i] === BK.CASING && B.vz[i] < -0.9) { B.vz[i] = -B.vz[i] * 0.45; B.vx[i] *= 0.6; B.vy[i] *= 0.6; } else { B.rest[i] = 1; B.vx[i] = B.vy[i] = B.vz[i] = 0; } }
     }
     const P = this.puffs; for (let i = 0; i < P.n; i++) if (P.life[i] > 0 && P.t[i] >= P.delay[i]) { P.x[i] += P.vx[i]; P.y[i] += P.vy[i]; P.vx[i] *= 0.92; P.vy[i] *= 0.92; }
+    this.boom.step(); this.kill.step(); // r5-boom
     for (const p of this.pools) if (p !== this.kicks) p.age();
     this.ranks.step(sim); // r5-ranks
     this.gun.step(); // r5-gun
@@ -344,7 +346,7 @@ class Fx {
   lights(sim) {
     this.cn = 0; const p = sim.player, px = p ? p.x : 0, py = p ? p.y : 0;
     const M = this.muzzles; for (let i = 0; i < M.n; i++) if (M.life[i] > 0 && M.t[i] < 4) this.cand(100, 'muzzle', M.x[i], M.y[i] + LIFT, LIFT, M.t[i] < 1 ? 72 : 56, 'flame', M.t[i] < 1 ? 7 : 6, M.t[i] < 1 ? 1.8 : 0.9, 0); // r5-gun: the white fan's one tick lights hardest
-    const B = this.blasts; for (let i = 0; i < B.n; i++) if (B.life[i] > 0) { const f = 1 - B.t[i] / B.life[i]; this.cand(90 + B.stk[i], 'fire', B.x[i], B.y[i], 12, B.r[i] * 2.4, 'flame', 6, (2 + 0.3 * B.stk[i]) * f * f, 0); }
+    this.boom.lights(this); this.kill.lights(this); // r5-boom
     const S = this.stars;
     for (let i = 0; i < S.n; i++) {
       if (S.life[i] <= 0) continue; const k = S.kind[i], f = 1 - S.t[i] / S.life[i];
@@ -382,6 +384,7 @@ class Fx {
     this.drawDecals(G);
     this.ranks.drawGround(G, sim); // r5-ranks
     this.drawClouds(G, F, sim);
+    this.kill.draw(G, F, P); // r5-boom: scraps lie on top of the zone's drift, so the floor shows what happened
     this.drawShadows(G, sim, alpha); // after the zone, so a shot's shadow falls on the smoke lying there
     this.ranks.drawWarn(G, sim); // r5-ranks
     this.drawPuffs(G, F, 0);
@@ -390,7 +393,7 @@ class Fx {
     this.drawFireTongues(F, sim);
     this.drawEmbers(F);
     this.drawPuffs(G, F, 1);
-    this.drawBlasts(F, 3);
+    this.drawBlasts(F, 3, sim); // r5-boom
     this.drawRings(G, F);
     this.drawSparks(F);
     this.drawMarks(F, sim);
@@ -419,18 +422,8 @@ class Fx {
   /** a lit one-pixel particle at ground (x, y), height z */
   pt(P, x, y, z, ramp, step, em = 0) { const i = P.n; if (i >= P.cap) return; P.n = i + 1; P.x[i] = Math.floor(x); P.y[i] = Math.floor(y); P.z[i] = z < 0 ? 0 : Math.round(z); P.size[i] = 1; P.ramp[i] = ramp; P.step[i] = step > 7 ? 7 : step; P.em[i] = em; }
 
-  drawDecals(G) {
-    const D = this.decals, ash = RID('ash');
-    for (let i = 0; i < D.n; i++) {
-      if (D.life[i] <= 0) continue; const u = D.t[i] / D.life[i];
-      if (this.fault === 'scatter') { // round 1's scorch, kept as the planted fault for the scorch check: one-pixel noise in a ring
-        const keep = u < 0.6 ? 0.55 : 0.55 * (1 - (u - 0.6) / 0.4), r = 32, x = Math.round(D.x[i]), y = Math.round(D.y[i]), sd = D.seed[i] | 0, n = Math.round(r * 7);
-        for (let k = 0; k < n; k++) { if (rnd(sd, k, 1) >= keep) continue; const a = rnd(sd, k, 2) * TAU, rr = r * (0.62 + 0.34 * Math.sqrt(rnd(sd, k, 3))); G.set(ash, rr > r * 0.8 ? 2 : 1, 0).px(Math.round(x + dcos(a) * rr), Math.round(y + dsin(a) * rr * 0.9)); }
-        continue;
-      }
-      scorchDraw(G, D.k[i] | 0, D.x[i], D.y[i], D.flip[i] > 0, u < 0.4 ? 0 : (u - 0.4) / 0.6, D.seed[i] | 0);
-    }
-  }
+  /** the scorch marks a blast leaves: kept (blast.js) */
+  drawDecals(G) { this.boom.drawMarks(G, this.fault); }
 
   drawShadows(G, sim, alpha) {
     const S = sim.shots; if (!S) return; G.set('soot', 1, 0);
@@ -527,16 +520,9 @@ class Fx {
     for (let i = 0; i < E.n; i++) { if (E.life[i] <= 0) continue; const u = E.t[i] / E.life[i]; F.set('flame', u < 0.35 ? 6 : u < 0.7 ? 4 : 2, u < 0.35 ? 200 : 110).px(E.x[i], E.y[i] - E.z[i]); }
   }
 
-  /** part 1 the body (spikes, fireball, chunks), 2 the shock ring, 3 both (the checks draw the parts apart) */
-  drawBlasts(F, part) {
-    const B = this.blasts, f = this.fault;
-    hold(F); // rule C: a blast on Bram burns behind him (smoke.js)
-    for (let i = 0; i < B.n; i++) {
-      if (B.life[i] <= 0) continue; const t = B.t[i] | 0, r = B.r[i], x = Math.round(B.x[i]), y = Math.round(B.y[i]), sd = B.seed[i] | 0, n = B.stk[i] | 0;
-      if (part & 2) blastRing(F, x, y, r, n, sd, t, f);
-      if (part & 1) blastBody(this.scratch, F, x, y, r, n, sd, t, f);
-    }
-    pass(F);
+  /** part 1 the body, 2 the shock ring, 3 both and the embers (the checks draw the parts apart). sim: what stands in the fire stays seen */
+  drawBlasts(F, part, sim) {
+    this.boom.boxes(sim); this.boom.draw(this.scratch, F, part, this.fault); this.boom.bn = 0;
   }
 
   drawRings(G, F) {

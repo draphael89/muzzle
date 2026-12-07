@@ -138,6 +138,82 @@ const ROWS = [
       if (t === 24) ev(s, 'clear', { x: 150, y: 110 });
     }, cam: () => [130, 98] },
 ];
+// r5-boom: round 5's rows (blasts and kills): a cloud blast, the tank's size, and a kill of each kind, alone on the three grounds
+const KILLROW = (name, kind) => ({ name, allow: ['glim'], ticks: 72, at: (t) => t <= 14 || t % 6 === 0, w: 112, h: 80, grounds: ['floor', 'dark', 'light'],
+  setup(s) { s.e = enemy(s, kind, 96, 110); }, tick(s, t) { if (t === 2) { ev(s, 'enemy_die', { x: 96, y: 110, dir: 0.3, id: s.e, k: kind }); s.enemies[s.e].state = 'die'; } if (t === 30) s.enemies[s.e].alive = false; }, cam: () => [112, 96] });
+ROWS.push(
+  { name: 'boom-cloud', allow: ['flame'], ticks: 46, at: detAt, w: 112, h: 96, grounds: ['floor', 'dark', 'light'],
+    tick(s, t) { if (t === 1) ev(s, 'cloud_blast', { x: 120, y: 90, r: 22, d: 1, id: 0 }); }, cam: () => [120, 96] },
+  { name: 'boom-46', allow: ['flame'], ticks: 46, at: detAt, w: 136, h: 116, grounds: ['floor', 'dark', 'light'],
+    tick(s, t) { if (t === 1) ev(s, 'detonate', { x: 120, y: 108, n: 1, r: 46, d: 1, id: -1 }); }, cam: () => [120, 98] },
+  KILLROW('kill-surveyor', 'surveyor'), KILLROW('kill-boar', 'bulwark'), KILLROW('kill-rat', 'intern'), KILLROW('kill-hound', 'bailiff'));
+// a blast's first two ticks are white (glim 7, the brief's white-hot core); checkBoomWhite holds glim to those ticks and holds the white
+// core itself to the roundness bound the flame is held to
+for (const row of ROWS) if (/^(det-|detonation$|boom-)/.test(row.name)) row.allow = row.allow.concat('glim');
+const GLIM = R.glim;
+function boomPts(O, ramps) { const p = []; for (let i = 0; i < O.ramp.length; i++) if (ramps.includes(O.ramp[i])) p.push([i % O.w, (i / O.w) | 0]); return p; }
+function checkBoomWhite(fault) {
+  let worst = 0, at = '', biggest = 0;
+  for (let seed = 1; seed <= 20; seed++) for (const [stk, r, d] of BLASTS.concat([[1, 22, 1], [1, 46, 1]])) {
+    let n0 = 0;
+    blastRun(stk, r, d, fault, (t, fx) => {
+      const O = blastPart(fx, 1), w = boomPts(O, [GLIM]);
+      if (t >= 2 && w.length) throw new Error(`white (glim) on tick ${t} of a ${stk}-stack r ${r} blast (seed ${seed}); white is ticks 0-1 only`);
+      const all = boomPts(O, [GLIM, FLAME]);
+      if (t === 0) n0 = all.length; else if (all.length > n0) throw new Error(`tick ${t} of a ${stk}-stack r ${r} blast draws ${all.length} px, more than tick 0 (${n0}); the first frame is the biggest`);
+      if (t <= 1 && all.length > 4) { const q = all.length / (Math.PI * mec(all) ** 2); if (q > worst) { worst = q; at = `${stk}-stack r ${r} seed ${seed} t${t}`; } }
+      if (t === 0) biggest = Math.max(biggest, n0);
+    }, seed);
+  }
+  if (worst >= 0.62) throw new Error(`the white core fills ${worst.toFixed(2)} of its enclosing circle (${at}); must be under 0.62`);
+  return `white only on ticks 0-1, tick 0 the biggest, the core fills at most ${worst.toFixed(2)} of its enclosing circle (${at})`;
+}
+/** the ring ends at the blast's reach (the sim's splash radius), and the lamp stays inside 1.3 r and is out by tick 6 */
+function checkBoomReach(fault) {
+  let worst = 0, at = '';
+  for (let seed = 1; seed <= 10; seed++) for (const [stk, r, d] of BLASTS.concat([[1, 32, 5], [1, 22, 1], [1, 46, 1]])) {
+    let rmax = 0; blastRun(stk, r, d, fault, (t, fx) => { const O = blastPart(fx, 2); for (let i = 0; i < O.ramp.length; i++) if (O.ramp[i]) rmax = Math.max(rmax, Math.hypot((i % O.w) - 100, ((i / O.w) | 0) - 100)); }, seed);
+    const e = Math.abs(rmax - r); if (e > worst) { worst = e; at = `${stk}-stack r ${r} depth ${d} seed ${seed}: ${rmax.toFixed(1)}`; }
+  }
+  if (worst > 1.5) throw new Error(`the ring ends ${worst.toFixed(1)} px off the blast's reach (${at}); within 1.5`);
+  return `the ring ends within ${worst.toFixed(1)} px of the reach (${at})`;
+}
+function checkBoomLamp(fault) {
+  let big = 0, late = -1;
+  for (const [stk, r, d] of BLASTS) blastRun(stk, r, d, fault, (t, fx) => { for (const l of fx.out.lights) if (l.kind === 'blast') { big = Math.max(big, l.r / r); late = Math.max(late, t); } });
+  if (big > 1.3 + 1e-6) throw new Error(`the blast's lamp reaches ${big.toFixed(2)} r; 1.3 r at most`);
+  if (late >= 6) throw new Error(`the blast's lamp is still lit on tick ${late}; out by tick 6`);
+  return `the lamp reaches ${big.toFixed(2)} r at most and is out after tick ${late}`;
+}
+/** the floor keeps what happened: a blast's scorch is still there 900 ticks on, and a kill's scraps lie where they fell in pieces of 3 px or more */
+function checkBoomKeep(fault) {
+  const sim = fakeSim(), fx = createFx({ seed: 4, fault }), kinds = ['surveyor', 'bulwark', 'intern', 'bailiff'];
+  for (let k = 0; k < 4; k++) enemy(sim, kinds[k], 60 + k * 45, 120);
+  let msg = '';
+  for (let t = 0; t <= 900; t++) {
+    if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; }
+    if (t === 0) ev(sim, 'detonate', { x: 128, y: 70, n: 2, r: 38, d: 1, id: -1 });
+    if (t === 1) for (let k = 0; k < 4; k++) { ev(sim, 'enemy_die', { x: 60 + k * 45, y: 120, dir: 0.4 * k, id: k, k: kinds[k] }); sim.enemies[k].state = 'die'; }
+    if (t === 40) for (let k = 0; k < 4; k++) sim.enemies[k].alive = false;
+    fx.consume(sim);
+    if (t !== 900) continue;
+    const G = new Overlay(256, 200), F = new Overlay(256, 200); G.begin(0, 0); F.begin(0, 0); fx.drawDecals(G);
+    let scorch = 0; for (let i = 0; i < G.ramp.length; i++) if (G.ramp[i]) scorch++;
+    if (scorch < 100) throw new Error(`the scorch is ${scorch} px 900 ticks on; it stays`);
+    G.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1);
+    const seen = new Uint8Array(G.ramp.length); let pieces = 0, small = 0;
+    for (let i = 0; i < G.ramp.length; i++) {
+      if (!G.ramp[i] || seen[i] || G.ramp[i] === R.ash) continue; const st = [i]; seen[i] = 1; let c = 0;
+      while (st.length) { const j = st.pop(); c++; const X = j % 256, Y = (j / 256) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = (Y + dy) * 256 + X + dx; if ((dx || dy) && X + dx >= 0 && X + dx < 256 && Y + dy >= 0 && Y + dy < 200 && G.ramp[q] && G.ramp[q] !== R.ash && !seen[q]) { seen[q] = 1; st.push(q); } } }
+      pieces++; if (c < 3) small++;
+    }
+    if (pieces < 24) throw new Error(`four kills left ${pieces} scraps on the floor 900 ticks on; 6 a kill at least`);
+    if (small) throw new Error(`${small} scraps on the floor are under 3 px`);
+    msg = `900 ticks on: the scorch is ${scorch} px, four kills lie as ${pieces} scraps on the floor, none under 3 px`;
+  }
+  return msg;
+}
+// r5-boom end
 /** smoke on and round Bram: a shot to his right, a shove, a blast on him, a shot down across his body, a blast beside him, a roll; then he walks through what lingers */
 function heroScript(s, t, x, y) {
   if (t === 1) fire(s, x + 6, y - 16, -0.15);
@@ -532,7 +608,8 @@ ROWS.push(
       if (t === 1) for (let k = 0; k < 5; k++) { const y = 86 + k * 2; ev(s, 'shield', { x: 112, y, dir: 0.05 * (k - 2), id: s.b, k: 'pellet' }); ev(s, 'shot_end', { x: 112, y, n: 6, k: 'pellet' }); }
       if (t === 12) ev(s, 'shield', { x: 113, y: 90, dir: 0, id: s.b, k: 'swing' });
     }, cam: () => [110, 92] },
-  { name: 'ranks-rat', allow: ['danger', 'flame'], ticks: 90, at: (t) => t <= 36 ? t % 3 === 0 || t >= 32 : t % 6 === 0, w: 128, h: 96, grounds: ['floor', 'dark', 'light'], per: 10,
+  { name: 'ranks-rat', allow: ['danger', 'flame', 'glim'], // glim: the tank's blast is a blast, and a blast's first two ticks are a white core (r5-boom; 'blast white first' holds it to those ticks)
+  ticks: 90, at: (t) => t <= 36 ? t % 3 === 0 || t >= 32 : t % 6 === 0, w: 128, h: 96, grounds: ['floor', 'dark', 'light'], per: 10,
     setup(s) { s.r = enemy(s, 'intern', 120, 100, { r: 6, facing: 2, gen: 1 }); const g = s.grid; g.oiled = 0; for (let k = 0; k < 9; k++) { const cx = 14 + k * 1.5 | 0, cy = 26 + (k & 1); g.state[cy * g.cw + cx] = 4; g.oiled++; } },
     tick(s, t) {
       if (t === 1) { pose(s, s.r, 'whistle', 'whistle', 1); ev(s, 'enemy_warn', { x: 120, y: 100, dir: 0, n: 33, d: s.tick + 33, id: s.r, k: 'whistle' }); }
@@ -699,7 +776,8 @@ async function main() {
   if (CHECK) {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
       ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'],
-      ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog']].concat(RANKS_TESTS); // r5-ranks
+      ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog'],
+      ['blast white first', checkBoomWhite, 'whitelong'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget']].concat(RANKS_TESTS); // r5-boom, r5-ranks
     tests.push(...GUN); // r5-gun
     const only = argv.includes('--new') ? 10 : 0;
     let fail = 0;

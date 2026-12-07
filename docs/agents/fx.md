@@ -493,3 +493,70 @@ The blunderbuss shot: it has to read in its first three ticks, and its smoke has
 - Not mine, but in the same frames: the round-4 blast `CLOUD` cels (grey plates and hollow rings after a detonate or cloud blast, e.g. tick 28–40) and the renderer's white enemy hit flash both read louder than the shot. A viewer may blame them on the gun.
 - The casing is small. It reads in motion, but in a still it is easy to miss against scorch.
 - The seed-21 clip has no `dry` event, so the click was judged on its sheet only.
+# Round 5 (blasts and kills)
+
+Why: an outside read graded combat feedback 46/100 against Enter the Gungeon and Nuclear Throne. Explosions scored 54 and kills, with what they leave behind, scored 42. This round puts a hard white first frame on blasts, gives kills a burst, and leaves things on the floor.
+
+Files: `src/fx/blast.js` (rewritten: `Boom` owns blasts, embers, scorch and lamps), new `src/fx/kill.js` (`Kill`: pop and scraps) and new `src/fx/cels-boom.js` (every typed cel for both). In `src/fx/index.js`, the cases `detonate`, `cloud_blast` and `enemy_die`, `blast()`, `drawBlasts` and `drawDecals` are rewritten. Every hook line ends in `// r5-boom`. `tools/fx-sheet.mjs` gets one block, `// r5-boom` … `// r5-boom end`, with six rows and four checks, each check paired with a planted fault (`whitelong`, `ringshort`, `lamp`, `forget`).
+
+What a blast is now:
+
+- Ticks 0-1: a white core of four overlapping discs, about 1.1 r across, in glim 7 with a flame 7 crescent.
+- Tick 2: a flame 6 body with a dark underside.
+- Ticks 3-11: four to six typed fireballs (five headings, mirrored) with dark far sides. Each ends in two 3 px pieces.
+- The ring is 3 px wide at birth, then 2 px, then 1 px, then dashes. It reaches the real reach at tick 8 and is gone after tick 11.
+- 8-12 ember streaks (3-5 px, typed per direction) are thrown 40-55 px, then land and go out.
+- Three to five small puffs, gone by tick 40.
+- A typed scorch patch on the ground layer stays. The newest 24 are kept, and the oldest breaks up in staged pieces.
+- The lamp reaches at most 1.3 r and is out by tick 6.
+- Anything inside Bram's guard box, or (from tick 2) inside a nearby enemy's body box, goes to the ground layer, so the body and its white flash draw over it.
+
+What a kill is now:
+
+- A 16 px glim pop for two ticks at the body's centre.
+- A scuff of turned earth where the body went down.
+- 6-10 scraps thrown along the hit. They bounce once and stay; the newest 128 are kept.
+  - Surveyor: patina, iron and brass plates, plus the lens.
+  - Animals: tufts in their own fur ramp (hide, dun or fawn), dust clods, and the brass badge, which spins through three cels and lies where it falls.
+- The paper scraps are cut from 12 to 5.
+- How long bodies lie is unchanged.
+
+Decision: glim in blasts. The core started as flame 7. In real frames it read as gold, which sits next to the reserved strike-back gold. White is the brief's ask, and glim 7 is the white. glim is added to the allow lists of the `det-*`, `detonation` and `boom-*` rows only. In return, a stricter check, "blast white first", allows glim only on ticks 0-1 and needs tick 0 to draw the most pixels; it catches `whitelong`. No existing limit was loosened.
+
+Look-and-fix passes. Clip: `tools/clip.mjs`, seed 21, 1200 ticks, the brief's cast and bot, lossless. Moments: 3-powder-blast and 1-shot-and-kill, then 8-tank-blast, 7-third-hit-kill, 11-hound-dies and 12-machine-dies, plus four of my own (first blast, cloud blast, a surveyor killed by a blast, a bailiff killed by a blast) and 80×60 zooms on the hound and machine deaths. Each pass took the faults in the brief's order and fixed the first one.
+
+1. **First build from typed cels.** The sheet checks failed three times:
+   - The fireballs overlapped into a disc ("not round" 0.83 at t3). The start distance went to 0.68 of the ball radius.
+   - Only two flame steps showed. The hot spot was enlarged to 0.38 R.
+   - A scorch fleck sat 19 px out. Flecks are now capped at reach × 0.6 − 6 and dropped from the big patches, where they read as beetle legs.
+   - The tick 2 body drew more pixels than tick 0. Its size went to 0.94.
+2. **Frame 0 in game:** the flame 7 core read as a gold coin, not a white flash. Moved to glim 7 and added the check. em went from 255 to 160, because the bloom halo was eating the disc edges.
+3. **Frame 0 and the reserved ramps:** the yellow 3 px ring at birth could pass for the gold strike-back ring. The early ring tones are now flame 6 and then flame 5. Embers were also drawn over the white core at tick 0, so they now start at tick 2.
+4. **What it leaves:** the scraps fell under the zone cloud's drift and vanished. `kill.draw` now runs after `drawClouds`, still on the ground layer under actors.
+5. **What it leaves at 1x:** the scraps were 2-3 px specks. Pieces became 4-5 px with lit tops and dark undersides, with more of them, thrown harder.
+6. **What it leaves:** with nothing at the spot itself, the body seemed to lie on clean grass. Added the scuff of turned earth, mirrored to the hit, which stays.
+7. **What it leaves (hound zoom):** thrown at 1.3-3.0 px a tick, scraps landed up to 60 px off. They read as confetti over the field, not as remains. Speed is now 0.6-1.6 (badge 0.5-1.0), so the pile lies within about 30 px, along the hit.
+8. **What it leaves (machine zoom):** the surveyor's resting plates were 3×2 crumbs. The resting cels of patina, iron, brass, lens and tuft are retyped as 4-5 px plates and tufts, still within the 3-5 px brief, and every piece is still 3 px or more by the check.
+9. **Ends cleanly in time:** the ring's last 1 px dashes lingered to tick 13 as faint white circles, reading like a UI reticle after the burst had gone. The ring now ends after tick 11. It still reaches the full reach at tick 8, and the check holds within 0.5 px.
+10. **Re-look at every moment (p9 clip).**
+    - Frame 0 is the biggest and brightest thing in each blast and each kill.
+    - Bram stays readable throughout, and the enemy's white flash shows from tick 2.
+    - In the stacked blast of m1, the second core touches Bram's head for its two white ticks, which is within the limit.
+    - Everything ends on time.
+    - Nothing above detail level remains, so this pass changed no code. The detail faults are listed below.
+
+Checks: `node tools/fx-sheet.mjs --check` exits 0, and every planted fault is caught, old and new. `tools/strips.mjs` exits 0 on every pass, so events land on the same ticks and the sim is unchanged.
+
+Final strips: `p9/strips/` and `p8/z/` (zooms) in this worker's scratch. Not committed, by the house rule.
+
+### Weak spots
+
+- **The pop is held through hit-stop.** Pools age by world steps, so the two-tick pop shows for as many drawn frames as the freeze lasts, together with the enemy's own white flash, which it merges into. I left it, so the freeze holds the moment, but strictly it is not "2 ticks" on screen.
+- **At 1x the scraps are still small**, and they vanish in deep shade and under foreground bushes (a renderer and actor-order matter I can't touch). The surveyor's patina plates sit close to its own teal body.
+- **The bloom halo** (owned by the renderer) softens the edges of the white core at 1x. The core reads as a glow rather than hard discs.
+- **At 3x the fireballs look a bit like fruit**: round, with a highlight. At 1x they read as fire.
+- **The scorch is a few typed patches**, mirrored. On a busy floor a repeat can show.
+- An orange glow under a blast from t+5 to t+20 is the burning grass's fire-cluster light (`index.js` lights, not mine). It can be mistaken for a lingering blast.
+- The old `this.blasts` and `this.decals` pools are still built in the constructor, unused, and the old `blastBody, blastRing, hr` import line is left as it was. Both are left to keep the merge small.
+- `tank_blast` is another worker's case. It calls `blast(x, y, r, n, d)` with the signature unchanged and gets all of the above.
+- Nobody but this worker has looked at the round.
