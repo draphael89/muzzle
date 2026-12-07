@@ -180,7 +180,10 @@ export function dressGround(ctx) {
   const r = rng(s + 7);
   for (let y = 16; y < h; y += 42) for (let x = 12; x < w; x += 58) {
     const jx = x + r.int(-14, 14) + (((y / 42) | 0) % 2) * 26, jy = y + r.int(-10, 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h) continue;
-    tuft(jx, jy, TUFTS[[3, 1, 5][r.int(0, 2)]], floor.step[jy * w + jx], r() < 0.5);
+    // not one tuft per cell: a lone tuft here, a little knot of two to four there, by a slow field, so the open floor has drifts
+    const n = 1 + Math.floor(vnoise(jx / 70, jy / 50, s + 11) ** 1.5 * 4.5);
+    for (let k = 0; k < n; k++) { const tx = k ? jx + r.int(-6 - 2 * n, 6 + 2 * n) : jx, ty = k ? jy + r.int(-3 - n, 3 + n) : jy; if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+      tuft(tx, ty, TUFTS[k ? r.int(0, TUFTS.length - 1) : [3, 1, 5][r.int(0, 2)]], floor.step[ty * w + tx], r() < 0.5); }
   }
   // wear in the normals only
   const tilt = [nid(-0.35, 0, 0.94), nid(0, -0.35, 0.94), nid(0.3, 0.2, 0.93), nid(-0.2, 0.3, 0.93)];

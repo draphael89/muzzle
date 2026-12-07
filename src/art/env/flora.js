@@ -12,9 +12,11 @@ export function grassBlades(ctx) {
   for (let cy = 0; cy < room.ch; cy++) for (let cx = 0; cx < room.cw; cx++) {
     if (!isG(cx, cy)) continue;
     let edge = 0; for (let k = 1; k <= 2; k++) if (!isG(cx - k, cy) || !isG(cx + k, cy) || !isG(cx, cy - k) || !isG(cx, cy + k)) { edge = 3 - k; break; }
-    const tus = vnoise(cx / 2.3, cy / 2.3, s + 9), n = 3 + Math.round(tus * 2); // tussocks: dense tall clumps and thin short gaps
+    // tussocks: dense tall clumps, thin short gaps where the thatch shows, and the edge cells low and sparse so the patch slopes
+    // down into the turf instead of standing as a cut block
+    const tus = vnoise(cx / 1.7, cy / 1.7, s + 9), n = edge === 2 ? 1 + Math.round(tus * 2) : tus < 0.3 ? 2 : 3 + Math.round(tus * 3);
     for (let k = 0; k < n; k++) {
-      const x = cx * CELL + r.int(0, 3) + (k & 1) * 4, y = cy * CELL + r.int(0, 7), hh = Math.round((edge ? 4 + r.int(0, 6) - edge : 7 + r.int(0, 5)) * (0.55 + 0.8 * tus) * (0.85 + 0.3 * vnoise(x / 5, y / 5, s)));
+      const x = cx * CELL + r.int(0, 3) + (k & 1) * 4, y = cy * CELL + r.int(0, 7), hh = Math.round((edge ? 3 + r.int(0, 4) - edge : 7 + r.int(0, 5)) * (0.45 + 1.0 * tus) * (0.85 + 0.3 * vnoise(x / 5, y / 5, s)));
       out.push({ x, y, h: hh, lean: r.int(-2, 2), tone: r() < 0.22 ? 1 : r() < 0.5 ? 0 : 2, head: r() < 0.18, cell: cy * room.cw + cx });
     }
   }
@@ -43,6 +45,18 @@ export function paintGrass(ctx) {
   const inPatch = (x, y) => inCell(x, y) && gm[y * w + x] === 1;
   const save = floor.clip; floor.clip = (x, y) => inPatch(x, y);
   for (const bl of blades) if (gm[bl.y * w + bl.x]) blade(floor, bl, bl.x, bl.y);
+  // the rim: the patch seeds itself out onto the turf in short tufts, thicker by the patch and thinning a few px out, so it has no
+  // edge cut by a rule (flat in the floor and outside the grass cells: nothing to hide in, nothing to mow)
+  const turf = (x, y) => { const i = y * w + x, cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); return x >= 0 && y >= 0 && x < w && y < room.h && !gm[i] && room.mat[cy * room.cw + cx] === MAT.TURF && !ctx.m.path[i] && !ctx.m.hearth[i] && !ctx.m.water[i] && !ctx.m.yard[i]; };
+  floor.clip = turf; const sr = seedOf(ctx.seed, 'grass-rim');
+  for (const bl of blades) {
+    if (!gm[bl.y * w + bl.x] || hash(bl.x, bl.y, sr) > 0.55) continue;
+    let best = null; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let r = 1; r <= 7; r++) { const x = bl.x + dx * r, y = bl.y + dy * r; if (x < 0 || y < 0 || x >= w || y >= room.h) break; if (!gm[y * w + x]) { if (!best || r < best.r) best = { r, dx, dy }; break; } }
+    if (!best) continue;
+    const out = 1 + Math.floor(hash(bl.y, bl.x, sr + 1) ** 1.6 * 9), x = bl.x + best.dx * (best.r + out), y = bl.y + best.dy * (best.r + out), n = out < 4 ? 3 : 2;
+    for (let k = 0; k < n; k++) { const tb = { h: Math.max(2, 5 - Math.floor(out / 3) + Math.floor(hash(x, k, sr + 2) * 2)), lean: k - 1, tone: (k + out) % 3, head: false }, bx = x + k * 2 - 1, by = y + (k & 1);
+      if (!turf(bx, by)) continue; blade(floor, tb, bx, by); for (let q = 0; q <= tb.h; q++) for (const e of [0, 1]) { const mx = bx + e + Math.round(tb.lean * (q / tb.h) ** 2 * 1.5); if (turf(mx, by - q)) ctx.dress.mark(mx, by - q); } }
+  }
   floor.clip = save;
   // fringe rows: the bases of the blades rooted in one 4 px row and one 16 px band, as sprites sorted at the row's foot. Only the
   // lowest FRINGE_C px of each blade are in the sprite (the rest stays in the floor, behind), so a body in the patch loses 3-6 px.

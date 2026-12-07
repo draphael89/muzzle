@@ -27,10 +27,12 @@ export function paintThreat(ctx) {
   }
   chalkX(ctx, F.chalk.x, F.chalk.y);
   // and beside the X the same notice as the barricade's, smaller, nailed to the trunk at its two top corners
-  { const map = ['.aaaaaaaa.', 'abbbbbbbbc', 'aaaaaaaaac', 'addd.dddac', 'aaaaaaaaac', 'adddddd.ac', 'aaaaaaaaac', 'aaaaaeeeac', 'aaaaaeaeac', 'aaaaaeeeac', '.cccccccc.'];
-    const lg = { a: ['paper', 6], b: ['soot', 2], c: ['paper', 4], d: ['paper', 3], e: ['soot', 3] }, x0 = F.chalk.x + 12, y0 = F.chalk.y - 7;
-    map.forEach((row, j) => [...row].forEach((c, i) => { if (c === '.') return; const x = x0 + i, y = y0 + j, k = y * w + x; if (!m.core[k]) return; floor.set(lg[c][0], lg[c][1], { n: N_SOUTH, z: floor.z[k], em: 0, part: PART.PAPER }).px(x, y); }));
-    for (const x of [x0 + 1, x0 + 8]) floor.set('iron', 2, { n: N_SOUTH, z: floor.z[(y0 + 1) * w + x], em: 0, part: PART.METAL }).px(x, y0 + 1); }
+  // weathered: rain-greyed (paper 5 and 4, a stain running down from the left nail), hung a little crooked off its two nails (the
+  // lower half slips a pixel left), the bottom right corner torn away, a shadow under its foot where it stands off the bark
+  { const map = ['aaaaaaaaa.', 'bbbbbbbbbc', 'aaaaaaaaac', 'sdd.dddaac', 'saaaaaaaac', 'sddddd.aac', 'saaaaaaaac', 'aaaaaeeeac', 'aaaaeeeeac', 'aaaaaeeec.', 'cccccccc..', 'kkkkkkkk..'];
+    const lg = { a: ['paper', 5], b: ['soot', 2], c: ['paper', 4], d: ['paper', 3], e: ['soot', 3], s: ['paper', 4], k: ['bark', 1] }, x0 = F.chalk.x + 13, y0 = F.chalk.y - 4;
+    map.forEach((row, j) => [...row].forEach((c, i) => { if (c === '.') return; const x = x0 + i - (j >= 6 ? 1 : 0), y = y0 + j, k = y * w + x; if (!m.core[k]) return; floor.set(lg[c][0], lg[c][1], { n: N_SOUTH, z: floor.z[k], em: 0, part: c === 'k' ? PART.PROP : PART.PAPER }).px(x, y); }));
+    for (const x of [x0 + 1, x0 + 7]) floor.set('iron', 2, { n: N_SOUTH, z: floor.z[(y0 + 1) * w + x], em: 0, part: PART.METAL }).px(x, y0 + 1).px(x, y0 + 2); }
   door(ctx, F.door.x, F.door.y);
   sapling(ctx, F.sapling.x, F.sapling.y);
   S.push({ id: 'woodpile', kind: 'woodpile', buf: woodpile(seed), gx: F.woodpile.x, gy: F.woodpile.y });
@@ -41,10 +43,18 @@ export function paintThreat(ctx) {
 
 /** two chalk strokes, 2 px thick, on the trunk's face (mist 6: pale, under Bram's white); only where the trunk is */
 function chalkX(ctx, cx, cy) {
+  // drawn by a hand, not ruled: the first stroke long and leaning, the second shorter and steeper, crossing off centre; the chalk
+  // thins as it runs out, skips the bark's grooves (darker floor steps), and is paler on the ridges it rubbed hardest
   const { floor, m, w } = ctx;
-  for (let q = 0; q < 14; q++) for (const [dx, dir] of [[-7, 1], [7, -1]]) {
-    const x = cx + dx + dir * q - (dir < 0 ? 1 : 0), y = cy - 7 + q, wob = q > 9 && dir > 0 ? 1 : 0; // the hand's stroke drifts as it ends
-    for (const X of [x, x + dir]) { const i = y * w + X + wob; if (!m.core[i]) continue; floor.set('mist', q === 0 || q === 13 ? 5 : 6, { n: nid(0, 0.95, 0.2), z: floor.z[i], em: 0, part: PART.PAPER }).px(X + wob, y); }
+  const strokes = [[cx - 8, cy - 8, cx + 6, cy + 6, [2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 1, 1, 1]], [cx + 6, cy - 7, cx - 4, cy + 7, [2, 2, 2, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1]]];
+  for (const [x0, y0, x1, y1, th] of strokes) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let q = 0; q <= n; q++) {
+      const x = Math.round(x0 + ((x1 - x0) * q) / n), y = Math.round(y0 + ((y1 - y0) * q) / n), t = th[Math.min(q, th.length - 1)];
+      for (let k = 0; k < t; k++) { const X = x + k, i = y * w + X; if (!m.core[i]) continue; const groove = floor.step[i] <= 2;
+        if (groove && q > 1 && q < n - 1 && k === 0 && t === 1) continue; // a skip where the stick jumped a groove
+        floor.set('mist', groove || q === 0 || q === n ? 5 : 6, { n: nid(0, 0.95, 0.2), z: floor.z[i], em: 0, part: PART.PAPER }).px(X, y); }
+    }
   }
 }
 
