@@ -158,7 +158,7 @@ export function killEnemy(sim, ei, dir, hand) {
 function thrown(sim, e, feel, dir) {
   const K = sim.C.feel.hits.kill, p = sim.player, blast = feel === 'blast' || feel === 'detonation';
   if (K.flash > e.flash) e.flash = K.flash;
-  if (!e.fixed) setKnock(e, feel === 'detonation' ? datan2(e.y - p.y, e.x - p.x) : dir, blast ? K.blastKnock : K.shotKnock, blast ? K.blastKnockT : K.shotKnockT);
+  if (!e.fixed && feel !== 'burn') setKnock(e, feel === 'detonation' ? datan2(e.y - p.y, e.x - p.x) : dir, blast ? K.blastKnock : K.shotKnock, blast ? K.blastKnockT : K.shotKnockT); // fire has no direction: what burns to death falls where it stood
   return blast ? K.farStop : 0;
 }
 /**

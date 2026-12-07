@@ -1611,6 +1611,13 @@ function thrownCheck(fault) {
     need(died, 'the shot never killed'); const d = e.x - x0; need(d >= K.shotKnock * 0.8 && d <= K.shotKnock + 1.5, `a body killed by a shot went ${d.toFixed(1)} px along it, not about ${K.shotKnock}`);
     out.push(`a shot ${K.shotKnock} px`);
   }
+  { // fire kills: it has no direction, the body falls where it stood
+    const r = openRoom(); fillMat(r, 32, 32, 480, 256, MAT.GRASS); const sim = mk(f.over, { room: r }), p = sim.player, ei = sim.spawn('surveyor', p.x + 90, p.y), e = sim.enemies[ei]; sim.C.surveyor.speed = 0; e.hp = 1; const x0 = e.x, y0 = e.y; let died = false;
+    lightDisc(sim, e.x, e.y, 30);
+    for (let k = 1; k <= 400 && !died; k++) for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) if (q.type === 'enemy_die' && q.id === ei) died = true;
+    need(died, 'the fire never killed'); for (let k = 0; k < 40; k++) sim.step(I(sim, { ax: 0, ay: 0 }));
+    need(Math.abs(e.x - x0) <= 1.5 && Math.abs(e.y - y0) <= 1.5, `a body killed by fire went ${(e.x - x0).toFixed(1)}, ${(e.y - y0).toFixed(1)} px: fire has no direction`); out.push('fire none');
+  }
   return out.join(', ');
 }
 group('thrown', thrownCheck, [

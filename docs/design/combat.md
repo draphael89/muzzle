@@ -295,7 +295,8 @@ add; a new stop may begin at most every 4 ticks. Knockback begins after the stop
 | parry | 4, world 1 | .22 | none | 3 |
 | kill by Bram's own hand | 5 | .28 | 28 over 8 | 4 |
 | kill by a blast (powder, a cloud, a tank) | 3 on the body | as the blast | 44 over 14, out of the blast | 4 |
-| kill by a shot (pellet, slug) or fire | none | as the hit | 18 over 8, along the hit | 4 |
+| kill by a shot (pellet, slug) | none | as the hit | 18 over 8, along the shot | 4 |
+| kill by fire | none | as the hit | none: it falls where it stood | 4 |
 
 Every kill throws the body. Until 7 December a body killed by anything but Bram's own hand dropped where it stood,
 under the blast that killed it, and three blind strips of a blast kill could not say who had died. A body at the centre
