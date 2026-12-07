@@ -8,10 +8,12 @@ import { masks } from './rooms.js';
 import { TILE, CELL, SOLID, MAT } from '../../world/room.js';
 import { curve } from '../../world/rooms/shapes.js';
 import { longestStair } from './stair.js';
+import { noticeScrap } from './props.js';
+import { surveyLine } from '../../world/rooms/hollow.js';
 
 const C = (ramp, step) => RAMP_LCH[ramp][step][1], Lof = (ramp, step) => RAMP_LCH[ramp][step][0];
 const FORBIDDEN = ['danger', 'gold', 'scarf', 'blaze'].map((n) => R[n]);
-const bufsOf = (P) => [P.floor, P.floorAlt.cut, P.floorAlt.ash, P.floorAlt.bloom, ...P.sprites.flatMap((s) => (s.buf ? [s.buf] : s.anim.cels)), ...P.canopy.map((c) => c.buf)];
+const bufsOf = (P) => [P.floor, P.floorAlt.cut, P.floorAlt.ash, P.floorAlt.bloom, ...P.sprites.flatMap((s) => (s.buf ? [s.buf] : s.anim.cels)), ...P.sprites.flatMap((s) => (s.states ? [s.states.torn, s.states.open] : [])), ...P.canopy.map((c) => c.buf)];
 
 /** FNV over every channel of every Buf plus the plain data: two paints of one (room, seed) must match */
 export function digest(P) {
@@ -112,6 +114,7 @@ export function checks(room, P) {
   // 11. fringe hides the lowest 4-6 px of a body standing in the patch
   { const res = []; for (const [ax, ay] of [[372, 270], [392, 286], [412, 298], [384, 302], [402, 264]]) res.push(hiddenRows(P, ax, ay)); const lo = Math.min(...res), hi = Math.max(...res);
     add('fringe hides 4-6 px of a body in the patch', lo >= 3 && hi <= 7 && res.filter((v) => v >= 4 && v <= 6).length >= 3, `hidden rows ${res.join(', ')}`); }
+  hollowThreatChecks(room, P, m, add);
   return out;
 }
 
@@ -158,6 +161,43 @@ function timberChecks(room, P, m, add) {
   //     measured between the 10th and 90th percentile, so a bend or the fork alone cannot pass it
   { const ws = trackWidths(room, P, m).map((t) => t.wd).sort((a, b) => a - b), lo = ws[Math.floor(ws.length * 0.1)], hi = ws[Math.floor(ws.length * 0.9)];
     add('lane width varies >= 40% along its length', ws.length >= 20 && hi >= 1.4 * lo, `${ws.length} samples, p10 ${lo} px, p90 ${hi} px (x${(hi / lo).toFixed(2)}); full range ${ws[0]}-${ws[ws.length - 1]}`); }
+}
+
+/** the Hollow under threat: the barricade's states, the notices' paper, the survey line, and the ground the lesson and the crew need */
+function hollowThreatChecks(room, P, m, add) {
+  const w = P.w, F = P.floor, f = room.features;
+  // 21. the barricade's three states share anchor and size, and each differs from the others by at least 60 px
+  { const s = P.sprites.find((q) => q.id === 'barricade'), st = s && s.states, names = ['shut', 'torn', 'open'];
+    if (!st || !names.every((k) => st[k])) add('barricade states: same anchor and size, each >= 60 px from the others', false, 'no states');
+    else { const same = names.every((k) => st[k].w === st.shut.w && st[k].h === st.shut.h && st[k].ox === st.shut.ox && st[k].oy === st.shut.oy) && s.buf === st.shut;
+      const diff = (a, b) => { let n = 0; for (let i = 0; i < a.ramp.length; i++) if (a.ramp[i] !== b.ramp[i] || (a.ramp[i] && a.step[i] !== b.step[i])) n++; return n; };
+      const d = [diff(st.shut, st.torn), diff(st.torn, st.open), diff(st.shut, st.open)];
+      add('barricade states: same anchor and size, each >= 60 px from the others', same && Math.min(...d) >= 60, `${same ? 'one anchor and size' : 'anchor or size differs'}; shut/torn ${d[0]}, torn/open ${d[1]}, shut/open ${d[2]} px`); } }
+  // 22. paper and chalk under Bram's shaded white: the notices (every state, the scrap), the trunk's X, the cord
+  { const top = Lof(R.blaze, 4) - 0.005, LIGHT = [R.mist, R.canvas, R.paper]; let mx = 0, who = '';
+    const look = (b, id) => { for (let i = 0; i < b.ramp.length; i++) if (LIGHT.includes(b.ramp[i])) { const L = Lof(b.ramp[i], b.step[i]); if (L > mx) { mx = L; who = id; } } };
+    for (const s of P.sprites) { for (const b of s.anim ? s.anim.cels : [s.buf]) look(b, s.id); if (s.states) for (const k of Object.keys(s.states)) look(s.states[k], s.id + '.' + k); }
+    look(F, 'floor'); look(noticeScrap(), 'noticeScrap');
+    add("notices and chalk under Bram's white", mx <= top && mx > 0, `brightest ${mx.toFixed(3)} (${who}); limit ${top.toFixed(3)}`); }
+  // 25. the states and the scrap (the scrap is not in the painted room): no reserved ramp, lone pixels under 4% of their solid pixels
+  { const s = P.sprites.find((q) => q.id === 'barricade'), list = [...Object.entries(s?.states || {}), ['scrap', noticeScrap()]]; let bad = 0, worst = 0, wn = '';
+    for (const [k, b] of list) { let solid = 0, lone = 0; const same = (i, j) => b.ramp[j] === b.ramp[i] && b.step[j] === b.step[i];
+      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const i = y * b.w + x; if (!b.ramp[i]) continue; solid++; if (FORBIDDEN.includes(b.ramp[i])) bad++;
+        const nb = [x > 0 && i - 1, x < b.w - 1 && i + 1, y > 0 && i - b.w, y < b.h - 1 && i + b.w].filter((j) => j !== false); if (!nb.some((j) => same(i, j))) lone++; }
+      const pct = (100 * lone) / (solid || 1); if (pct > worst) { worst = pct; wn = k; } }
+    add('barricade states and scrap: no reserved ramp, lone pixels < 4%', bad === 0 && worst < 4, `${bad} reserved; worst lone ${worst.toFixed(1)}% (${wn})`); }
+  // 23. the survey line is dead straight: every stake foot within 1.5 px of the line from the barricade to the oak, the last at the roots
+  { const L = surveyLine(f), [ax, ay] = L[0], [bx, by] = L[L.length - 1], len = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2), st = P.sprites.filter((q) => q.kind === 'stake');
+    const off = st.map((q) => Math.abs((q.gx - ax) * (by - ay) - (q.gy - ay) * (bx - ax)) / len), worst = Math.max(...off);
+    let near = 99; for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) if (m.oak[(by + dy) * w + bx + dx]) near = Math.min(near, Math.sqrt(dx * dx + dy * dy));
+    add('survey line: stakes dead straight, the last at the oak', st.length >= 5 && worst <= 1.5 && near <= 6, `${st.length} stakes, worst ${worst.toFixed(2)} px off the line; last stake ${near.toFixed(1)} px from the roots`); }
+  // 24. the new things keep off the lesson's ground and the crew's entry: no foot in the lane mouth (474..516, 60..86), none within 24 px
+  //     of the dummy (416,168) or the pitcher (488,232), and nothing that stops a body (stake, woodpile) on the hearth
+  { const NEW = ['stake', 'woodpile', 'washing', 'kettle', 'sapling'], bad = [];
+    for (const q of P.sprites) { if (!NEW.includes(q.kind)) continue; const x = q.gx, y = q.gy;
+      if (x >= 474 && x <= 516 && y >= 60 && y <= 86) bad.push(q.id + ' in the lane mouth'); for (const [px, py, nm] of [[416, 168, 'dummy'], [488, 232, 'pitcher']]) if ((x - px) ** 2 + (y - py) ** 2 < 24 * 24) bad.push(`${q.id} by the ${nm}`);
+      if ((q.kind === 'stake' || q.kind === 'woodpile') && m.hearth[Math.round(y) * w + Math.round(x)]) bad.push(q.id + ' on the hearth'); }
+    add("new props clear of the lesson's ground and the crew's entry", bad.length === 0, bad.length ? bad.join(', ') : `${P.sprites.filter((q) => NEW.includes(q.kind)).length} props clear`); }
 }
 
 /** the longest staircase on the floor's tone boundaries (see stair.js) */

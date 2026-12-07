@@ -1,6 +1,7 @@
 // Props of the Hollow: the campfire (ring, pit, flames), the Run Stump and its ledger, the sitting log, the pitch barrel, the lantern,
 // the Authority's barricade and its survey stake. Each draw returns a Buf anchored at its ground point. Memoised by key.
 import { Buf, PART, N_UP, N_SOUTH, N_BILL, nid, rng, seedOf, fromMap, leg, stampAt, hash, dsin, dcos, despeckle } from './kit.js';
+import { R } from '../palette.js';
 
 const memo = new Map();
 const once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
@@ -185,8 +186,34 @@ export function lantern() {
 }
 
 // ---------------------------------------------------------------- the Authority's barricade
-export function barricade(seed, w = 68) {
-  return once('barricade' + seed + w, () => {
+// Three states on one anchor and one size: shut (the notice nailed on), torn (the notice ripped away: two nails, a pinned corner curling,
+// the cleaner wood where it hung), open (the crew has come through: the middle planks broken inward and hanging, a 24 px gap with the
+// lane showing through it, splinters on the ground). barricade() is the shut picture; barricadeStates() all three.
+// The notice: a pale official sheet about 14 x 18, a dark heading bar, three lines of grey "text", the Authority's round stamp; soot is
+// the ramp the barricade's lettering used. noticeScrap() is the torn sheet on its own, for the effects layer to throw.
+const SHEET = [
+  '.aaaaaaaaaaaa.',
+  'abbbbbbbbbbbbc',
+  'abbbbbbbbbbbbc',
+  'aaaaaaaaaaaaac',
+  'aaaaaaaaaaaaac',
+  'addd.dddd.ddac',
+  'aaaaaaaaaaaaac',
+  'adddddd.dddaac',
+  'aaaaaaaaaaaaac',
+  'addd.ddddddaac',
+  'aaaaaaaaaaaaac',
+  'aaaaaaaaeeeaac',
+  'aaaaaaaeaaaeac',
+  'adddaaaeafaeac',
+  'aaaaaaaeaaaeac',
+  'aaaaaaaaeeeaac',
+  'aaaaaaaaaaaaac',
+  '.cccccccccccc.',
+];
+const SHEET_LEG = { a: 'paper 6', b: 'soot 2', c: 'paper 4', d: 'paper 3', e: 'soot 3', f: 'soot 3' };
+export function barricadeStates(seed, w = 68) {
+  return once('barricade-states' + seed + w, () => {
     const r = rng(seedOf(seed, 'barricade')), H = 34, b = new Buf(w + 4, H + 4, (w + 4) >> 1, H + 1), foot = H + 1;
     const plankOf = (x0, x1, yA, yB, th, ramp = 'wood') => { // a plank from (x0, yA) to (x1, yB), th px thick, warped and chipped so no edge runs straight
       const n = x1 - x0; let jog = 0, nextJog = r.int(9, 15);
@@ -206,27 +233,53 @@ export function barricade(seed, w = 68) {
     plankOf(3, w - 1, foot - 16, foot - 14, 5);
     plankOf(5, w - 3, foot - 24, foot - 8, 4); // the brace
     plankOf(3, w - 1, foot - 7, foot - 6, 4);
-    // nails
+    // nails at the plank ends
     for (const [x, y] of [[4, foot - 25], [w - 3, foot - 26], [4, foot - 15], [w - 3, foot - 13], [4, foot - 6], [w - 3, foot - 5]]) b.set('iron', 2, { n: N_SOUTH, z: foot - y, em: 0, part: PART.METAL }).px(x, y);
-    // the notice: SITE 04 / AUTHORIZED CLEARING ONLY, suggested with a few pixels
-    const nx = (w >> 1) - 12, ny = foot - 30;
-    const sign = [
-      'aaaaaaaaaaaaaaaaaaaaaaaaa',
-      'abbbbbbbbbbbbbbbbbbbbbbba',
-      'abddbdbdddbddbbbddbdbdbba',
-      'abdbbdbbdbbdbbbbdbdbdbdba',
-      'abbdbdbbdbbddbbbdbdbdddba',
-      'abddbdbbdbbddbbbbddbbbdba',
-      'abbbbbbbbbbbbbbbbbbbbbbba',
-      'abcbcbccbccbcbbccbcbccbba',
-      'abbbbbbbbbbbbbbbbbbbbbbba',
-      'abccbcbcbbcccbbcbcbbcbbba',
-      'acbbbbbbbbbbbbbbbbbbbbbca',
-      'aaaaaaaaaaaaaaaaaaaaaaaaa',
+    despeckle(b, (i) => b.part[i] === PART.METAL);
+    const cx = b.ox, nx = cx - 7, ny = foot - 29, nails = [[nx + 1, ny + 1], [nx + 12, ny + 1]];
+    const nail = (o, x, y) => o.set('iron', 2, { n: N_SOUTH, z: foot - y + 1, em: 0, part: PART.METAL }).px(x, y);
+    const paperZ = (o) => { for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const i = y * o.w + x; if (o.ramp[i] && o.part[i] === PART.PAPER) o.z[i] = foot - y + 1; } };
+    // shut: the sheet nailed over the top two planks
+    const shut = b.clone(); stampAt(shut, SHEET, leg(SHEET_LEG, { n: N_SOUTH, z: 24, em: 0, part: PART.PAPER }), nx, ny); paperZ(shut); for (const [x, y] of nails) nail(shut, x, y);
+    // torn: the wood where the sheet hung a shade cleaner, both nails left, the top-left corner still pinned and curling forward
+    const torn = b.clone();
+    for (let y = ny + 1; y < ny + 17; y++) for (let x = nx + 1; x < nx + 13; x++) { const i = y * torn.w + x; if (torn.ramp[i] === R.wood && torn.step[i] >= 3 && torn.step[i] <= 5 && hash(x, y, 5) < 0.85) torn.step[i] += 1; }
+    stampAt(torn, ['aaaaaab', 'aaaaab.', 'aaaab..', 'aacb...', 'acb....', 'cb.....'], leg({ a: 'paper 6', b: 'paper 4', c: 'paper 3' }, { n: N_SOUTH, z: 24, em: 0, part: PART.PAPER }), nx, ny);
+    stampAt(torn, ['aab', '.ab', '..b'], leg({ a: 'paper 6', b: 'paper 4' }, { n: N_SOUTH, z: 24, em: 0, part: PART.PAPER }), nx + 10, ny);
+    paperZ(torn); for (const [x, y] of nails) nail(torn, x, y);
+    // open: the planks broken through between cx-12 and cx+12, their ends hanging inward, pale where they split, splinters at the foot
+    const open = torn.clone(), g0 = cx - 12, g1 = cx + 12;
+    for (let y = 0; y < foot - 1; y++) for (let x = g0; x <= g1; x++) open.ramp[y * open.w + x] = 0;
+    for (let y = 0; y < open.h; y++) for (const [x, d] of [[g0 - 1, -1], [g1 + 1, 1]]) { const i = y * open.w + x; if (!open.ramp[i] || open.part[i] !== PART.PROP) continue; const ln = hash(y, x, 9) < 0.5 ? 1 : 2; for (let q = 0; q < ln; q++) { const j = i - d * q; open.ramp[j] = 0; } for (const k of [i - d * ln, i - d * (ln + 1)]) if (open.ramp[k] && open.part[k] === PART.PROP) open.step[k] = 6; }
+    const stub = (x0, y0, x1, y1, th) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let q = 0; q <= n; q++) { const x = Math.round(x0 + ((x1 - x0) * q) / n), y = Math.round(y0 + ((y1 - y0) * q) / n); for (let k = 0; k < th; k++) open.set('wood', q >= n - 1 ? 6 : k === 0 ? 6 : k === th - 1 ? 3 : 5, { n: N_SOUTH, z: foot - y - k, em: 0, part: PART.PROP }).px(x + k, y); } };
+    stub(g0 - 4, foot - 27, g0 + 3, foot - 16, 4); // the top plank's left end, hanging
+    stub(g1 - 2, foot - 16, g1 - 7, foot - 7, 4); // the middle plank's right end
+    stub(g0 - 2, foot - 7, g0 + 4, foot - 2, 3); // the bottom plank, kicked in
+    for (const [x, y, l] of [[g0 + 6, foot, 3], [g0 + 12, foot - 1, 2], [g1 - 7, foot, 4], [g1 - 2, foot - 1, 2], [cx - 1, foot, 2]]) for (let q = 0; q < l; q++) open.set('wood', 5, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(x + q, y);
+    return { shut, torn, open };
+  });
+}
+export function barricade(seed, w = 68) { return barricadeStates(seed, w).shut; }
+/** the torn notice on its own, about 12 x 14, its bottom edge ragged where it ripped; anchored at its centre */
+export function noticeScrap() {
+  return once('notice-scrap', () => {
+    const map = [
+      '.aaaaaaaaaa.',
+      'abbbbbbbbbbc',
+      'aaaaaaaaaaac',
+      'add.ddddd.ac',
+      'aaaaaaaaaaac',
+      'adddd.dddaac',
+      'aaaaaaaaaaac',
+      'add.dddddaac',
+      'aaaaaaeeeaac',
+      'aaaaaeeeeeac',
+      'aaaaaaeeeaac',
+      'aaaaaaaaaaa.',
+      '.aaa.aaaaa..',
+      '..a...aa....',
     ];
-    stampAt(b, sign, leg({ a: 'patina 3', b: 'paper 6', c: 'paper 4', d: 'soot 3' }, { n: N_SOUTH, z: 24, em: 0, part: PART.PAPER }), nx, ny);
-    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const i = y * b.w + x; if (b.ramp[i] && b.part[i] === PART.PAPER) b.z[i] = foot - y; }
-    return despeckle(b, (i) => b.part[i] === PART.METAL || b.part[i] === PART.PAPER); // nails and the sign stay as placed
+    const b = new Buf(12, 14, 6, 7); stampAt(b, map, leg(SHEET_LEG, { n: N_SOUTH, z: 0, em: 0, part: PART.PAPER }), 0, 0); return b;
   });
 }
 
@@ -247,4 +300,4 @@ export function surveyStake() {
   });
 }
 
-export const PROPS = { flame, fireRing, firePit, runStump, sitLog, pitchBarrel, lantern, barricade, surveyStake };
+export const PROPS = { flame, fireRing, firePit, runStump, sitLog, pitchBarrel, lantern, barricade, barricadeStates, noticeScrap, surveyStake };

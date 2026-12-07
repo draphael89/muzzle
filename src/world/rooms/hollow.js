@@ -56,8 +56,24 @@ export const FEATURES = Object.freeze({
   stump: { x: 160, y: 150, r: 13 },
   log: { x: 176, y: 204, len: 34 },
   barrel: { x: 449, y: 298 },
-  stake: { x: 357, y: 120 },
+  stake: { x: 360, y: 122 }, // the survey line's fifth stake (the props list's 'stake')
+  // the Authority has been in: a dead-straight survey line from the barricade's west end to the oak's south-east root, the trunk
+  // chalked with an X above the title's line, a sapling cut where the line meets the north-east hedge
+  survey: { a: [454, 60], b: [336, 138], n: 6 },
+  chalk: { x: 233, y: 75 }, // centre of the X on the trunk's face
+  sapling: { x: 404, y: 66 }, // on the line, under the north-east hedge: they cleared the way for it
+  // home: a round door between the south-west root and the knuckle, a woodpile under a lean-to, a washing line, a kettle by the fire
+  door: { x: 193, y: 96 }, // the door's centre at its foot (the step)
+  woodpile: { x: 124, y: 180 },
+  washing: { a: [256, 152], b: [310, 146] },
+  kettle: { x: 190, y: 189 },
 });
+
+/** the survey stakes, a toward b, evenly spaced: a surveyor's line, dead straight (b, the last, at the oak's roots) */
+export function surveyLine(f = FEATURES) {
+  const { a, b, n } = f.survey, o = []; for (let k = 0; k < n; k++) { const t = k / (n - 1); o.push([Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t)]); }
+  return o;
+}
 
 const cache = new WeakMap();
 /** The wandering polygons, computed once per feature object. */
@@ -111,6 +127,8 @@ export function hollow() {
   const low = (x, y) => fillTiles(r, Math.floor(x / TILE), Math.floor(y / TILE), 1, 1, SOLID.LOW);
   const F = FEATURES; low(F.fire.x, F.fire.y); low(F.stump.x, F.stump.y); low(F.barrel.x, F.barrel.y);
   low(F.log.x - 10, F.log.y); low(F.log.x + 10, F.log.y);
+  for (const [x, y] of surveyLine(F)) low(x, y); // a body walks round a stake
+  low(F.woodpile.x, F.woodpile.y);
   // floor material per 4 px cell, read at the cell centre
   for (let cy = 0; cy < r.ch; cy++) for (let cx = 0; cx < r.cw; cx++) {
     const i = (cy * CELL + 2) * w + cx * CELL + 2;

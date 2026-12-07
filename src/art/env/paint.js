@@ -1,5 +1,6 @@
 // paintRoom(room, seed) -> Painted. Composes the Briar Hollow from the kit. DOM-free, deterministic in (room, seed).
-// Order of paint: ground, grass body, water, hedges, oak, ground dressing, drifts, props, canopy, light data, alternates, sort.
+// Order of paint: ground, grass body, water, hedges, oak, ground dressing, drifts, props, the threat and the home (hollow-threat.js), canopy,
+// light data, alternates, sort.
 import { Buf, PART, field, seedOf, dressTracker, LEAF, smooth, clamp, distTo, vnoise } from './kit.js';
 import { masks } from './rooms.js';
 import { paintGround, dressGround } from './ground.js';
@@ -7,7 +8,8 @@ import { paintWater } from './water.js';
 import { paintHedges } from './hedge.js';
 import { paintOak, paintCanopy } from './trees.js';
 import { paintGrass, grassAlts, paintDrifts } from './flora.js';
-import { flame, fireRing, firePit, runStump, sitLog, pitchBarrel, lantern, barricade, surveyStake } from './props.js';
+import { flame, fireRing, firePit, runStump, sitLog, pitchBarrel, lantern, barricadeStates } from './props.js';
+import { paintThreat } from './hollow-threat.js';
 import { inPoly } from '../../world/rooms/shapes.js';
 import { paintTimberline } from './paint-timberline.js';
 
@@ -31,6 +33,7 @@ export function paintRoom(room, seed = 1) {
   dressGround(ctx);
   paintDrifts(ctx);
   placeProps(ctx);
+  paintThreat(ctx);
   paintCanopy(ctx);
   lightData(ctx);
   const floorAlt = grassAlts(ctx);
@@ -51,9 +54,8 @@ function placeProps(ctx) {
   S.push({ id: 'run-stump', kind: 'stump', buf: runStump(seed), gx: F.stump.x, gy: F.stump.y + 4 });
   S.push({ id: 'log', kind: 'log', buf: sitLog(seed, F.log.len), gx: F.log.x, gy: F.log.y });
   S.push({ id: 'barrel', kind: 'barrel', buf: pitchBarrel(seed), gx: F.barrel.x, gy: F.barrel.y });
-  S.push({ id: 'barricade', kind: 'barricade', buf: barricade(seed, F.barricade.w + 4), gx: F.barricade.x + F.barricade.w / 2, gy: F.barricade.y });
+  { const st = barricadeStates(seed, F.barricade.w + 4); S.push({ id: 'barricade', kind: 'barricade', buf: st.shut, states: st, gx: F.barricade.x + F.barricade.w / 2, gy: F.barricade.y }); } // states: the lead switches shut -> torn -> open
   S.push({ id: 'lantern', kind: 'lantern', buf: lantern(), gx: F.oak.lantern.x, gy: F.oak.lantern.y, z: F.oak.lantern.z, cast: false, blob: false });
-  S.push({ id: 'stake', kind: 'stake', anim: surveyStake(), gx: F.stake.x, gy: F.stake.y });
   for (const s of S) if (s.kind !== 'reeds' && s.kind !== 'fringe' && s.kind !== 'hedge' && s.kind !== 'barricade') { const b = s.buf || s.anim.cels[0]; dress.markBuf(b, s.gx, s.gy - (s.z || 0)); }
 }
 

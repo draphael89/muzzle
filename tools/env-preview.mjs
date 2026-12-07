@@ -133,6 +133,11 @@ const PLANTS = {
   'speckle-prop': (P) => { const s = P.sprites.find((q) => q.id === 'barrel'); const b = s.buf.clone(); for (let k = 0; k < 14; k++) b.set('petal', 7, { part: PART.PROP }).px(2 + (k % 4) * 3, 3 + Math.floor(k / 4) * 4); s.buf = b; },
   'fringe-gone': (P) => { P.sprites = P.sprites.filter((s) => s.kind !== 'fringe'); },
   'wall-off-tile': each((b) => { b.set('hedge', 3, { part: PART.WALL, z: 20, n: 0, em: 0 }).rect(220, 240, 80, 30); }),
+  'torn-is-shut': (P) => { const s = P.sprites.find((q) => q.id === 'barricade'); s.states = { ...s.states, torn: s.states.shut.clone() }; }, // a torn state nobody tore
+  'white-notice': (P) => { const s = P.sprites.find((q) => q.id === 'barricade'), b = s.states.shut.clone(); for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i] === R.paper && b.step[i] === 6) b.step[i] = 7; s.states = { ...s.states, shut: b }; s.buf = b; },
+  'gold-on-open': (P) => { const s = P.sprites.find((q) => q.id === 'barricade'), b = s.states.open.clone(); for (let i = 0; i < 40; i++) if (b.ramp[i + b.w * 20]) b.ramp[i + b.w * 20] = R.gold; s.states = { ...s.states, open: b }; },
+  'stake-off-line': (P) => { const s = P.sprites.find((q) => q.id === 'stake-h2'); s.gx += 6; },
+  'stake-in-lane-mouth': (P) => { const s = P.sprites.find((q) => q.id === 'stake-h0'); s.gx = 490; s.gy = 70; },
 };
 // the Timberline's planted faults: one per check of its own, plus the shared checks its coordinates differ for
 const TPLANTS = {
