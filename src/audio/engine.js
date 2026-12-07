@@ -105,7 +105,8 @@ export class Engine {
     N.punchComp = c.createDynamicsCompressor(); N.punchComp.threshold.value = -9; N.punchComp.knee.value = 4; N.punchComp.ratio.value = 6; N.punchComp.attack.value = 0.002; N.punchComp.release.value = 0.12; N.punchComp.connect(N.trim);
     N.punch = this.g(PUNCH); N.punch.connect(this.bq('lowpass', 1200, 0.707, this.bq('lowpass', 1200, 0.707, N.punchComp)));
     N.comp = c.createDynamicsCompressor(); N.comp.threshold.value = -14; N.comp.knee.value = 6; N.comp.ratio.value = 8; N.comp.attack.value = 0.002; N.comp.release.value = 0.15; N.comp.connect(N.trim);
-    N.dip = this.bq('lowpass', OPEN, 0.6, N.comp);
+    this.open = Math.min(OPEN, this.ctx.sampleRate / 2); // a device running at 24 kHz (a headset on a call) has a 12 kHz ceiling: asking for 20 kHz there logs a warning on every hurt
+    N.dip = this.bq('lowpass', this.open, 0.6, N.comp);
     // the band guard: low branch (LR4 at 1.2 kHz) + high branch (LR4 at 4.6 kHz), then a deep notch at the band's middle
     N.guardOut = this.bq('peaking', 2300, 0.8, N.dip, -18);
     const lo2 = this.bq('lowpass', 1200, 0.707, N.guardOut), lo1 = this.bq('lowpass', 1200, 0.707, lo2);
@@ -210,7 +211,7 @@ export class Engine {
   /** the parry: everything else down 6 dB for ~150 ms */
   duckFor(t, g, hold) { const P = this.nodes.duck.gain; P.cancelScheduledValues(t); P.setTargetAtTime(g, t, 0.003); P.setTargetAtTime(1, t + hold, 0.03); }
   /** Bram hurt: a 300 ms low-pass dip on everything but the parry */
-  dipFor(t, hold) { const F = this.nodes.dip.frequency; F.cancelScheduledValues(t); F.setTargetAtTime(500, t, 0.01); F.setTargetAtTime(OPEN, t + hold, 0.08); }
+  dipFor(t, hold) { const F = this.nodes.dip.frequency; F.cancelScheduledValues(t); F.setTargetAtTime(500, t, 0.01); F.setTargetAtTime(this.open, t + hold, 0.08); }
   /** a hit-stop: the room tail drops while the world holds, so tails do not smear across the stop */
   freeze(t, s) { const P = this.nodes.roomGain.gain; P.cancelScheduledValues(t); P.setTargetAtTime(0.25, t, 0.01); P.setTargetAtTime(0.7, t + s, 0.05); }
   /** the grass-fire bed follows the number of burning cells */

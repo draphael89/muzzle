@@ -14,6 +14,8 @@ const FUR = { bulwark: R.hide, intern: R.dun, bailiff: R.fawn };
 const TALL = { surveyor: 44, bulwark: 34, bailiff: 36, intern: 30, dummy: 32, pitcher: 28 };
 const G_ = 0.22;
 
+const REST_SHADE = -2; // a scrap at rest is two steps darker than it flew: the floor keeps what happened without competing with the fight (outside read, juice pass)
+
 export class Kill {
   constructor() {
     this.pops = new Pool(KILL.pops, 'x y');
@@ -57,7 +59,7 @@ export class Kill {
     const S = this.scraps;
     for (let i = 0; i < S.n; i++) {
       if (S.life[i] <= 0) continue; const set = SETS[S.set[i] | 0], flip = S.flip[i] > 0, ramp = S.ramp[i] | 0, x = S.x[i], y = S.y[i];
-      if (S.rest[i]) { G.cel(set[set.length - 1], x, y, flip, 0, ramp); continue; }
+      if (S.rest[i]) { G.cel(set[set.length - 1], x, y, flip, (S.set[i] | 0) === K.SCUFF ? 0 : REST_SHADE, ramp); continue; }
       const c = set[(S.ph[i] | 0) % (set.length - 1)], z = S.z[i];
       for (let q = 0; q < c.n; q++) { const n = P.n; if (n >= P.cap) break; P.n = n + 1; P.x[n] = Math.floor(flip ? x - c.x[q] : x + c.x[q]); P.y[n] = Math.floor(y); P.z[n] = Math.max(0, Math.round(z - c.y[q])); P.size[n] = 1; P.ramp[n] = ramp || c.ramp[q]; P.step[n] = c.step[q]; P.em[n] = 0; }
     }

@@ -210,7 +210,7 @@ export class Ranks {
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const i = cy * cw + cx; if (st[i] !== OIL) continue; const h = cellHash(i); G.cel(BLOT[h & 3], cx * 4 - 1 + ((h >>> 4) & 1), cy * 4 - 1 + ((h >>> 6) & 1), ((h >>> 8) & 1) === 1); }
     }
     const D = this.drops; for (let i = 0; i < D.n; i++) if (D.life[i] > 0 && D.rest[i]) G.cel(D.t[i] < D.life[i] - 60 ? BLOT[i & 3] : DROP[2], D.x[i], D.y[i], D.k[i] > 0); // a blot that shrinks to its 4 px heart for its last second, then drops out whole
-    const H = this.shards; for (let i = 0; i < H.n; i++) if (H.life[i] > 0 && H.rest[i]) { const s = SHARD[H.k[i] | 0]; G.cel(s[s.length - 1], H.x[i], H.y[i], H.flip[i] > 0); }
+    const H = this.shards; for (let i = 0; i < H.n; i++) if (H.life[i] > 0 && H.rest[i]) { const s = SHARD[H.k[i] | 0]; G.cel(s[s.length - 1], H.x[i], H.y[i], H.flip[i] > 0, -2); } // at rest two steps darker, like a kill's scraps
     const C = this.clods; for (let i = 0; i < C.n; i++) if (C.life[i] > 0 && C.rest[i]) G.cel(CLOD[CLOD.length - 1], C.x[i], C.y[i], C.flip[i] > 0);
   }
 
@@ -228,10 +228,10 @@ export class Ranks {
       G.line(x + dcos(a1) * r0, y + dsin(a1) * r0, x + dcos(a1) * R, y + dsin(a1) * R, 4, 3, march);
     }
     const L = this.slams;
-    for (let i = 0; i < L.n; i++) { // the landing: the whole sector in hard pale paper on tick 0, its outer half on tick 1
+    for (let i = 0; i < L.n; i++) { // the landing: the sector's outer half in hard pale paper on tick 0, its rim on tick 1
       if (L.life[i] <= 0) continue; const t = (sim.tick | 0) - L.tk[i], R = L.R[i] + hurtR, h = L.half[i]; // by the sim's clock: the flash is 2 ticks even through hitstop
       if (t > 1) continue;
-      G.set('paper', t === 0 ? 7 : 6, t === 0 ? 120 : 60).sector(L.x[i], L.y[i], R, L.face[i] - h, 2 * h, t === 0 ? 0 : Math.round(R * 0.55));
+      G.set('paper', t === 0 ? 7 : 6, t === 0 ? 120 : 60).sector(L.x[i], L.y[i], R, L.face[i] - h, 2 * h, Math.round(R * (t === 0 ? 0.45 : 0.75))); // a band that runs outward, not the whole wedge: a filled wedge lay flat as a UI cone and swallowed Bram's white flash (outside read, juice pass)
     }
     const U = this.dust;
     for (let i = 0; i < U.n; i++) {

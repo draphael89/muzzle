@@ -59,7 +59,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     else { const moving = p.vx * p.vx + p.vy * p.vy > 0.04, name = moving ? 'run' : 'idle'; if (h.clip !== name) idleT = 0; idleT++; clip = name; t = idleT; }
     h.clip = clip; h.cel = celAt(ART.bram.clips[clip], t < 1 ? 1 : t); h.facing = ART.bram.facingOf(aim);
     h.aim = aim; h.kick = kickT < KICK.length && clip !== 'roll' ? KICK[kickT] : 0;
-    h.flash = hurtT < 3 ? 1 : p.immune > 0 && !p.dead && ((sim.tick >> 1) & 1) ? 0.6 : 0; // white for three real ticks (the freeze used to hold it for fifteen), then he blinks for as long as he cannot be hurt
+    h.flash = hurtT < 3 ? 1 : p.immune > 0 && !p.dead && (((sim.tick / 3) | 0) & 1) ? 0.85 : 0; // white for three real ticks (the freeze used to hold it for fifteen), then he blinks three ticks on, three off, for as long as he cannot be hurt (at 0.6 every two ticks an outside read saw no blink)
   }
 
   function showFoes() {
