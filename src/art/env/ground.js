@@ -89,7 +89,55 @@ export function paintGround(ctx) {
     } else floor.set('turf', plan[i], { n: N_UP, z: 0, em: 0, part: PART.FLOOR });
     floor.px(x, y);
   }
+  meadowGrain(ctx);
   void R; void hash;
+}
+
+// blade clumps seen from above: grass that stands a little longer (darker) or lies a little flatter (paler) than the mown turf round it
+const BLADES = [
+  ['.#.', '.#.', '###'], ['#.#', '###'], ['.#..', '.##.', '####'], ['..#', '.##', '##.'], ['#..', '##.', '.##'], ['.##.', '####'],
+  ['#.#.', '####', '.##.'], ['.#.#', '.###', '###.'], ['#..#.', '##.##', '.###.'],
+];
+/**
+ * The turf's own grain, painted into the material (not dressing): blade clumps one step off the turf under them, gathered in drifts
+ * (heaps where the drift field is high, nothing between), tongues of the neighbouring value pushed across every value edge so the
+ * edge is drawn in grass and never a contour line, and a few worn scuffs on the yard where the drills stand. Everything stays within
+ * one step of its neighbours (.06 L): a clump that would set 3 beside 5 is not painted at all.
+ */
+function meadowGrain(ctx) {
+  const { w, h, m, floor, fld, seed } = ctx, s = seedOf(seed, 'grain'), base = floor.step.slice();
+  const turf = (i) => floor.ramp[i] === R.turf && floor.part[i] === PART.FLOOR;
+  const ok = (x, y, st) => { // st may go here: turf, and no 4-neighbour more than one step away
+    if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) return false; const i = y * w + x; if (!turf(i)) return false;
+    for (const j of [i - 1, i + 1, i - w, i + w]) if (turf(j) && Math.abs(floor.step[j] - st) > 1) return false; return true;
+  };
+  const stamp = (mp, x0, y0, st, mirror) => {
+    const px = []; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][mirror ? mp[0].length - 1 - q : q] === '#') { if (!ok(x0 + q, y0 + j, st)) return false; px.push((y0 + j) * w + x0 + q); }
+    for (const i of px) floor.step[i] = st; return true;
+  };
+  // the nearest other value within r px (a value edge): -> its step, or 0
+  const across = (x, y, r) => { const b = base[y * w + x]; for (let d = 1; d <= r; d++) for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0], [-d, -d], [d, d], [d, -d], [-d, d]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = Y * w + X; if (turf(k) && base[k] !== b) return base[k]; } return 0; };
+  for (let y = 2; y < h - 4; y += 5) for (let x = (((y / 5) | 0) % 2) * 3; x < w - 5; x += 6) {
+    const jx = x + Math.floor(hash(x, y, s) * 5), jy = y + Math.floor(hash(y, x, s + 1) * 4), i = jy * w + jx; if (!turf(i)) continue;
+    const b = base[i], yard = m.yard[i], drift = smooth(0.5, 0.8, vnoise(jx / 44, jy / 36, s + 2) * 0.75 + vnoise(jx / 15, jy / 13, s + 3) * 0.25);
+    const edge = across(jx, jy, 5), wild = fld.data[i];
+    // at a value edge: a tongue of the other side, often; in the open: a clump in the drifts, rarer on the yard
+    let p, st;
+    if (edge) { p = 0.12 + 0.5 * drift; st = edge; }
+    else { p = drift * (yard ? 0.34 : 0.62) + smooth(0.3, 0.9, wild) * 0.3; st = b >= 5 ? 4 : b <= 3 ? 4 : hash(jx, jy, s + 4) < 0.62 ? 3 : 5; }
+    if (hash(jx, jy, s + 5) > p) continue;
+    const mp = BLADES[Math.floor(hash(jx, jy, s + 6) * BLADES.length)];
+    stamp(mp, jx - (mp[0].length >> 1), jy - mp.length + 1, st, hash(jx, jy, s + 7) < 0.5);
+  }
+  // scuffs on the yard: short curved strokes, 3 px wide, where feet turn by the drills: a step paler on plain turf, and on the worn
+  // pads a step deeper (grass pushed over, showing its darker side)
+  const r = rng(s + 9), Y = m.yard; let made = 0;
+  for (let k = 0; k < 400 && made < 9; k++) {
+    let x = r.int(0, w - 1), y = r.int(0, h - 1); if (!Y[y * w + x]) continue;
+    const len = r.int(9, 18), a0 = r.range(-0.6, 0.6) + (r() < 0.5 ? 0 : Math.PI / 2), bend = r.range(-0.08, 0.08), st = base[y * w + x] >= 5 ? 4 : base[y * w + x] + 1; let a = a0, n = 0;
+    for (let q = 0; q < len; q++) { const wd = q < 2 || q > len - 3 ? 2 : 3; for (let t = 0; t < wd; t++) { const X = Math.round(x - Math.sin(a) * (t - 1)), Yy = Math.round(y + Math.cos(a) * (t - 1)); if (Y[Yy * w + X] && ok(X, Yy, st)) { floor.step[Yy * w + X] = st; n++; } } x += Math.cos(a); y += Math.sin(a); a += bend; }
+    if (n) made++;
+  }
 }
 function pathCrown(line, x, y) { let d = 1e9; for (let i = 1; i < line.length; i++) d = Math.min(d, segDist(x, y, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1])); return d; }
 

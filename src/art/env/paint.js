@@ -1,6 +1,6 @@
 // paintRoom(room, seed) -> Painted. Composes the Briar Hollow from the kit. DOM-free, deterministic in (room, seed).
 // Order of paint: ground, grass body, water, hedges, oak, ground dressing, drifts, props, canopy, light data, alternates, sort.
-import { Buf, PART, field, seedOf, dressTracker, LEAF, smooth, clamp, distTo } from './kit.js';
+import { Buf, PART, field, seedOf, dressTracker, LEAF, smooth, clamp, distTo, vnoise } from './kit.js';
 import { masks } from '../../world/rooms/hollow.js';
 import { paintGround, dressGround } from './ground.js';
 import { paintWater } from './water.js';
@@ -70,7 +70,7 @@ function lightData(ctx) {
     else if (m.hedge[i]) { fh[i] = Math.max(6, Math.min(120, Math.round(HH[i]))); fid[i] = 1 + m.hedgeId[i]; }
   }
   ctx.occluderField = { w, h, height: fh, id: fid };
-  O.push({ x: F.stump.x - 13, y: F.stump.y - 8, w: 26, h: 14, height: 10 }, { x: F.log.x - 17, y: F.log.y - 5, w: 34, h: 7, height: 8 }, { x: F.barrel.x - 7, y: F.barrel.y - 4, w: 14, h: 6, height: 17 });
+  O.push({ x: F.stump.x - 13, y: F.stump.y - 8, w: 26, h: 14, height: 10 }, { x: F.log.x - 17, y: F.log.y - 5, w: 34, h: 7, height: 5 }, { x: F.barrel.x - 7, y: F.barrel.y - 4, w: 14, h: 6, height: 17 });
   O.push({ x: F.barricade.x, y: F.barricade.y - 6, w: F.barricade.w, h: 6, height: 30 });
   ctx.emitters.push({ kind: 'embers', x: F.fire.x - 6, y: F.fire.y - 4, w: 12, h: 8, rate: 6 });
   ctx.emitters.push({ kind: 'pollen', x: 352, y: 110, w: 190, h: 200, rate: 3 });
@@ -91,15 +91,23 @@ export function dapple(seed) {
   }
   const out = { w: W, h: H, data: d, tile: true }; dmemo.set(seed, out); return out;
 }
-/** per 8 px cell, how strongly the oak's canopy shades the room: strong over the north and west, zero over the practice yard */
+/**
+ * per 8 px cell, how strongly the oak's canopy shades the room: the crown's shadow, a lobed outline over the north and west that
+ * holds the hearth, thinning over ~50 px into true zero. Nothing outside it: no faint cover left over the open meadow, which made
+ * the leaf mask drop out in scattered single clusters (dark blotches on lit turf). Inside, cover sits just under full so the mask's
+ * own sun pools open here and there; at the rim the mask's drifts break the shade up into the meadow.
+ */
 export function dappleCover(room) {
-  const W = Math.ceil(room.w / 8), H = Math.ceil(room.h / 8), d = new Uint8Array(W * H), yard = room.features.yard;
-  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
-    const x = cx * 8 + 4, y = cy * 8 + 4, dOak = Math.sqrt((x - 240) ** 2 + ((y - 30) * 0.9) ** 2);
-    let v = Math.max(1 - smooth(150, 235, dOak), 1 - smooth(100, 190, x) * 0.9);
-    v *= 1 - smooth(300, 390, x) * smooth(90, 150, y); // the yard and the east in full sun
+  const W = Math.ceil(room.w / 8), H = Math.ceil(room.h / 8), d = new Uint8Array(W * H), yard = room.features.yard, s = seedOf(1, 'crown');
+  const cx = 192, cy = 18;
+  for (let cy8 = 0; cy8 < H; cy8++) for (let cx8 = 0; cx8 < W; cx8++) {
+    const x = cx8 * 8 + 4, y = cy8 * 8 + 4, dx = (x - cx) / (x > cx ? 172 : 214), dy = (y - cy) / 196, th = Math.atan2(dy, dx);
+    const rim = 1 + 0.07 * Math.sin(5 * th + 0.8) + 0.05 * Math.sin(9 * th + 2.1) + (vnoise(x / 40, y / 40, s) - 0.5) * 0.12;
+    const e = Math.sqrt(dx * dx + dy * dy) / rim;
+    let v = 0.94 * (1 - smooth(0.8, 1.12, e));
+    v = Math.max(v, 0.9 * (1 - smooth(54, 118, x + (vnoise(x / 24, y / 30, s + 1) - 0.5) * 30)) * (1 - smooth(300, 352, y))); // the west hedge and the alder over the brook
     if (inPoly(yard, x, y)) v = 0;
-    d[cy * W + cx] = Math.round(clamp(v, 0, 1) * 255);
+    d[cy8 * W + cx8] = Math.round(clamp(v, 0, 1) * 255);
   }
   return { w: W, h: H, data: d };
 }

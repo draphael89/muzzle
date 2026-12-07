@@ -182,3 +182,56 @@ Each plant trips its target check. Three also trip a second check, for a stated 
 - Palette: no change needed. Ramps used: turf, loam, grass, clover, leaf, hedge, bark, wood, stone, creek, ash, soot, iron, brass, patina, leather, plum, paper, petal, heather, and flame on the fire only.
 - The check run is `node tools/env-preview.mjs hollow --check --seeds 1,2,3,4,5,6,7,8`, and a non-zero exit means fail. It is worth adding to CI.
 - `room.mat` is 4 px cells (144 x 92). `GRASS` cells are what the cut/burn/bloom alternates and the fringe `cells` refer to.
+
+## Round 3: the meadow as one drawn surface (2026-12-06)
+
+An outside art director read twelve gate frames blind. Their complaint about the ground was "noisy dark-green blotched grass against a flat lime slab, and repeating vertical tile seams in the bottom canopy". All the work below was judged in real `tools/gate.mjs` frames (seeds 1, 2, 5, 9, at 3x and 1x), not in painter sheets.
+
+### What caused each fault
+
+1. **The blotches were the oak's dapple, not the turf.** The albedo has none, and the patches fall across the dirt hearth too. Three causes:
+   - `dappleCover` (paint.js) had a second term that bottomed out at 0.1 over the whole west and south, so about one leaf cluster in ten survived everywhere as an isolated dark island.
+   - The mask's cluster ids (`render/dapple.js`) were a plain hash, so wherever cover was partial, clusters dropped out evenly scattered: confetti.
+   - The mask was only ~2/3 leaf at full cover, and its typed stamps had diagonal sides, so a kept cluster's edge stepped in 45-degree stairs.
+2. **The slab.** The open turf had three big values with smooth contour edges and almost nothing inside them. The yard is excluded from all dressing by design, so it was one tone.
+3. **The seams.** The south hedge is cut into 48 px sprite chunks so it sorts with actors. Each chunk was a sun caster, and the sun pass skips only a pixel's own sprite, so each chunk threw a thin shadow onto the next chunk's first columns: a dark line every 48 px. Nothing in `trees.js` was involved.
+
+### What changed
+
+- `render/dapple.js` `dappleMask`: a new mask, default 256 px (was 128), same contract (0 = gap, id = threshold, odd/even = flutter sets).
+  - Clusters are 2-4 round lobes, so their edges curve.
+  - It is 93% leaf at full cover, so the shade is a dark field.
+  - Ids follow a slow warped tileable field plus a little jitter, so as cover thins the shade opens in drifts, and pools grow and join.
+  - Where stamps overlap the lower id wins, so a cluster that stays is never bitten by one that dropped.
+  - Slivers between stamps under 24 px close. Sun flecks (3-6 px, rounded) are cut in drifts where the field is high.
+  - No leaf or gap region is under 4 px.
+- `paint.js` `dappleCover`: the crown's shadow is a lobed outline over the north and west that holds the hearth, thinning over ~50 px to true zero. A west strip covers the hedge and the alder over the brook. Inside, cover sits at .9-.94, so a few of the mask's pools open.
+- `moods.js` noon: `dapple` .85 to .72. The shade is now a continuous field, not patches, and at .85 it was heavy. Measured on seeds 1 and 2, the 5th-percentile shaded-turf luminance is .239, unchanged from before (.239-.246). Nothing in the shade gets darker than it already did.
+- `ground.js` `meadowGrain`, painted into the turf material (part FLOOR, turf ramp):
+  - Blade clumps one step off the turf under them, gathered in drifts.
+  - Tongues of the neighbouring value pushed across every value edge, so band edges are drawn in grass and not contour lines.
+  - On the yard, sparser clumps and up to 9 short curved scuffs (paler on plain turf, a step deeper on the worn pads).
+  - A clump that would set 3 beside 5 is not painted, so the .06 L rule still holds.
+  - Because this is material, not dressing, check 1 (no dressing on the yard) still measures the right thing and is unchanged.
+- `hedge.js`: hedge chunk sprites are `cast: false`. The hedges still shade the ground through the occluder height field, as before.
+- `paint.js`: the log's box occluder is 5 high (was 8). The fire threw a long stepped box shadow from it across the turf.
+- `tools/test-render.mjs`: two dapple asserts encoded the old look (mask 35-65% leaf; lab north third 25-75%). They are now "80-96% leaf at full cover", "the lab's full-cover third is 60-95% shade", and a new one: at half cover the mask is 25-75% leaf with under .12 edges per pixel (it opens in drifts, not a scatter).
+
+### Passes
+
+1. Mask v1 (coherent ids, lower id wins): field with flecks, but slivery gaps and diamond-shaped pools. Warped the field and closed small gaps.
+2. Game frame with the new cover: the blotches are gone, but stepped 45-degree shade edges remain. Replaced typed stamps with lobed discs.
+3. Flecks read as evenly spaced dots: tied them to the field (cubic) so they drift. Lowered the dapple depth to .72.
+4. Grain added, but nothing showed: the loop started at a fractional x, so every index was invalid. Fixed.
+5. Grain visible, but evenly spread along band edges: tied edge tongues and clumps to the drift field. Fixed the yard scuffs, which were invisible because they matched the yard's step.
+6. Found the fire's stepped shadow of the log box: lowered it. Checked the seams by eye and with a column-dip scan: the 48 px dips on seeds 1, 5 and 9 are gone.
+7. Final look at all four seeds at 3x and 1x, then the env check (seeds 1-8) and verify.
+
+### Still weak (honest)
+
+- One faint vertical mark remains on seed 1 at x≈191, where hedge chunks 3 and 4 meet and their sort lines differ by 10 px. The sprite data has no gap there. It is a single mark and has no period. I did not find its cause in the time I gave it.
+- The flat near-black band under the south hedge's leaves (the hedge's foot face) is still one tone along the bottom of the frame. It no longer repeats, but it is plain.
+- The turf value bands are still big smooth shapes at frame scale. Their edges are now grass, but the worn lane from the fire to the yard still reads as a band.
+- The grain is nine blade shapes. At 3x a patient eye could find repeats, though they are mirrored and scattered in drifts.
+- The mask tiles at 256 px. Under the uniform full cover near the trunk a period could in principle be found. I could not find it in the four frames, but I am the only one who has looked.
+- The farsick floor painters were skimmed only (`src/art/hither/lot.js` tufts), not studied.

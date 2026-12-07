@@ -100,7 +100,7 @@ export function paintHedges(ctx) {
     foot = y1; for (const j of list) if (V.gx[j] >= 0) foot = Math.min(foot, V.gy[j]);
     const b = new Buf(x1 - x0 + 1, y1 - y0 + 1, 0, 0); b.ox = (x1 - x0) >> 1; b.oy = foot - y0;
     for (const j of list) copyPx(out, b, j, (((j / w) | 0) - y0) * b.w + (j % w) - x0);
-    ctx.sprites.push({ id: `hedge-s-${k}`, kind: 'hedge', buf: b, gx: x0 + b.ox, gy: foot });
+    ctx.sprites.push({ id: `hedge-s-${k}`, kind: 'hedge', buf: b, gx: x0 + b.ox, gy: foot, cast: false });
   }
   ctx.hedgeTrunks = trunks; ctx.hedgeMap = V; ctx.hedgeH = H;
   void clamp;

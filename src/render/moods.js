@@ -10,7 +10,7 @@
 //   lift, gain, saturation, vignette   grade
 //   void                      colour where the room is not (and the letterbox)
 const N = {
-  ambientUp: [0.205, 0.285, 0.32], ambientSide: [0.17, 0.24, 0.285], keyDir: [-0.55, -0.5, 0.43], key: [1.9, 1.62, 1.12], keyShadow: 1, dapple: 0.85,
+  ambientUp: [0.205, 0.285, 0.32], ambientSide: [0.17, 0.24, 0.285], keyDir: [-0.55, -0.5, 0.43], key: [1.9, 1.62, 1.12], keyShadow: 1, dapple: 0.72,
   haze: [0.6, 0.66, 0.6], hazeAmount: 0.03, warm: 0.45, bloom: 0.8, lift: [0.004, 0.005, 0.006], gain: [1, 1, 1], saturation: 1.04, vignette: 0.22,
   void: [0.012, 0.016, 0.014],
 };

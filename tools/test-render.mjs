@@ -36,7 +36,11 @@ await section('static', async () => {
   ok('mixMood k=0 is a, k=1 is b', mixMood(a, b, 0, out).every((v, i) => v === a[i]) && mixMood(a, b, 1, out).every((v, i) => v === b[i]));
   const { dappleMask } = await import(path.join(ROOT, 'src/render/dapple.js')); const m1 = dappleMask(1), m2 = dappleMask(1), m3 = dappleMask(2); let cover = 0; for (const v of m1.data) if (v) cover++;
   ok('dapple mask is seeded (same seed same bytes, another seed differs)', m1.data.every((v, i) => v === m2.data[i]) && m1.data.some((v, i) => v !== m3.data[i]));
-  ok('dapple mask covers 35-65% of the ground', cover / m1.data.length > 0.35 && cover / m1.data.length < 0.65, (cover / m1.data.length).toFixed(2));
+  // shade under a great tree is a dark field with flecks of sun: at full cover the leaves take 80-96% of the ground
+  ok('dapple mask at full cover is a field with flecks (80-96% leaf)', cover / m1.data.length > 0.8 && cover / m1.data.length < 0.96, (cover / m1.data.length).toFixed(2));
+  // at half cover it opens in drifts (whole regions of clusters drop together), never as a scatter of single clusters
+  { let lf = 0, ed = 0; const W = m1.w, sh = (i) => m1.data[i] > 0 && m1.data[i] < 128; for (let i = 0; i < m1.data.length; i++) { if (sh(i)) lf++; if ((i % W) + 1 < W && sh(i) !== sh(i + 1)) ed++; }
+    ok('dapple mask at half cover opens in drifts (25-75% leaf, under .12 edges per pixel)', lf / m1.data.length > 0.25 && lf / m1.data.length < 0.75 && ed / m1.data.length < 0.12, `${(lf / m1.data.length).toFixed(2)} leaf, ${(ed / m1.data.length).toFixed(3)} edges/px`); }
   const { makeGrid, setCell, burnState, burnLeft, gone, STATE } = await import(path.join(ROOT, 'src/render/grid.js')); const g = makeGrid(10, 6); g.dirty.x0 = 10; g.dirty.y0 = 6; g.dirty.x1 = -1; g.dirty.y1 = -1; setCell(g, 3, 2, STATE.CUT); setCell(g, 5, 4, STATE.ASH);
   ok('grid dirty rect (inclusive, the sim contract) grows in place to cover what changed', g.dirty.x0 === 3 && g.dirty.y0 === 2 && g.dirty.x1 === 5 && g.dirty.y1 === 4, J(g.dirty));
   ok('burn state round-trips its ticks (2-tick resolution)', burnLeft(burnState(100)) === 100 && gone(burnState(5)) && !gone(STATE.BLOOM));
@@ -116,7 +120,7 @@ try {
     // north third: the shadow view's dapple channel (green: out of the leaves) shows leaf clusters; the south has none
     const D = `(x0,y0,x1,y1)=>{__game.R.setView('shadow');__game.app.draw(1);const z=__game.R.readPixels(),cam=__game.scene.cam;__game.R.setView('final');let n=0,leaf=0,edges=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=((y-Math.floor(cam.y))*z.w+x-Math.floor(cam.x))*4;n++;const l=z.data[i+1]<128;if(l)leaf++;const j=i+4;if(x+1<x1&&(z.data[j+1]<128)!==l)edges++;}return {share:+(leaf/n).toFixed(3),edgesPerLeafPx:+(edges/Math.max(1,leaf)).toFixed(3)}}`;
     const north = await p.eval(`(${D})(300,50,470,95)`), south = await p.eval(`(${D})(300,180,470,240)`);
-    ok('dapple over the north third covers 25-75%', north.share > 0.25 && north.share < 0.75, J(north)); ok('no dapple in the south', south.share === 0, J(south));
+    ok('dapple over the north third (full cover) is shade with sun flecks: 60-95%', north.share > 0.6 && north.share < 0.95, J(north)); ok('no dapple in the south', south.share === 0, J(south));
     ok('dapple is clusters, not noise (few edges per leaf pixel)', north.edgesPerLeafPx < 0.35, J(north));
     // it drifts by whole pixels on a step: same within an 8-tick step, different a few steps later
     const at = (t) => p.eval(`(()=>{const f=__game.R; __game.scene.t=${t}; __game.app.draw(1); f.setView('shadow'); __game.app.draw(1); const d=f.readPixels().data; f.setView('final'); let h=0; for(let i=1;i<d.length/3;i+=4) h=Math.imul(h^d[i],16777619); return h>>>0;})()`);
