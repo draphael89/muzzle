@@ -268,21 +268,25 @@ function bailiffWalk(sim, i, e, d, px, py, clear, inBand) {
   return false;
 }
 
-/** bodies part: enemies split an overlap evenly; Bram takes bram.push.self of his; fixed bodies never move */
+/** a body that does not give way when another walks or rolls into it: the dummy (fixed), and a kind whose `feet` list holds its state (the
+ *  Bulwark planting, slamming or resting). Only body separation reads this; a shove's or a blast's knockback still moves him */
+function anchored(sim, e) { if (e.fixed) return true; const f = sim.C[e.kind].feet; return !!f && f.indexOf(e.state) >= 0; }
+/** bodies part: enemies split an overlap evenly; Bram takes bram.push.self of his; an anchored body never moves (the other takes it all) */
 function separate(sim) {
   const E = sim.enemies, p = sim.player, B = sim.C.bram;
   for (let i = 0; i < E.length; i++) {
     const a = E[i]; if (!a.alive || a.state === 'die') continue;
+    const fa = anchored(sim, a);
     for (let j = i + 1; j < E.length; j++) {
       const b = E[j]; if (!b.alive || b.state === 'die') continue;
       const rr = a.r + b.r, d2 = dist2(a.x, a.y, b.x, b.y); if (d2 >= rr * rr || d2 < 1e-9) continue;
-      const d = Math.sqrt(d2), o = rr - d, nx = (b.x - a.x) / d, ny = (b.y - a.y) / d, sa = a.fixed ? 0 : b.fixed ? 1 : 0.5, sb = b.fixed ? 0 : a.fixed ? 1 : 0.5;
+      const fb = anchored(sim, b), d = Math.sqrt(d2), o = rr - d, nx = (b.x - a.x) / d, ny = (b.y - a.y) / d, sa = fa ? 0 : fb ? 1 : 0.5, sb = fb ? 0 : fa ? 1 : 0.5;
       a.x -= nx * o * sa; a.y -= ny * o * sa; b.x += nx * o * sb; b.y += ny * o * sb;
     }
     if (p.dead) continue;
     const rr = a.r + B.bodyR, d2 = dist2(a.x, a.y, p.x, p.y); if (d2 >= rr * rr || d2 < 1e-9) continue;
-    const d = Math.sqrt(d2), o = rr - d, nx = (p.x - a.x) / d, ny = (p.y - a.y) / d, sp = a.fixed ? 1 : B.push.self;
-    p.x += nx * o * sp; p.y += ny * o * sp; if (!a.fixed) { a.x -= nx * o * (1 - sp); a.y -= ny * o * (1 - sp); }
+    const d = Math.sqrt(d2), o = rr - d, nx = (p.x - a.x) / d, ny = (p.y - a.y) / d, sp = fa ? 1 : B.push.self;
+    p.x += nx * o * sp; p.y += ny * o * sp; if (!fa) { a.x -= nx * o * (1 - sp); a.y -= ny * o * (1 - sp); }
   }
 }
 

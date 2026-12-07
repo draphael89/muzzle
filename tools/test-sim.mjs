@@ -1447,6 +1447,39 @@ group('block', blockCheck, [
   { name: 'the swing strikes the shield again', fault: { patch: (sim) => wrapStep(sim, (s) => { for (const e of s.enemies) if (e.alive && e.kind === 'bulwark') e.hitBy = 0; }) } },
 ]);
 
+// 20d. the boar's feet hold (P3): while he plants, slams or rests, a body that walks or rolls into him does not move him; a shove still does
+function feetRun(f, state, mover, verb) {
+  const sim = mk(f.over, { room: openRoom(), loadout: { hp: 999 } }); if (f.patch) f.patch(sim);
+  const p = sim.player, e = sim.enemies[sim.spawn('bulwark', p.x + 30, p.y)]; e.face = 0; sim.C.bulwark.turn = 0; sim.C.bulwark.speed = 0; sim.C.bulwark.plantRange = 0; // he faces away: Bram comes at his back, out of the slam
+  e.state = state; e.t = 0; const x0 = e.x, y0 = e.y; let other = null, minGap = 1e9;
+  if (mover === 'intern') { other = sim.enemies[sim.spawn('intern', e.x + 40, e.y)]; sim.C.intern.whistleRange = 0; p.x = 40; } // the rat runs at Bram, through the boar
+  for (let k = 0; k < 24; k++) {
+    if (mover === 'intern') { other.x -= 2; } // a body driven into him from the far side
+    sim.step(I(sim, { mx: mover === 'bram' ? 1 : 0, roll: verb === 'roll' && k === 0, shove: verb === 'shove' && k === 0, ax: e.x, ay: e.y - e.lift }));
+    if (e.state !== state && verb !== 'shove' && !(f.cycle && sim.C.bulwark.feet.includes(e.state))) e.state = state; // keep him in the state under test
+    const b = mover === 'intern' ? other : p, g = Math.hypot(b.x - e.x, b.y - e.y) - e.r - (mover === 'intern' ? other.r : ref.bram.bodyR); if (g < minGap) minGap = g;
+  }
+  return { moved: Math.hypot(e.x - x0, e.y - y0), minGap };
+}
+function feetCheck(fault) {
+  const f = fault || {}, out = [];
+  for (const st of ['plant', 'slam', 'rest']) {
+    const w = feetRun(f, st, 'bram', 'walk'); eq(w.moved, 0, `${st}: Bram walking into him moved him (px)`); need(w.minGap > -0.6, `${st}: Bram walked ${(-w.minGap).toFixed(2)} px into him`);
+    const r = feetRun(f, st, 'bram', 'roll'); eq(r.moved, 0, `${st}: Bram rolling into him moved him (px)`);
+    const n = feetRun(f, st, "intern", ""); eq(n.moved, 0, `${st}: a rat driven into him moved him (px)`); need(n.minGap < 0.01, `${st}: the rat never met him (gap ${n.minGap.toFixed(1)})`);
+  }
+  const m = feetRun(f, 'move', 'bram', 'walk'); need(m.moved > 1, `walking, he still gives way to Bram (moved ${m.moved.toFixed(2)} px)`);
+  const s = feetRun(f, 'plant', 'bram', 'shove'); need(s.moved > 10, `planted, a shove still moves him (moved ${s.moved.toFixed(2)} px)`);
+  out.push(`plant, slam, rest hold against a walk, a roll and a rat; a shove moves him ${s.moved.toFixed(0)} px; walking he gives ${m.moved.toFixed(1)} px`);
+  return out.join('; ');
+}
+group('feet', feetCheck, [
+  { name: 'no feet (eb6a6c9)', fault: { over: { bulwark: { feet: [] } } } },
+  { name: 'feet hold only in the plant', fault: { over: { bulwark: { feet: ['plant'] } } } },
+  { name: 'feet hold while he walks too', fault: { over: { bulwark: { feet: ['move', 'plant', 'slam', 'rest'] } } } },
+  { name: 'a shove no longer moves him when planted', fault: { patch: (sim) => wrapStep(sim, (s) => { for (const e of s.enemies) if (e.alive && e.kind === 'bulwark' && e.state === 'plant') e.kbT = e.kbN; }) } },
+]);
+
 // =====================================================================================================================
 const rows = []; let failed = 0, xfailed = 0;
 const t0 = Date.now();

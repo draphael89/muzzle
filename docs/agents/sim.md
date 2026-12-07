@@ -905,3 +905,6 @@ Each contract is a commit with its own test group and planted faults.
   `block.push` px along the line from the boar to him, which runs after his stop. `hitBy` already kept the rest of that swing off the
   boar, and `shield` fires once. **`applyStop(sim, o, s, force)`**: a forced stop is never swallowed by the 4-tick gap (still the
   longest wins, never adds). Which stops are forced is data, `feel.always` (`['block']` here). Group `block`.
+- **The boar's feet hold** (`bulwark.feet`: `plant`, `slam`, `rest`). `separate()` treats a body as anchored when it is `fixed` (the
+  dummy) or its kind's `feet` lists its state: the other body (Bram, walking or rolling, or another enemy) takes the whole overlap.
+  Only separation reads it; `e.fixed` is not set, so a shove's and a blast's knockback move him as before. Group `feet`.

@@ -16,5 +16,6 @@ export default {
   hurtMin: 20, // [decision] a hit of at least this much that gets past the shield while he walks knocks him back a step (hurt)
   stun: 16, // = the stun clip. [decision] he is stunned when a shove drives him into a wall
   wallStun: true,
+  feet: ['plant', 'slam', 'rest'], // [P3] his feet hold in these states: a body that walks or rolls into him is the one pushed out (a shove and a blast still move him)
   clips: Object.fromEntries(Object.entries(CLIPS).map(([k, h]) => [k, LOOPS.includes(k) ? { holds: h, loop: true } : { holds: h }])),
 };
