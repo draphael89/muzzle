@@ -19,7 +19,7 @@ export function createDraw(R) {
   const f = { t: 0, cam: { x: 0, y: 0 }, mood: null, post: null, ground, fx, ui, sprites, canopy: null, particles: null, lights, bloomRing: null, bleed: 0, ownFire: false };
   const layers = { ground, fx };
   let painted = null;
-  const D = { ground, fx, ui, frame: f, labels: true, onUi: null, standinsShown: new Set() };
+  const D = { ground, fx, ui, frame: f, labels: true, onUi: null, onShell: null, standinsShown: new Set() };
 
   function rec(k) { let r = pool[k]; if (!r) { r = pool[k] = { buf: null, x: 0, y: 0, gy: 0, z: 0, flash: 0, dissolve: 0, cast: true, cell: -1, slot: undefined, tint: null, blob: null, see: false }; } return r; }
 
@@ -69,7 +69,7 @@ export function createDraw(R) {
     if (pl) for (let i = 0; i < pl.length; i++) lights[n++] = pl[i];
     if (sl) for (let i = 0; i < sl.length; i++) lights[n++] = sl[i];
     if (lights.length !== n) lights.length = n;
-    if (scene.ui) scene.ui(ui); if (D.onUi) D.onUi(ui, scene);
+    if (scene.ui) scene.ui(ui); if (D.onUi) D.onUi(ui, scene); if (D.onShell) D.onShell(ui, scene); // onShell: the app's banners, over everything
     R.frame(f);
   };
   return D;

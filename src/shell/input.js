@@ -10,7 +10,7 @@
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   KeyJ: 'fire', KeyK: 'swing', KeyF: 'swing', Space: 'roll', ShiftLeft: 'shove', ShiftRight: 'shove', KeyQ: 'shove', KeyE: 'interact',
-  Digit1: 'lab1', Digit2: 'lab2', Digit3: 'lab3', Digit4: 'lab4', Escape: 'pause', KeyP: 'pause',
+  Digit1: 'lab1', Digit2: 'lab2', Digit3: 'lab3', Digit4: 'lab4', Escape: 'pause', KeyP: 'pause', KeyR: 'retry', KeyM: 'mute', // pause, retry, mute: read by the app in the frame path
 };
 const LIFE = 7, VERBS = ['fire', 'swing', 'roll', 'shove', 'interact'];
 

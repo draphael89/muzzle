@@ -1,5 +1,6 @@
 // window.__game: the game without a watcher. Everything here drives the same step() and draw() the player's loop does.
-//   step(n)  press('right:30 lab2 .:20 right+down:10 aim 300 200')  state()  capture(view, {k})  hash()  goto(scene, opts)  spawn(kind, x, y)  perf()  errors
+//   step(n)  press('right:30 lab2 .:20 right+down:10 aim 300 200')  state()  capture(view, {k})  hash()  simHash()  goto(scene, opts)  spawn(kind, x, y)  perf()  errors
+//   pause() unpause(): the tools' hold (no banner); the player's pause is Esc or P, read by the app (src/shell/app.js)
 import { standins as missingKinds } from './registry.js';
 
 const fnv = (d) => { let h = 0x811c9dc5; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
@@ -20,7 +21,7 @@ export function installDebug({ app, R, loop, input, errors }) {
     if (!ext || R.lost || R.benching || (qn++ & 3) || pend.length > 8) return draw0(f); // never nest inside the bench's own query
     const id = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, id); draw0(f); gl.endQuery(ext.TIME_ELAPSED_EXT); pend.push(id);
   };
-  const ACTIONS = new Set(['up', 'down', 'left', 'right', 'fire', 'swing', 'roll', 'shove', 'interact', 'lab1', 'lab2', 'lab3', 'lab4', 'pause']);
+  const ACTIONS = new Set(['up', 'down', 'left', 'right', 'fire', 'swing', 'roll', 'shove', 'interact', 'lab1', 'lab2', 'lab3', 'lab4', 'pause', 'retry', 'mute']);
   const api = {
     errors, R, input, get app() { return app; }, get scene() { return app.scene; },
     /** n ticks, then one frame exactly on the tick */
@@ -39,7 +40,8 @@ export function installDebug({ app, R, loop, input, errors }) {
       const S = app.scene, h = S.hero, r1 = (v) => Math.round(v * 10) / 10, st = S.grid.state; let cut = 0, ash = 0, bloom = 0, burn = 0;
       for (let i = 0; i < st.length; i++) { const s = st[i]; if (s === 1) cut++; else if (s === 2) ash++; else if (s === 3) bloom++; else if (s >= 16) burn++; }
       return {
-        tick: S.t, scene: app.sceneName, seed: app.seed, paused: loop.paused, stress: S.stress, mood: S.mood ? (typeof S.mood === 'string' ? S.mood : `${S.mood.a}>${S.mood.b}:${S.mood.k.toFixed(2)}`) : 'noon',
+        tick: S.t, scene: app.sceneName, seed: app.seed, paused: loop.paused, hold: { ...app.hold }, banner: app.banner, muted: app.muted, stress: S.stress,
+        over: S.sim ? S.sim.over : null, fight: S.sim && S.sim.fight ? S.sim.fight.on : false, hp: S.sim ? S.sim.player.hp : 0, simHash: S.sim ? S.sim.hash() : 0, mood: S.mood ? (typeof S.mood === 'string' ? S.mood : `${S.mood.a}>${S.mood.b}:${S.mood.k.toFixed(2)}`) : 'noon',
         hero: { x: r1(h.x), y: r1(h.y), clip: h.clip, cel: h.cel, facing: h.facing }, cam: [r1(S.cam.x), r1(S.cam.y)], grid: { cut, ash, bloom, burn }, ring: S.bloomRing ? S.bloomRing.r : 0,
         actors: S.actors.length, shots: S.shots.length, lights: R.stats.lights, view: { ...R.stats.view }, viewName: R.view,
         standins: [...[...missingKinds.keys()].map((k) => `${k}: no actor module registered (stand-in box)`), ...(app.sceneName === 'lab' ? LAB_STANDINS : S.standins || [])],
@@ -64,7 +66,9 @@ export function installDebug({ app, R, loop, input, errors }) {
       return { fps: loop.fps, drops: loop.drops, worst: +loop.worst.toFixed(2), frames: log.dt.length, dt: { p50: pct(log.dt, 0.5), p95: pct(log.dt, 0.95) }, stepMs: { p50: pct(log.step, 0.5), p95: pct(log.step, 0.95) },
         drawMs: { p50: pct(log.draw, 0.5), p95: pct(log.draw, 0.95) }, renderCpuMs: { p50: pct(log.cpu, 0.5), p95: pct(log.cpu, 0.95) }, overlayMs: { p50: pct(log.ov, 0.5), p95: pct(log.ov, 0.95) }, gpuMs: { p50: pct(log.gpu, 0.5), p95: pct(log.gpu, 0.95), n: log.gpu.length }, stats: api.state().stats };
     },
-    pause() { loop.paused = true; return true; }, unpause() { loop.paused = false; return true; }, loopFrames: () => loop.frames,
+    pause() { app.setHold('tool', true); return true; }, unpause() { app.setHold('tool', false); return true; }, loopFrames: () => loop.frames, // the tools' hold: no banner
+    /** the sim's state hash (__game.hash() is the frame's pixels) */
+    simHash() { return app.scene.sim ? app.scene.sim.hash() : 0; },
     /** CPU cost of n step+draw pairs, unthrottled, in ms: render (R.frame), step, overlay upload */
     cpuProbe(n = 400) {
       const r = [], s = [], o = []; for (let i = 0; i < n; i++) { const a = performance.now(); app.step(); const b = performance.now(); app.draw(1); r.push(R.stats.cpuMs); s.push(b - a); o.push(R.stats.overlayMs); }

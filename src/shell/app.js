@@ -1,5 +1,11 @@
 // The app: canvas, renderer, input, camera, audio, the 60 Hz loop and the scene. URL: ?seed=7&paused=1&scene=hollow|lab&stress=1&mute=1
+//   &fight=1 (the Hollow with the notice already torn, as a retry starts it)   &cast=bulwark,intern (those kinds at once, a lethal room)
 // The game opens in the Briar Hollow. The lab (?scene=lab) is the renderer's grey-box yard, kept for its tests.
+//
+// The player's keys that are not the game's live here, read in the frame path (a paused loop runs no steps, so a key read inside a step
+// could never unpause it): Esc or P pauses and resumes, R starts the fight again (from the pause banner or either outcome banner), M
+// mutes. The page losing focus or being hidden pauses. Paused, the picture holds, the sound is quiet and the banner says so.
+// Two holds stop the loop: the player's (with its banner) and the tools' (?paused=1, __game.pause(); no banner, nothing drawn over the frame).
 import { createRenderer } from '../render/index.js';
 import { createInput } from './input.js';
 import { createCamera } from './camera.js';
@@ -9,11 +15,12 @@ import { createLab } from './lab.js';
 import { createHollow } from '../play/hollow.js';
 import { createAudio } from '../audio/index.js';
 import { installDebug } from './debug.js';
+import { banner, outcomeOf } from '../ui/banner.js';
 
 const SCENES = { lab: (o) => createLab(o), hollow: (o) => createHollow(o) };
 
 export function boot(canvas, q, errors) {
-  const seed = (Number(q.get('seed')) | 0) || 1, paused = q.get('paused') === '1', stress = q.get('stress') === '1', first = q.get('scene') || 'hollow', mute = q.get('mute') === '1';
+  const seed = (Number(q.get('seed')) | 0) || 1, paused = q.get('paused') === '1', stress = q.get('stress') === '1', first = q.get('scene') || 'hollow', mute = q.get('mute') === '1', fight = q.get('fight') === '1';
   const marks = { boot: performance.now(), scene: 0, frame: 0 }; // ms since the page began to load: module graph in, room built and painted, first frame drawn
   const R = createRenderer(canvas), input = createInput(), D = createDraw(R);
   input.attach(window, canvas);
@@ -36,11 +43,34 @@ export function boot(canvas, q, errors) {
       S.step(I, v); input.tick(); AIM.x = I.ax; AIM.y = I.ay; app.cam.step(S.hero, I.pointer ? AIM : null, S.shake || null, false, S.hero); // aim look-ahead 28 px (addendum 3.2); with no pointer the aim is the body, so no look
     },
     draw(alpha) { const S = app.scene, h = S.hero; her.x = h.px + (h.x - h.px) * alpha; her.y = h.py + (h.y - h.py) * alpha; S.cam = app.cam.at(alpha, 1, her); D.draw(S, alpha); if (S.sim) audio.frame(S.sim, S.sim.player); if (!marks.frame) marks.frame = performance.now(); },
+    // --- the player's holds and keys ---
+    hold: { tool: paused, player: false }, muted: mute, banner: '', outcome: { on: false, gone: false, x: 0, y: 0 },
+    /** who: 'player' (with the banner) | 'tool' (silent). Either one stops the loop */
+    setHold(who, on) { app.hold[who] = !!on; loop.paused = app.hold.tool || app.hold.player; audio.mute(app.muted || app.hold.player); },
+    setMute(on) { app.muted = !!on; audio.mute(app.muted || app.hold.player); },
+    /** the fight again on the same seed, the notice already torn: exactly a fresh load of ?seed=N&fight=1 */
+    retry() { input.clear(); app.goto('hollow', { fight: true }); app.outcome.on = app.outcome.gone = false; app.setHold('player', false); },
+    /** once per frame, paused or not, before any step: the keys that are not the game's */
+    frame() {
+      const S = app.scene, game = !!(S && S.sim), out = game && S.banners !== false ? outcomeOf(S.sim, app.outcome) : '';
+      if (input.take('pause') && game) app.setHold('player', !app.hold.player);
+      if (input.take('mute')) app.setMute(!app.muted);
+      if (input.take('retry') && game && (app.hold.player || out)) { app.retry(); return; }
+      app.banner = app.hold.player ? 'PAUSED' : out === 'down' ? 'BRAM IS DOWN' : out === 'stands' ? 'THE HOLLOW STANDS' : '';
+    },
+    /** drawn over the HUD (draw.js onShell): the pause banner, the outcome banners. Never under the tools' hold alone */
+    shellUi(ui) {
+      if (!app.banner) return;
+      if (app.banner === 'PAUSED') banner(ui, 'PAUSED', [[['key', 'ESC'], ['word', 'RESUME']], [['key', 'R'], ['word', 'START AGAIN']], [['key', 'M'], ['word', app.muted ? 'SOUND OFF' : 'SOUND ON']]]);
+      else banner(ui, app.banner, [[['key', 'R'], ['word', 'AGAIN']]]);
+    },
   };
-  const cast = q.get('cast'); // ?cast=bulwark,intern,intern,bailiff: the Authority's ranks to meet, by name
-  app.goto(first, cast ? { cast: cast.split(',').filter(Boolean), lesson: false } : {}); marks.scene = performance.now();
-  const loop = createLoop({ step: app.step, draw: app.draw, frameStart: fit, onError: (e) => { console.error('loop stopped: ' + (e && e.stack || e)); } });
-  loop.paused = paused;
+  const cast = q.get('cast'); // ?cast=bulwark,intern,intern,bailiff: the Authority's ranks to meet, by name (a lethal room, no lesson)
+  app.goto(first, first === 'hollow' && fight ? { fight: true } : cast ? { cast: cast.split(',').filter(Boolean) } : {}); marks.scene = performance.now();
+  const loop = createLoop({ step: () => app.step(), draw: (a) => app.draw(a), frameStart: () => { fit(); app.frame(); }, onError: (e) => { console.error('loop stopped: ' + (e && e.stack || e)); } });
+  loop.paused = paused; D.onShell = (ui) => app.shellUi(ui);
+  const away = () => { if (app.scene && app.scene.sim && !app.hold.tool) { app.setHold('player', true); app.frame(); } }; // a hidden or unfocused page pauses (tools' holds aside)
+  window.addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
   const dbg = installDebug({ app, R, loop, input, errors });
   dbg.boot = marks;
   window.__game = dbg;
