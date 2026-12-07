@@ -755,7 +755,7 @@ function heapChild(mode0) {
   const drive = (k) => { // a scripted player: circles, swings, fires, rolls and shoves on fixed beats, aims round the clock
     const ph = k % 240; inp.mx = ph < 60 ? 1 : ph < 120 ? 0 : ph < 180 ? -1 : 0; inp.my = ph < 60 ? 0 : ph < 120 ? 1 : ph < 180 ? 0 : -1;
     inp.ax = sim.player.x + ((k * 7) % 160) - 80; inp.ay = sim.player.y - LIFT + ((k * 13) % 160) - 80;
-    inp.swing = k % 9 === 0; inp.fire = k % 41 === 0; inp.roll = k % 97 === 0; inp.shove = k % 301 === 0;
+    inp.swing = k % 9 === 0; inp.fire = k % 41 < 4; // the trigger is held four ticks: one tick in 41 landed between swings by luck, and stopped landing when the hurt freeze changed (juice pass B) inp.roll = k % 97 === 0; inp.shove = k % 301 === 0;
     sim.step(inp);
     if (roster && sim.tick % 120 === 0 && !sim.enemies.some((q) => q.alive && q.kind === 'intern')) sim.spawn('intern', k % 2 ? 420 : 160, 60); // a fresh Intern (spawning allocates once, not per tick)
     if (mode === 'garbage') { junk = new Array(256).fill(k); junkSum += junk[k & 255]; } else if (mode === 'leak') leak.push([k, k + 1, k + 2, k + 3]);

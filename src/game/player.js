@@ -3,7 +3,7 @@ import { DEG, PI, dcos, dsin, datan2, facing8, outShare, sdSector, angDiff, dist
 import { SOLID } from '../world/room.js';
 import { emit } from './events.js';
 import { moveCircle, tileAtPx, mowSector } from './grid.js';
-import { queueHit, applyStop, trauma, freeze, addShells } from './combat.js';
+import { queueHit, applyStop, trauma, freeze, addShells, knockStep } from './combat.js';
 import { spawnShot, spawnCloud, parryShot, scuffShot } from './shots.js';
 import { shieldBlocks } from './enemies.js';
 import { setAnim, loopAnim } from './anim.js';
@@ -59,6 +59,7 @@ export function stepPlayer(sim, inp) {
     moveCircle(sim.room, p, p.vx, p.vy, B.bodyR);
   }
   if (p.recoilT < p.recoilN) { p.recoilT++; const d = sim.C.blunderbuss.recoil.dist * outShare(p.recoilT, p.recoilN); moveCircle(sim.room, p, p.recoilX * d, p.recoilY * d, B.bodyR); }
+  { const k = knockStep(p); if (k > 0) moveCircle(sim.room, p, p.kbX * k, p.kbY * k, B.bodyR); } // a blow that hurt him knocks him along it
   p.shotImmune = p.rollImm || p.shoveImm || p.immune > 0;
   p.shells = p.ammo / 3;
   animate(sim, p);

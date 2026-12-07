@@ -256,15 +256,17 @@ add; a new stop may begin at most every 4 ticks. Knockback begins after the stop
 
 | Hit | Stop | Trauma | Knock | Flash |
 |---|---|---|---|---|
-| light swing | 2 | .12 | 6 over 6 | 3 |
-| third swing | 4 | .25 | 18 over 10 | 4 |
+| light swing | 2 | .12 | 10 over 6 | 3 |
+| third swing | 4 | .25 | 24 over 10 | 4 |
 | shove | 6 | .40 | 48 over 12 | 5 |
-| pellet, burn, blast | 0 | .05 | 4 over 4 | 2 |
+| pellet | 0 | .05 | 5 over 4 | 2 |
+| slug (a ball struck back) | 0 | .05 | 10 over 5 | 2 |
+| burn, blast | 0 | .05 | none; 14 over 6 | 2 |
 | detonation (on the powdered body) | 3 | .30 | 14 over 6 | 4 |
 | parry | 4, world 1 | .22 | none | 3 |
-| kill by Bram's own hand | 5 | .28 | 20 over 6 | 4 |
+| kill by Bram's own hand | 5 | .28 | 28 over 8 | 4 |
 
-World freezes: Bram hit 7; last kill of a fight 8 then slow motion (7 world steps in 20, for 30 ticks). Only blows of
+World freezes: Bram hit 4, and he is knocked 12 px over 8 ticks along the blow (fire does not knock); last kill of a fight 8 then slow motion (7 world steps in 20, for 30 ticks). Only blows of
 Bram's own hands stop Bram.
 
 ## Fairness, counted by the sim

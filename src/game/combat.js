@@ -214,6 +214,7 @@ function hurtPlayer(sim) {
   if (q.src === 'fire' && !escapeNear(sim)) sim.fair.trapped++;
   emit(sim, 'player_hurt', p.x, p.y, q.dir, n, p.hp, q.warn, -1, q.src);
   trauma(sim, F.trauma); freeze(sim, F.freeze, 'hurt');
+  if (q.src !== 'fire' && F.knock > 0) setKnock(p, q.dir, F.knock, F.knockT);
   if (sim.fx.slow.t > 0) sim.fx.slow.t = 0;
   if (p.hp <= 0) { p.hp = 0; p.dead = true; p.state = 'dead'; p.t = 0; p.swing = null; sim.over = sim.over || 'dead'; emit(sim, 'player_die', p.x, p.y); }
 }
