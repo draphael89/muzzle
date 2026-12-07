@@ -6,8 +6,8 @@
 //            the top is lit, there is no outline and no dark underside, and as `thin` rises holes open where the noise is high and the
 //            rest comes apart into wisps and specks. Nothing fades by alpha.
 //   guard    rule C: inside a ragged band round Bram's body box, anything these painters would put on the layer above the actors goes to
-//            the ground layer instead (drawn under actors), one step paler (that layer is lit) and on a checker (so in shade it reads as a
-//            thin veil, not grey chunks): the smoke passes behind him, never over him, never a punched hole.
+//            the ground layer instead (drawn under actors) with a small emissive GLOW (that layer is lit, and in shade it turned the routed
+//            smoke slate grey): the smoke passes behind him in the same tone, never over him, never a punched hole.
 //   scorch   a ragged burnt patch with tongues along the blast, in mid ash steps, laid out once when the blast goes off into a per-decal
 //            mask; it breaks up from its edge inward in whole 2x2 blocks of 3-4 pixels, so no piece is ever smaller than three pixels.
 // Drawing allocates nothing.
@@ -16,6 +16,7 @@ import { TAU, dcos, dsin } from '../core/math.js';
 
 /** Bram's body box for rule C (set by Fx.draw each frame): x-10..x+9, y-33..y in room px, plus a guard band. on = 0: no guard */
 export const GUARD = { on: 0, x: 0, y: 0, G: null, F: null };
+export const GLOW = 24; // emissive given to smoke on the lit ground layer, so shade does not turn it slate grey (too low to bloom)
 const BAND = 2; // px round the box that always go under him; a further 0..3 px is ragged per row and column
 
 const NL = 16, LX = new Float64Array(NL), LY = new Float64Array(NL), LR = new Float64Array(NL), LS = new Float64Array(NL);
@@ -37,12 +38,12 @@ function vn(x, y, seed) { return vn1(x * 0.6 + y * 0.12, y * 0.6 - x * 0.12, see
 /** is world pixel (x, y) inside the guard (box plus its ragged band)? */
 export function guarded(x, y) {
   if (!GUARD.on) return false; const bx = Math.round(GUARD.x), by = Math.round(GUARD.y);
-  const jx = (hr(y >> 1, bx, 811) * 4) | 0, jy = (hr(x >> 1, by, 812) * 4) | 0;
+  const jx = (hr(y >> 1, 0, 811) * 4) | 0, jy = (hr(x >> 1, 0, 812) * 4) | 0; // the ragged edge is fixed to the world, so it never rerolls as he moves
   return x >= bx - 10 - BAND - jx && x <= bx + 9 + BAND + jx && y >= by - 33 - BAND - jy && y <= by + BAND;
 }
 /** one pixel through the guard: on the fx layer inside the guard it goes to the ground layer */
 export function put(ov, x, y, ramp, step, em) {
-  if (ov === GUARD.F && guarded(x, y)) { if ((x + y) & 1) GUARD.G.set(ramp, step + 1, em).px(x, y); } else ov.set(ramp, step, em).px(x, y); // the ground layer is lit: a step up keeps it as pale as above
+  if (ov === GUARD.F && guarded(x, y)) GUARD.G.set(ramp, step, em > GLOW ? em : GLOW).px(x, y); else ov.set(ramp, step, em).px(x, y); // the ground layer is lit: a step up keeps it as pale as above
 }
 
 /**
@@ -69,7 +70,7 @@ export function billow(ov, ramp, lo, mid, hi, thin, seed, em = 0, nx = 0, ny = 0
     const g = raw - FD[i - 2 * w] + (raw - FD[i - 1]) * 0.5 + (n - 0.5) * 0.12, m = d - thr;
     if (m < 0.09 && ((x + y + seed) & 1)) continue; // the fringe is broken on a checker: a soft edge, not a line
     const step = m < 0.09 ? lo : g > 0.2 ? hi : mid;
-    if (guardOn && guarded(x, y)) { if ((x + y) & 1) G.set(ramp, step + 1, em).px(x, y); } else ov.set(ramp, step, em).px(x, y); // the ground layer is lit: a step up keeps it as pale as above
+    if (guardOn && guarded(x, y)) G.set(ramp, step, em > GLOW ? em : GLOW).px(x, y); else ov.set(ramp, step, em).px(x, y); // the ground layer is lit: a step up keeps it as pale as above
   }
   nl = 0;
 }
@@ -80,20 +81,21 @@ export const SW = 120, SH = 104; // the mask box per decal, centred on the blast
 export function scorchMask(tone, order, r, sd) {
   tone.fill(0); order.fill(0);
   const cx = SW >> 1, cy = SH >> 1, nt = 4 + (sd & 3), a0 = hr(sd, 1, 401) * TAU;
+  for (let b = 0; b < 7; b++) SB[b] = hr(sd, b, 402); SB[7] = SB[0];
+  for (let t = 0; t < nt; t++) { const a = a0 + (t / nt) * TAU + (hr(sd, t, 403) - 0.5) * 1.1; TU[t] = dcos(a); TV[t] = dsin(a); TL[t] = r * (0.6 + 0.4 * hr(sd, t, 404)); TW[t] = r * (0.11 + 0.08 * hr(sd, t, 405)); }
   for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
     const dx = x - cx, dy = (y - cy) / 0.78; // the ground seen at a slant
     const dist = Math.sqrt(dx * dx + dy * dy); if (dist > r * 1.3) continue;
     // the patch: a radius that wanders over 7 bins round it
-    const pa = (Math.atan2(dy, dx) / TAU + 0.5) * 7, b = pa | 0, f = pa - b, k0 = hr(sd, b % 7, 402), k1 = hr(sd, (b + 1) % 7, 402), kk = k0 + (k1 - k0) * f * f * (3 - 2 * f);
+    const pa = (Math.atan2(dy, dx) / TAU + 0.5) * 7, b = pa | 0, f = pa - b, k0 = SB[b % 7], k1 = SB[b % 7 + 1], kk = k0 + (k1 - k0) * f * f * (3 - 2 * f);
     const rp = r * (0.42 + 0.22 * kk); let v = 1 - dist / rp;
     // tongues along the blast: tapered streaks from the patch out to 0.7..1.2 r
     for (let t = 0; t < nt; t++) {
-      const a = a0 + (t / nt) * TAU + (hr(sd, t, 403) - 0.5) * 1.1, L = r * (0.6 + 0.4 * hr(sd, t, 404)), w = r * (0.11 + 0.08 * hr(sd, t, 405));
-      const ux = dcos(a), uy = dsin(a), along = dx * ux + dy * uy; if (along <= 0 || along > L) continue;
+      const L = TL[t], w = TW[t], ux = TU[t], uy = TV[t], along = dx * ux + dy * uy; if (along <= 0 || along > L) continue;
       const side = Math.abs(dx * uy - dy * ux), ww = w * (1 - along / L) + 0.6; const s = (1 - side / ww) * (1 - 0.55 * along / L); if (s > v) v = s;
     }
-    const n = vn(x + sd, y, sd + 7); if (v <= 0.16 + (n - 0.5) * 0.5) continue;
-    const nt2 = vn(x * 0.7, y * 0.7 + 40, sd + 11); tone[y * SW + x] = v > 0.55 ? (nt2 < 0.4 ? 4 : 5) : v > 0.28 ? (nt2 < 0.55 ? 5 : 6) : 6; // charred in patches, browner out to the edge
+    if (v <= -0.09) continue; if (v < 0.41) { const n = vn(x + sd, y, sd + 7); if (v <= 0.16 + (n - 0.5) * 0.5) continue; } // the edge noise only where it can matter
+    const nt2 = vn1(x * 0.7, y * 0.7 + 40, sd + 11); tone[y * SW + x] = v > 0.55 ? (nt2 < 0.4 ? 4 : 5) : v > 0.28 ? (nt2 < 0.55 ? 5 : 6) : 6; // charred in patches, browner out to the edge
     const bx = x >> 1, by = y >> 1, nb = hr(bx, by, sd + 9); // break order per 2 px block: the edge first, in blobs
     order[y * SW + x] = 1 + Math.min(254, (Math.max(0, Math.min(1, v * 0.75 + nb * 0.35 - 0.05)) * 253) | 0);
   }
@@ -101,11 +103,11 @@ export function scorchMask(tone, order, r, sd) {
   // cluster of three or more: no single-pixel scatter, at any tick of its life
   for (let y = 0; y < SH; y += 2) for (let x = 0; x < SW; x += 2) {
     const i = y * SW + x, c = (tone[i] ? 1 : 0) + (tone[i + 1] ? 1 : 0) + (tone[i + SW] ? 1 : 0) + (tone[i + SW + 1] ? 1 : 0);
-    let o = 255; for (const j of BLK) if (tone[i + j] && order[i + j] < o) o = order[i + j];
-    for (const j of BLK) { if (c < 3) { tone[i + j] = 0; order[i + j] = 0; } else if (tone[i + j]) order[i + j] = o; }
+    let o = 255; for (let q = 0; q < 4; q++) { const j = BLK[q]; if (tone[i + j] && order[i + j] < o) o = order[i + j]; }
+    for (let q = 0; q < 4; q++) { const j = BLK[q]; if (c < 3) { tone[i + j] = 0; order[i + j] = 0; } else if (tone[i + j]) order[i + j] = o; }
   }
 }
-const BLK = [0, 1, SW, SW + 1];
+const BLK = new Int32Array([0, 1, SW, SW + 1]), SB = new Float64Array(8), TU = new Float64Array(8), TV = new Float64Array(8), TL = new Float64Array(8), TW = new Float64Array(8);
 /** draw a scorch mask at (x, y), broken up to brk (0 whole .. 1 gone) */
 export function scorchDraw(G, ramp, tone, order, x, y, brk) {
   const cut = (brk * 255) | 0, ox = Math.round(x) - (SW >> 1), oy = Math.round(y) - (SH >> 1);

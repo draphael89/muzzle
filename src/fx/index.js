@@ -18,7 +18,7 @@ import { tileAtPx, blocksShot } from '../game/grid.js';
 import { Overlay } from './overlay.js';
 import { blastBody, blastRing, smokeCluster, chunkAt, chunkCount, chunkDeath, hr } from './blast.js';
 import { TONGUE } from './tongues.js';
-import { GUARD, lobes, lobe, billow, put, scorchMask, scorchDraw, SW, SH } from './smoke.js';
+import { GUARD, GLOW, lobes, lobe, billow, put, scorchMask, scorchDraw, SW, SH } from './smoke.js';
 
 export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
@@ -418,7 +418,7 @@ class Fx {
         const dx = (rnd(gen, k, 4) - 0.5) * t * 0.05, lx = cx + dcos(a) * dist + dx, ly = cy + dsin(a) * dist * 0.5 - t * 0.02 - (dsin(a) < 0 ? lr * 0.3 : 0);
         lobe(lx, ly, lr, 0.7);
       }
-      billow(G, sm, 4, 5, 7, (1 - end) * 0.9 + 0.38, gen, 0, t * 0.05, t * 0.08); // the noise rises through it: it churns
+      billow(G, sm, 5, 6, 7, (1 - end) * 0.9 + 0.38, gen, GLOW, t * 0.05, t * 0.08); // the noise rises through it: it churns
       // two small wisps rising off the top, in the unlit layer: sparse enough never to hide a body (and guarded off Bram)
       for (let k = 0; k < 2; k++) {
         const ph = (t + k * 23) % 46, u = ph / 46; if (end < 1 && k) continue;
@@ -433,7 +433,7 @@ class Fx {
       if (P.life[i] <= 0 || P.layer[i] !== layer || P.t[i] < P.delay[i]) continue; const L = P.life[i] - P.delay[i], u = (P.t[i] - P.delay[i]) / L, T = PT[P.kind[i]];
       if (P.kind[i] === PK.BLAST) { smokeCluster(layer ? F : G, P.x[i], P.y[i] - P.z[i], P.r0[i], u, P.seed[i] | 0, P.vx[i] * 10); continue; }
       const r = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - u) * (1 - u));
-      puff(layer ? F : G, P.x[i], P.y[i] - P.z[i] - u * PRISE[P.kind[i]] * 0.5, r, u, T[0], T[1], T[2], T[3], P.seed[i] | 0, 0, PRISE[P.kind[i]]);
+      puff(layer ? F : G, P.x[i], P.y[i] - P.z[i] - u * PRISE[P.kind[i]] * 0.5, r, u, T[0], T[1], T[2], T[3], P.seed[i] | 0, 0, PRISE[P.kind[i]], P.kind[i] === PK.DUST ? 0.45 : 0);
     }
   }
 

@@ -9,13 +9,14 @@ import { lobes, lobe, billow, put } from './smoke.js';
 /**
  * a puff of smoke or dust at u = 0..1 of its life: two to four overlapping lobes of different sizes (smoke.js billow) that spread, rise
  * unevenly (the top lobe fastest, so it stretches into a wisp) and thin into holes, wisps and specks. No outline, no dark underside.
- * tones: ramp id and three steps (lo: broken fringe, mid: body, hi: lit top); rise: px the top lobe climbs over the life
+ * tones: ramp id and three steps (lo: broken fringe, mid: body, hi: lit top); rise: px the top lobe climbs over the life;
+ * thin0: how thin it is from the start (dust is a veil that is gone fast, never a clod)
  */
-export function puff(ov, x, y, r, u, ramp, lo, mid, hi, seed, em = 0, rise = 3) {
+export function puff(ov, x, y, r, u, ramp, lo, mid, hi, seed, em = 0, rise = 3, thin0 = 0) {
   if (r < 1.6) { // a speck or two, thinning
     if (u > 0.8) return; const X = Math.round(x), Y = Math.round(y); put(ov, X, Y, ramp, u < 0.5 ? hi : mid, em); if (u < 0.45 && r > 1.1) put(ov, X + 1, Y, ramp, mid, em); return;
   }
-  const side = seed & 1 ? 1 : -1, sp = 1 + u * 0.7, th = u < 0.3 ? 0 : (u - 0.3) / 0.7, h1 = hr(seed, 1, 81), h2 = hr(seed, 2, 81);
+  const side = seed & 1 ? 1 : -1, sp = 1 + u * 0.7, th = Math.min(1, (u < 0.3 ? 0 : (u - 0.3) / 0.7) + thin0 * (0.5 + u)), h1 = hr(seed, 1, 81), h2 = hr(seed, 2, 81);
   lobes();
   lobe(x, y, r * 0.78, 0.82);
   lobe(x + side * r * (0.55 + 0.25 * h1) * sp, y + r * 0.2 - u * rise * 0.4, r * (0.5 + 0.15 * h2), 0.8);
