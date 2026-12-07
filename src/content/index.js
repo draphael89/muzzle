@@ -4,6 +4,9 @@ import bram from './player/bram.js';
 import hedge_cleaver from './weapons/hedge_cleaver.js';
 import blunderbuss from './weapons/blunderbuss.js';
 import surveyor from './enemies/surveyor.js';
+import bulwark from './enemies/bulwark.js';
+import intern from './enemies/intern.js';
+import bailiff from './enemies/bailiff.js';
 import dummy from './props/dummy.js';
 import pitcher from './props/pitcher.js';
 import powder from './rules/powder.js';
@@ -11,7 +14,7 @@ import fire from './rules/fire.js';
 import feel from './rules/feel.js';
 import sim from './rules/sim.js';
 
-export const DEFAULTS = { bram, hedge_cleaver, blunderbuss, surveyor, dummy, pitcher, powder, fire, feel, sim };
+export const DEFAULTS = { bram, hedge_cleaver, blunderbuss, surveyor, bulwark, intern, bailiff, dummy, pitcher, powder, fire, feel, sim };
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 function clone(v) { if (Array.isArray(v)) return v.map(clone); if (isObj(v)) { const o = {}; for (const k of Object.keys(v)) o[k] = clone(v[k]); return o; } return v; }

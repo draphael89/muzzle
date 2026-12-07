@@ -152,6 +152,17 @@ through. Then `rest`, shield low, open from the front for 40 ticks. 140 health, 
 
 Sockets: `rim` (top middle of the shield, where the slam starts), `head`, `feet`.
 
+Decisions where the spec is silent (sim round 4, `src/content/enemies/bulwark.js`):
+- **He turns 3 degrees a tick** toward Bram while he walks, so circling him works and "behind" exists. His shield faces the way he walks.
+- **What the shield stops**: pellets, motes, slugs and Bram's swing, when they come from inside 70 degrees of his heading. A blocked shot
+  ends with reason 6 and a `shield` event; a blocked swing does no damage, gives no spark and leaves no shell. A blast and fire still
+  get through. The shield is open (no front) in `rest`, `hurt`, `stun` and `die`.
+- **The slam lands on slam tick 3**, the first tick of the "held low and buried" cel. It is a sector from his centre, 9 + 34 px deep and
+  100 degrees wide, tested against Bram's hurt circle. He plants only when Bram is inside 40 px (feet to feet) and inside that arc.
+- **A shove turns him** to face along the shove, so his back is toward Bram for a moment. A shove that drives him into a wall
+  stuns him (16 ticks, the stun clip).
+- **Hurt**: a hit of 20 or more that gets past the shield while he walks knocks him back a step.
+
 ### The Defoliant Intern: a rat
 
 A young rat in an apron far too big for him, hunched under a sloshing brass-banded tank strapped to his back with a hose that
@@ -175,6 +186,19 @@ clear, sooty and dazed; no gore). Shot or struck mid-whistle he is knocked 48 px
 | `die` | 4, 4, 5, 5, 6 | thrown clear, tumbling, lands flat and sooty with one ear twitching |
 
 Sockets: `valve` (the top of the tank), `drip` (the hose end), `head`, `feet`.
+
+Decisions where the spec is silent (sim round 4, `src/content/enemies/intern.js`, oil in `src/content/rules/fire.js`):
+- **A fuse, not a death**: damage never kills him. Lethal damage leaves him at 1 health, so he is under a quarter and whistles. Only his
+  own tank ends him, which is why the die clip always follows a blast.
+- **Mid-whistle knock**: shot or struck mid-whistle, he slides 48 px along the blow over at most 12 ticks. It takes fewer ticks when the
+  whistle has fewer left, so he always lands before the tank goes. Burning does not knock him.
+- **Hurt and stun**: a hit of 12 or more while he runs bowls him over (hurt). A shove that meets him while he runs sits him down (stun,
+  16). Both end in `whistle` if he is under a quarter, otherwise he runs on.
+- **The blast** pushes other bodies 20 px over 8 ticks (a powder blast pushes 14 over 6). It sets off powder on him first, if he
+  carries any, and a roll passes through it.
+- **Oil**: a cell of OIL burns 100 to 140 ticks (longer than grass, and longer than Bram's grace). Fire spreads into or out of it in 2
+  to 4 ticks, and it jumps to oil up to 2 cells away, because a drip every 6 px leaves gaps in the 4 px grid. A body standing in
+  burning oil takes twice the burn damage.
 
 ### The Cinder Bailiff: a hound
 
@@ -200,6 +224,21 @@ for 45 ticks. Needs an attack token like the Surveyor. 70 health, radius 7.
 | `die` | 6, 4, 4, 5, 5, 6 | spins on one heel, the coat wraps him, he goes down in a heap of plum with one ear out |
 
 Sockets: `muzzleL`, `muzzleR` (the pistol mouths), `whistle`, `head`, `feet`.
+
+Decisions where the spec is silent (sim round 4, `src/content/enemies/bailiff.js`):
+- **Speed 1.1 px a tick**: faster than the Surveyor (0.8), slower than Bram (1.6), so Bram can catch him.
+- **Holding the band**: inside 90 to 120 px he circles at 0.8 of his speed. Outside the band he closes or backs off. If Bram stays
+  inside 90 px for 45 move ticks in a row, he whistles where he stands, as the Surveyor plants. He whistles only on screen, with a
+  clear line to Bram, and with the attack token.
+- **The token** is the Surveyor's `aim` token. He takes it at the whistle and frees it when his rest ends.
+- **Shots** leave on fire ticks 1, 15 and 29 (the first tick of cels 0, 2 and 4), from the left pistol, the right pistol, then both.
+  Each starts 8 px along the aim from his chest, and never nearer than 32 px to Bram's chest. The Surveyor's 24 left a Bram rushing
+  him one tick short of the fairness bound. The third shot is the ball to strike: 4 px, gold. Struck back into him, it stuns him
+  (16 ticks, the stun clip).
+- **Vault**: he vaults over LOW tiles (fences, stumps, barrels, the fire pit). He never vaults a WALL, and Hollow's hedges are WALL. He
+  vaults only when there is open ground within 48 px beyond. He is in the air over ticks 5 to 15 of the vault clip, then waits 30 move
+  ticks before he can vault again.
+- **Hurt**: a hit of 12 or more while he walks folds him over.
 
 ### Still to come
 

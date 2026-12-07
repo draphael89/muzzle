@@ -5,6 +5,7 @@ import { emit } from './events.js';
 import { moveCircle, tileAtPx, mowSector } from './grid.js';
 import { queueHit, applyStop, trauma, freeze, addShells } from './combat.js';
 import { spawnShot, spawnCloud, parryShot, scuffShot } from './shots.js';
+import { shieldBlocks } from './enemies.js';
 import { setAnim, loopAnim } from './anim.js';
 
 export function makePlayer(sim, x, y, loadout) {
@@ -129,6 +130,7 @@ function swingHits(sim, p, w, S) {
     const ey = e.y - e.lift;
     if (sdSector(e.x, ey, p.x, cy, w.angle - w.half, 2 * w.half, w.reach) - e.r > 0) continue;
     e.hitBy = p.swingSerial; any = true;
+    if (shieldBlocks(sim, i, datan2(ey - cy, e.x - p.x), e.x, ey, 'swing')) continue; // the blade meets the Bulwark's shield: no damage, no spark, no shell
     const h = queueHit(sim, i, S.dmg, S.feel, datan2(ey - cy, e.x - p.x), e.x, ey, 'swing'); if (!h) return;
     h.hand = true; h.spark = true; h.shells = H.shellThirdsPerHit;
     sim.stats.swingHits++;
@@ -193,7 +195,7 @@ function stepShove(sim, p) {
   for (let i = 0; i < sim.enemies.length; i++) {
     const e = sim.enemies[i]; if (!e.alive || e.state === 'die' || e.shoveBy === p.shoveSerial) continue;
     const rr = B.bodyR + e.r + S.hitPad, ey = e.y - e.lift; if (dist2(e.x, ey, p.x, cy) > rr * rr) continue;
-    e.shoveBy = p.shoveSerial; e.shoveWall = 1; // the next wall it meets while this push runs costs it wallBonus
+    e.shoveBy = p.shoveSerial; e.shoveWall = 2; // 2: the push is pending (it starts when the hit resolves); 1 while it runs: the next wall it meets costs it wallBonus
     const h = queueHit(sim, i, 0, 'shove', dir, e.x, ey, 'shove'); if (h) { h.hand = true; h.spark = true; h.knock = S.push; h.knockT = S.pushTicks; }
     sim.stats.shoveHits++;
   }

@@ -58,7 +58,8 @@ export function createSim({ seed, room, loadout, content, props }) {
 function newStats() {
   return { kills: 0, dmg: 0, dmgBy: {}, hitsTaken: 0, pipsLost: 0, parries: 0, scuffs: 0, swingHits: 0, pelletHits: 0, slugHits: 0, shoveHits: 0, shots: 0, volleys: 0,
     shellsMade: 0, shellsWasted: 0, powderAdded: 0, blasts: 0, blastDrop: 0, chainDrop: 0, chainLen: [], chainMax: 0, maxBlastsTick: 0, overBlastTicks: 0,
-    fireCapTicks: 0, hitDrop: 0, shotCapDrop: 0, offscreenDrop: 0, shotPoolDrop: 0, cloudDrop: 0, mowed: 0 };
+    fireCapTicks: 0, hitDrop: 0, shotCapDrop: 0, offscreenDrop: 0, shotPoolDrop: 0, cloudDrop: 0, mowed: 0,
+    shieldBlocks: 0, pistolShots: 0, slams: 0, slamHits: 0, tankBlasts: 0, oilDrips: 0, vaults: 0, hostilePeak: 0 };
 }
 
 function step(sim, inp) {
@@ -108,9 +109,9 @@ function burnBodies(sim) {
   if (g.burning === 0 && p.fireT === 0) { for (let i = 0; i < sim.enemies.length; i++) sim.enemies[i].burnT = 0; return; }
   for (let i = 0; i < sim.enemies.length; i++) {
     const e = sim.enemies[i]; if (!e.alive || e.state === 'die') continue;
-    if (!isBurning(g, cellOf(g, e.x, e.y))) { e.burnT = 0; continue; }
+    const c = cellOf(g, e.x, e.y); if (!isBurning(g, c)) { e.burnT = 0; continue; }
     e.burnT++;
-    if (e.burnT % Fi.enemyDmgEvery === 0) queueHit(sim, i, Fi.enemyDmg, 'burn', 0, e.x, e.y - e.lift, 'burn');
+    if (e.burnT % Fi.enemyDmgEvery === 0) queueHit(sim, i, g.hot[c] ? Fi.enemyDmg * Fi.oil.dmgMul : Fi.enemyDmg, 'burn', 0, e.x, e.y - e.lift, 'burn'); // an oiled cell burns hot
     if (e.burnT % Fi.enemySparkEvery === 0) queueSpark(sim, e.x, e.y - e.lift, i, 'burn', 1);
   }
   if (p.dead) return;
@@ -137,13 +138,14 @@ export function hashSim(sim) {
   for (let i = 0; i < sim.enemies.length; i++) {
     const e = sim.enemies[i]; if (!e.alive) continue;
     num(i); num(e.id); num(e.x); num(e.y); num(e.hp); num(e.powder); str(e.state); num(e.t); num(e.stop); num(e.stopAt); num(e.aimX); num(e.aimY); num(e.kbT); num(e.kbPx); num(e.burnT); num(e.side); num(e.flash); num(e.crowd); num(e.volT);
+    num(e.face); num(e.oil); num(e.vx0); num(e.vy0); num(e.vx1); num(e.vy1); num(e.vaultCd); num(e.teleSeen); num(e.stunT); num(e.kbN); str(e.token);
   }
   for (let i = 0; i < sim.shots.length; i++) { const s = sim.shots[i]; if (!s.alive) continue; num(i); num(s.id); num(s.x); num(s.y); num(s.vx); num(s.vy); num(s.life); num(s.stop); }
   for (let i = 0; i < sim.zones.length; i++) { const z = sim.zones[i]; if (!z.alive) continue; num(i); num(z.x); num(z.y); num(z.r); num(z.life); }
   const q = sim.chain; num(q.len); for (let k = 0; k < q.len; k++) { const j = (q.head + k) % q.n; num(q.due[j]); num(q.idx[j]); num(q.depth[j]); }
   num(g.burning); num(g.ignitedTotal);
-  if (g.burning > 0 || g.ignitedTotal > 0) { let h2 = 0x811c9dc5; for (let i = 0; i < g.state.length; i++) h2 = Math.imul(h2 ^ (g.state[i] | (g.burnT[i] << 8)), 0x01000193); num(h2 >>> 0); }
-  let cut = 0; for (let i = 0; i < g.state.length; i++) if (g.state[i] === 1) cut++; num(cut);
+  if (g.burning > 0 || g.ignitedTotal > 0) { let h2 = 0x811c9dc5; for (let i = 0; i < g.state.length; i++) h2 = Math.imul(h2 ^ (g.state[i] | (g.burnT[i] << 8) | (g.hot[i] << 24)), 0x01000193); num(h2 >>> 0); }
+  let cut = 0, oil = 0; for (let i = 0; i < g.state.length; i++) { if (g.state[i] === 1) cut++; else if (g.state[i] === 4) oil += i; } num(cut); num(oil); num(g.oiled); // oil: the sum of oiled cell indices (where the trail lies)
   if (sim.dummy) num(sim.dummy.total);
   return H >>> 0;
 }

@@ -7,4 +7,5 @@ export default {
   playerGrace: 90, playerDmg: 1, // grace 27 -> 45 (round 1) -> 90 (round 3, Q6: the last lever after tokenHold 90). Keep it <= burnMin, or one burning cell can never hurt
   graceWarn: 9, // the hurt_grace event fires this many ticks before the grace runs out
   trappedR: 40,
+  oil: { burnMin: 100, burnMax: 140, spreadMin: 2, spreadMax: 4, dmgMul: 2 }, // [new] an oiled cell (the Intern's trail) burns on any floor but water and puts its fire out only after 100-140 ticks (longer than playerGrace, so it can hurt Bram); fire passes into or out of it in 2-4 ticks; bodies on it burn for twice the damage
 };

@@ -8,9 +8,9 @@ import { createSim, NO_INPUT, EVENTS } from '../src/game/index.js';
 import { DEFAULTS, makeContent } from '../src/content/index.js';
 import { greybox, makeRoom, fillMat, fillTiles, MAT, SOLID } from '../src/world/room.js';
 import { spawnShot } from '../src/game/shots.js';
-import { applyStop } from '../src/game/combat.js';
+import { applyStop, killEnemy, stun as stunEnemy } from '../src/game/combat.js';
 import { lightDisc, CS } from '../src/game/grid.js';
-import { DEG, dcos, dsin } from '../src/core/math.js';
+import { DEG, dcos, dsin, angDiff } from '../src/core/math.js';
 import { Rng } from '../src/core/rng.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -708,7 +708,7 @@ function eventsCheck(fault) {
   const src = (fault && fault.src) || fs.readdirSync(path.join(ROOT, 'src/game')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(ROOT, 'src/game', f), 'utf8')).join('\n');
   const used = new Set([...src.matchAll(/emit\(sim, '([a-z_]+)'/g)].map((m) => m[1]));
   for (const u of used) need(u in EVENTS, `emitted but not listed: ${u}`);
-  const want = ['interact', 'exit', 'powder_clear', 'swing', 'swing_hit', 'mow', 'fire', 'shell', 'pellet_hit', 'powder', 'cloud', 'spark', 'detonate', 'cloud_blast', 'ignite', 'burnout', 'shot', 'shot_end', 'parry', 'slug_hit', 'roll', 'shove', 'shove_hit', 'step', 'enemy_state', 'enemy_tell', 'enemy_lock', 'enemy_fire', 'enemy_hurt', 'enemy_stun', 'enemy_die', 'player_hurt', 'player_die', 'freeze', 'prop_hit'];
+  const want = ['interact', 'exit', 'powder_clear', 'swing', 'swing_hit', 'mow', 'fire', 'shell', 'pellet_hit', 'powder', 'cloud', 'spark', 'detonate', 'cloud_blast', 'ignite', 'burnout', 'shot', 'shot_end', 'parry', 'slug_hit', 'roll', 'shove', 'shove_hit', 'step', 'enemy_state', 'enemy_tell', 'enemy_lock', 'enemy_fire', 'enemy_hurt', 'enemy_stun', 'enemy_die', 'player_hurt', 'player_die', 'freeze', 'prop_hit', 'enemy_warn', 'shield', 'slam', 'oil', 'tank_blast', 'vault'];
   for (const w of want) need(w in EVENTS, `required event missing: ${w}`);
   for (const k of Object.keys(EVENTS)) need(used.has(k), `listed but never emitted: ${k}`);
   let threw = false; try { await_emit(mk()); } catch { threw = true; } need(threw, 'emit accepted an unknown type');
@@ -732,16 +732,24 @@ group('events', eventsCheck, [
 // garbage stays out. The child measures 10 chunks of 500 ticks: gc(), heap used, step, heap used. A chunk's growth is what it allocated
 // (500 ticks allocate far less than a young-generation scavenge needs). It also reports the retained growth after a final gc().
 import { execFileSync } from 'node:child_process';
-// Bounds, from the clean figures (Node 24, this fight, 10 runs): allocation 2.1-2.2 KB a tick, retained 23-77 KB.
+// Bounds, from the clean figures (Node 24, this fight, 10 runs): allocation 2.1-2.2 KB a tick, retained 23-77 KB (heap used; on the object
+// heap below, round 4 measures 1.5 KB a tick and about -20 KB retained for three Surveyors, 1.9 KB and about -15 KB for the roster).
 // The allocation is not objects: a sampling heap profile puts it all on doubles boxed where a function returns one (datan2, dsin,
 // Math.sqrt, the Surveyor's and Bram's per-tick maths). They die young and the sim keeps none. So the probe holds two lines:
 //  - retained after a full gc over 5,000 ticks <= 150 KB. One 4-slot array kept per tick is about 2x that bound (measured below).
 //  - allocation <= 2,600 B a tick (median chunk): a ceiling ~20% over today's figure, so a new per-tick array of 256 slots (~2 KB)
 //    fails it. One small garbage object a tick (~32 B) is below this probe's resolution: the boxed doubles hide it.
 const HEAP_BOUND = 2600, HEAP_RETAIN = 150 * 1024;
-function heapChild(mode) {
-  const sim = createSim({ seed: 4242, room: greybox(), content: { bram: { hp: 100000 }, surveyor: { hp: 1e9, tokenHold: 0 } }, props: { dummy: true, pitcher: true } });
-  sim.setPitcher(true); for (const [x, y] of [[300, 80], [420, 230], [140, 250]]) sim.spawn('surveyor', x, y);
+// The object heap: heap used minus V8's code and trusted spaces. Machine code and type feedback are not sim allocation, and they grow as
+// the JIT tiers up code that a fresh spawn reaches again (the roster probe respawns an Intern every few seconds: 20,000 more ticks grew
+// code + trusted by ~41 KB while the object heap shrank). Counted in, they made the roster probe's retained figure creep with run length.
+import { getHeapSpaceStatistics } from 'node:v8';
+const objHeap = () => { let n = 0; for (const s of getHeapSpaceStatistics()) if (!/code|trusted|read_only/.test(s.space_name)) n += s.space_used_size; return n; };
+function heapChild(mode0) {
+  const roster = mode0.startsWith('roster'), mode = roster ? mode0.slice(7) || 'clean' : mode0; // roster-*: the round 4 kinds instead of three Surveyors
+  const sim = createSim({ seed: 4242, room: greybox(), content: { bram: { hp: 100000 }, surveyor: { hp: 1e9, tokenHold: 0 }, bulwark: { hp: 1e9 }, bailiff: { hp: 1e9 } }, props: { dummy: true, pitcher: true } });
+  sim.setPitcher(true);
+  if (roster) { sim.spawn('bulwark', 300, 80); sim.spawn('bailiff', 420, 230); sim.spawn('surveyor', 140, 250); } else for (const [x, y] of [[300, 80], [420, 230], [140, 250]]) sim.spawn('surveyor', x, y);
   lightDisc(sim, 232, 80, 40); lightDisc(sim, 392, 216, 50);
   const inp = { ...NO_INPUT, ax: 0, ay: 0 }, leak = [], gc = globalThis.gc; let junk = null, junkSum = 0;
   const drive = (k) => { // a scripted player: circles, swings, fires, rolls and shoves on fixed beats, aims round the clock
@@ -749,14 +757,15 @@ function heapChild(mode) {
     inp.ax = sim.player.x + ((k * 7) % 160) - 80; inp.ay = sim.player.y - LIFT + ((k * 13) % 160) - 80;
     inp.swing = k % 9 === 0; inp.fire = k % 41 === 0; inp.roll = k % 97 === 0; inp.shove = k % 301 === 0;
     sim.step(inp);
+    if (roster && sim.tick % 120 === 0 && !sim.enemies.some((q) => q.alive && q.kind === 'intern')) sim.spawn('intern', k % 2 ? 420 : 160, 60); // a fresh Intern (spawning allocates once, not per tick)
     if (mode === 'garbage') { junk = new Array(256).fill(k); junkSum += junk[k & 255]; } else if (mode === 'leak') leak.push([k, k + 1, k + 2, k + 3]);
     if (sim.tick % 600 === 0) { lightDisc(sim, 232, 80, 40); lightDisc(sim, 392, 216, 50); } // keep the floor burning
   };
   let k = 0; for (; k < 3000; k++) drive(k); // warm-up: the JIT settles, the event pool reaches its size
-  gc(); const base = process.memoryUsage().heapUsed, per = [];
-  for (let c = 0; c < 10; c++) { gc(); const h0 = process.memoryUsage().heapUsed; for (let j = 0; j < 500; j++) drive(k++); per.push((process.memoryUsage().heapUsed - h0) / 500); }
-  gc(); const retained = process.memoryUsage().heapUsed - base; per.sort((x, y) => x - y);
-  console.log(JSON.stringify({ median: per[5], max: per[9], retained, shots: sim.stats.shots, volleys: sim.stats.volleys, parries: sim.stats.parries, ignited: sim.grid.ignitedTotal, junk: junk ? junkSum % 7 : 0, leak: leak.length }));
+  gc(); const base = objHeap(), per = [];
+  for (let c = 0; c < 10; c++) { gc(); const h0 = objHeap(); for (let j = 0; j < 500; j++) drive(k++); per.push((objHeap() - h0) / 500); }
+  gc(); const retained = objHeap() - base; per.sort((x, y) => x - y);
+  console.log(JSON.stringify({ median: per[5], max: per[9], retained, shots: sim.stats.shots, volleys: sim.stats.volleys, parries: sim.stats.parries, ignited: sim.grid.ignitedTotal, junk: junk ? junkSum % 7 : 0, leak: leak.length, pistol: sim.stats.pistolShots, tanks: sim.stats.tankBlasts, slams: sim.stats.slams, oil: sim.stats.oilDrips, shield: sim.stats.shieldBlocks }));
 }
 if (process.argv.includes('--heap-child')) { heapChild(arg('heap-child')); process.exit(0); }
 function heapCheck(fault) {
@@ -767,9 +776,345 @@ function heapCheck(fault) {
   need(r.retained <= HEAP_RETAIN, `retained ${r.retained} bytes over 5000 ticks, bound ${HEAP_RETAIN}`);
   return `${r.median.toFixed(1)} B/tick median (max ${r.max.toFixed(1)}), retained ${r.retained} B over 5000 ticks; ${r.volleys} volleys, ${r.shots} shots, ${r.ignited} cells lit`;
 }
+function heapRosterCheck(fault) {
+  const out = execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--heap-child', 'roster-' + ((fault && fault.mode) || 'clean')], { encoding: 'utf8' });
+  const r = JSON.parse(out.trim().split('\n').pop());
+  need(r.pistol >= 20 && r.tanks >= 10 && r.slams >= 10 && r.oil >= 100 && r.shield >= 10, 'the roster probe is not busy: ' + out);
+  need(r.median <= HEAP_BOUND, `heap grew ${r.median.toFixed(1)} bytes a tick (median chunk), bound ${HEAP_BOUND}`);
+  need(r.retained <= HEAP_RETAIN, `retained ${r.retained} bytes over 5000 ticks, bound ${HEAP_RETAIN}`);
+  return `${r.median.toFixed(1)} B/tick median (max ${r.max.toFixed(1)}), retained ${r.retained} B; ${r.pistol} pistol shots, ${r.tanks} tanks, ${r.slams} slams, ${r.oil} oil drips, ${r.shield} shield blocks`;
+}
+group('heap roster', heapRosterCheck, [
+  { name: 'a 256-slot array allocated per tick (garbage)', fault: { mode: 'garbage' } },
+  { name: 'one 4-slot array kept per tick (a leak)', fault: { mode: 'leak' } },
+]);
 group('heap', heapCheck, [
   { name: 'a 256-slot array allocated per tick (garbage)', fault: { mode: 'garbage' } },
   { name: 'one 4-slot array kept per tick (a leak)', fault: { mode: 'leak' } },
+]);
+
+// =====================================================================================================================
+// 18. round 4: the Authority's animal ranks (Bulwark, Intern, Bailiff). Spec: docs/design/combat.md "The Authority's ranks".
+import { CLIPS as BULWARK_CLIPS } from '../src/content/enemies/bulwark.js';
+import { CLIPS as INTERN_CLIPS } from '../src/content/enemies/intern.js';
+import { CLIPS as BAILIFF_CLIPS } from '../src/content/enemies/bailiff.js';
+const R4 = { bulwark: { title: 'The Eminent Domain Bulwark', clips: BULWARK_CLIPS, loops: ['idle', 'walk'] }, intern: { title: 'The Defoliant Intern', clips: INTERN_CLIPS, loops: ['idle', 'run'] }, bailiff: { title: 'The Cinder Bailiff', clips: BAILIFF_CLIPS, loops: ['idle', 'walk'] } };
+const sum = (a) => a.reduce((s, v) => s + v, 0);
+/** the clip table under a heading of combat.md: name -> holds */
+function specClips(title, text) {
+  const t = text || fs.readFileSync(path.join(ROOT, 'docs/design/combat.md'), 'utf8'), a = t.indexOf('### ' + title); need(a >= 0, 'combat.md has no section ' + title);
+  const b = t.indexOf('\n### ', a + 5), out = {};
+  for (const m of t.slice(a, b < 0 ? undefined : b).matchAll(/^\| `([a-z]+)` \| ([\d, ]+) \|/gm)) out[m[1]] = m[2].split(',').map(Number);
+  return out;
+}
+/** 18a. the clip tables: combat.md = the exported CLIPS = the holds the sim runs; loops; the numbers that sit on a cel boundary */
+function rosterShapeCheck(fault) {
+  const f = fault || {}, C = makeContent(f.over), out = [];
+  for (const [kind, R] of Object.entries(R4)) {
+    const spec = specClips(R.title, f.doc), K = C[kind], exp = f.exported && f.exported[kind] ? f.exported[kind] : R.clips;
+    eq(Object.keys(spec).sort().join(), Object.keys(exp).sort().join(), `${kind}: exported clip names vs combat.md`);
+    for (const [n, h] of Object.entries(spec)) {
+      eq(exp[n].join(), h.join(), `${kind}.${n}: exported CLIPS vs combat.md`);
+      eq(K.clips[n].holds.join(), h.join(), `${kind}.${n}: the holds the sim runs vs combat.md`);
+      eq(!!K.clips[n].loop, R.loops.includes(n), `${kind}.${n}: loop flag`);
+    }
+    eq(Object.keys(K.clips).length, Object.keys(spec).length, `${kind}: no clip beyond the table`);
+    eq(K.stun, sum(spec.stun), `${kind}: stun lasts the stun clip`);
+    out.push(`${kind} ${Object.keys(spec).length}`);
+  }
+  const fire = C.bailiff.clips.fire.holds, at = [1, 1 + fire[0] + fire[1], 1 + fire[0] + fire[1] + fire[2] + fire[3]];
+  eq(C.bailiff.shots.at.join(), at.join(), 'the Bailiff\'s shots leave on the first tick of fire cels 0, 2, 4');
+  eq(C.bailiff.shots.at[1] - C.bailiff.shots.at[0], 14, 'three shots 14 ticks apart (combat.md)'); eq(C.bailiff.shots.at[2] - C.bailiff.shots.at[1], 14, 'three shots 14 ticks apart (combat.md)');
+  const V = C.bailiff.vault, vh = C.bailiff.clips.vault.holds; eq(V.from, 1 + vh[0], 'the vault flies from the first tick of its spring cel'); eq(V.to, vh[0] + vh[1] + vh[2], 'and lands by the last tick of its clear cel');
+  eq(C.bulwark.slam.hitAt, 1 + C.bulwark.clips.slam.holds[0], 'the slam lands on the first tick of its "held low" cel');
+  return out.join(', ') + ' clips match combat.md';
+}
+group('roster shape', rosterShapeCheck, [
+  { name: 'Bulwark plant drawn 6,7,7,8 in the sim', fault: { over: (c) => { c.bulwark.clips.plant.holds = [6, 7, 7, 8]; } } },
+  { name: 'the exported Intern table drifts from the sim (whistle 6x6)', fault: { exported: { intern: { ...INTERN_CLIPS, whistle: [6, 6, 6, 6, 6, 6] } } } },
+  { name: 'combat.md\'s old Bailiff fire row (2, 6, 2, 6, 2, 8)', fault: { doc: fs.readFileSync(path.join(ROOT, 'docs/design/combat.md'), 'utf8').replace('| `fire` | 2, 12, 2, 12, 2, 8 |', '| `fire` | 2, 6, 2, 6, 2, 8 |') } },
+  { name: 'stun 20 on the Bailiff', fault: { over: { bailiff: { stun: 20 } } } },
+  { name: 'shots 13 apart', fault: { over: { bailiff: { shots: { at: [1, 14, 27] } } } } },
+  { name: 'the walk is not a loop', fault: { over: (c) => { delete c.bulwark.clips.walk.loop; } } },
+]);
+
+/** watch enemy ei for n steps. Off its transition tick, anim.clip is the state (or a loop in move) and anim.t = e.t. Every run of a fixed
+ * clip that ends naturally (not cut by stun or death) shows ticks 1..L with L the sum of its holds in combat.md; die runs to its end */
+function watchLengths(sim, ei, n, inp, kind, seen, poke) {
+  const e = sim.enemies[ei], spec = specClips(R4[kind].title), loops = R4[kind].loops; let clip = e.anim.clip, last = e.anim.t;
+  for (let k = 0; k < n && e.alive; k++) {
+    if (poke) poke(sim, e, k);
+    const ws = sim.worldSteps, held = e.stop > 0; sim.step(inp(sim, k)); if (sim.worldSteps === ws || held) { last = e.anim.t; continue; } // a held world or a hit-stop moves nothing
+    if (!e.alive) { eq(last, sum(spec.die), `${kind}: die showed`); seen.die = last; break; }
+    const a = e.anim;
+    if (a.clip !== clip) { // the run of `clip` ended last tick (the Intern's whistle ends in his blast: die)
+      if (!loops.includes(clip) && (a.clip !== 'die' || clip === 'whistle' && kind === 'intern') && a.clip !== 'stun') { eq(last, sum(spec[clip]), `${kind}: ${clip} showed`); seen[clip] = last; }
+      if (clip === 'stun' && a.clip !== 'die') { eq(last, sum(spec.stun), `${kind}: stun showed`); seen.stun = last; }
+      if (!loops.includes(a.clip)) eq(a.t, 1, `${kind}: ${a.clip} starts at t 1`);
+      clip = a.clip;
+    } else if (!loops.includes(a.clip)) eq(a.t, last + 1, `${kind}: ${a.clip} counts a tick a step`);
+    if (e.state === 'move' && e.t >= 1) need(loops.includes(a.clip), `${kind}: move shows ${a.clip}`);
+    else if (e.t >= 1 && e.state !== 'die') { eq(a.clip, e.state, `${kind}: clip in ${e.state}`); eq(a.t, e.t, `${kind}: anim.t in ${e.state}`); }
+    last = a.t;
+  }
+  return seen;
+}
+function fenceRoom(v = SOLID.LOW) { const r = openRoom(); fillTiles(r, 15, 1, 1, 18, v); return r; }
+/** 18b. every state of the three kinds lasts the sum of its clip's holds in the running sim, and anim reports clip and tick */
+function rosterLengthsCheck(fault) {
+  const out = [], stay = (s) => I(s, { ax: 0, ay: 0 });
+  { // Bulwark: walk, plant, slam, rest; then hurt (a heavy hit while he walks), stun, die
+    const seen = {}, sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), ei = sim.spawn('bulwark', 260, 200);
+    watchLengths(sim, ei, 600, stay, 'bulwark', seen, (s, e, k) => { if (seen.rest && !seen.hurt) { s.player.x = 480; s.player.y = 60; } if (e.state === 'move' && seen.rest && !seen.hurt && e.t > 3) s.hit(ei, 25); if (seen.hurt && !seen.stun && e.state === 'move' && e.t > 3) { const h = s.hit(ei, 1); h.stun = s.C.bulwark.stun; } if (seen.stun && e.state === 'move' && e.t > 3) s.hit(ei, 1e6); });
+    need(seen.plant && seen.slam && seen.rest && seen.hurt && seen.stun && seen.die, 'bulwark states seen: ' + Object.keys(seen)); out.push('bulwark ' + Object.keys(seen).length);
+  }
+  { // Intern: run, hurt, stun, whistle, die (after his blast)
+    const seen = {}, sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), ei = sim.spawn('intern', 420, 200);
+    watchLengths(sim, ei, 400, stay, 'intern', seen, (s, e, k) => { if (k === 5) s.hit(ei, 12); if (seen.hurt && !seen.stun && e.state === 'move' && e.t > 3) { const h = s.hit(ei, 1); h.stun = s.C.intern.stun; } });
+    need(seen.hurt && seen.stun && seen.whistle && seen.die, 'intern states seen: ' + Object.keys(seen)); out.push('intern ' + Object.keys(seen).length);
+  }
+  { // Bailiff: walk to the fence, vault it, whistle, fire, rest; hurt, stun, die
+    const seen = {}, sim = mk(fault, { room: fenceRoom(), loadout: { hp: 999 } }); sim.player.x = 450; const ei = sim.spawn('bailiff', 200, 200);
+    watchLengths(sim, ei, 900, stay, 'bailiff', seen, (s, e, k) => { if (seen.rest && !seen.hurt) { s.player.x = 60; s.player.y = 40; } if (seen.rest && !seen.hurt && e.state === 'move' && e.t > 3) s.hit(ei, 12); if (seen.hurt && !seen.stun && e.state === 'move' && e.t > 3) { const h = s.hit(ei, 1); h.stun = s.C.bailiff.stun; } if (seen.stun && e.state === 'move' && e.t > 3) s.hit(ei, 1e6); });
+    need(seen.vault && seen.whistle && seen.fire && seen.rest && seen.hurt && seen.stun && seen.die, 'bailiff states seen: ' + Object.keys(seen)); out.push('bailiff ' + Object.keys(seen).length);
+  }
+  return out.join(', ') + ' states, each = its clip';
+}
+group('roster lengths', rosterLengthsCheck, [
+  { name: 'the Bulwark rests 41 (holds 20, 21)', fault: (c) => { c.bulwark.clips.rest.holds = [20, 21]; } },
+  { name: 'the Intern whistles 32', fault: (c) => { c.intern.clips.whistle.holds = [6, 6, 6, 5, 5, 4]; } },
+  { name: 'stun 20 on the Bulwark', fault: { bulwark: { stun: 20 } } },
+  { name: 'the Bailiff\'s vault 4,5,6,5', fault: (c) => { c.bailiff.clips.vault.holds = [4, 5, 6, 5]; } },
+  { name: 'die 31 on the Bailiff', fault: (c) => { c.bailiff.clips.die.holds = [6, 4, 4, 5, 5, 7]; } },
+]);
+
+/** 18c. the Bulwark: the shield's front, what gets past it, the plant tell, the slam (and a roll through it), a shove turns him, wall stun */
+function bulwarkCheck(fault) {
+  const K = ref.bulwark, over = fault;
+  const setup = (bx, by, face) => { const sim = mk(over, { room: openRoom(), loadout: { hp: 999 } }); const ei = sim.spawn('bulwark', bx, by), e = sim.enemies[ei]; e.face = face; sim.C.bulwark.turn = 0; sim.C.bulwark.speed = 0; return { sim, ei, e }; };
+  { // front: a full blast of pellets from in front does nothing and says so; from behind (and from 80 deg off the front) it lands
+    const { sim, ei, e } = setup(220, 200, Math.PI); const log = steps(sim, 20, (s, k) => I(s, { fire: k === 0, ax: e.x, ay: e.y - e.lift }));
+    eq(e.hp, K.hp, 'pellets from the front do nothing'); eq(e.powder, 0, 'and leave no powder'); need(all(log, 'shield').length >= 2, 'a shield event per pellet: ' + all(log, 'shield').length);
+    need(all(log, 'shot_end').some((q) => q.n === 6), 'a pellet ends with reason 6 (shield)');
+    for (const [face, name] of [[0, 'behind'], [Math.PI + 80 * DEG, '80 degrees off his front']]) { const t = setup(220, 200, face); steps(t.sim, 20, (s, k) => I(s, { fire: k === 0, ax: t.e.x, ay: t.e.y - t.e.lift })); need(t.e.hp < K.hp, `pellets from ${name} land`); }
+    const t2 = setup(220, 200, Math.PI + 58 * DEG); steps(t2.sim, 20, (s, k) => I(s, { fire: k === 0, ax: t2.e.x, ay: t2.e.y - t2.e.lift })); eq(t2.e.hp, K.hp, 'pellets 58 degrees off his front still meet the shield');
+  }
+  { // a swing from the front: no damage, no shell, a shield event k swing; from behind it lands
+    const { sim, e } = setup(170, 186, Math.PI); sim.player.ammo = 0; const log = steps(sim, 20, (s, k) => I(s, { swing: k === 0, ax: e.x, ay: e.y - e.lift }));
+    eq(e.hp, K.hp, 'a front swing does nothing'); eq(sim.player.ammo, 0, 'and makes no shell'); need(first(log, 'shield', (q) => q.k === 'swing'), 'shield event for the swing');
+    const t = setup(170, 186, 0); steps(t.sim, 20, (s, k) => I(s, { swing: k === 0, ax: t.e.x, ay: t.e.y - t.e.lift })); need(t.e.hp < K.hp, 'a swing from behind lands');
+  }
+  { // what gets past the front: a detonation, fire underfoot, the opening during rest
+    const { sim, ei, e } = setup(220, 200, Math.PI); e.powder = 2; sim.spark(e.x, e.y - e.lift, ei); steps(sim, 2); eq(e.hp, K.hp - 2 * ref.powder.det.dmgPerStack, 'a detonation on him gets through');
+    const r = openRoom(); fillMat(r, 200, 180, 40, 40, MAT.GRASS); const s2 = mk(over, { room: r, loadout: { hp: 999 } }), e2 = s2.enemies[s2.spawn('bulwark', 220, 200)]; s2.C.bulwark.speed = 0; s2.C.bulwark.turn = 0; e2.face = Math.PI; lightDisc(s2, 220, 200, 6); steps(s2, 60); need(e2.hp < K.hp, 'fire underfoot burns him');
+    const t = setup(200, 200, Math.PI); t.e.state = 'rest'; t.e.t = 1; steps(t.sim, 12, (s, k) => I(s, { fire: k === 0, ax: t.e.x, ay: t.e.y - t.e.lift })); need(t.e.hp < K.hp, 'pellets land during rest');
+  }
+  { // the plant and slam: Bram in front inside plantRange; the tell is plant ticks long; the slam lands slam.hitAt ticks in, 1 pip, warn >= 24
+    const r = slamRun(over, false);
+    need(r.plantT > 0, 'no plant'); need(r.slam, 'no slam'); eq(r.slam.tick, r.plantT + clipSum(ref.bulwark, 'plant') + K.slam.hitAt, 'the slam lands plant + hitAt ticks after the tell'); eq(r.warnD, r.slam.tick, 'the tell says when the slam lands');
+    eq(r.hurtT, r.slam.tick, 'Bram standing in front is hit by the slam'); need(r.warnR >= ref.sim.unfairWarn, 'warned ' + r.warnR); eq(r.unfair, 0, 'fair');
+    eq(r.slam.r, K.r + K.slam.depth, 'reach'); near(r.slam.d, K.slam.width / 2 * DEG, 1e-9, 'half angle');
+    const q = slamRun(over, true); need(q.slam, 'no slam on the roll run'); eq(q.hurtT, -1, 'a roll into him passes through the slam');
+  }
+  { // the arc: 34 px deep from his front and 100 degrees wide. Bram placed on the slam tick just inside / outside
+    for (const [dd, ang, want] of [[K.r + K.slam.depth + ref.bram.hurtR - 1, 0, 1], [K.r + K.slam.depth + ref.bram.hurtR + 2, 0, 0], [30, 44 * DEG, 1], [30, 70 * DEG, 0]]) {
+      const sim = mk(over, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, e = sim.enemies[sim.spawn('bulwark', 260, 200)]; e.face = Math.PI; e.state = 'slam'; e.t = K.slam.hitAt - 1; e.teleSeen = 40;
+      p.x = e.x + Math.cos(Math.PI + ang) * dd; p.y = e.y + Math.sin(Math.PI + ang) * dd; const hp = p.hp; sim.step(I(sim)); eq(hp - p.hp, want, `slam on Bram ${dd.toFixed(0)} px out at ${(ang / DEG).toFixed(0)} deg`);
+    }
+  }
+  { // a shove turns him (his back to Bram): pellets from Bram's side now land while he turns back at turn degrees a tick
+    const sim = mk(over, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bulwark', p.x + 50, p.y), e = sim.enemies[ei]; e.face = Math.PI; sim.C.bulwark.speed = 0; sim.C.bulwark.plantRange = 0; // no plant here: he stays in move, where he turns
+    steps(sim, 12, (s, k) => I(s, { shove: k === 0, ax: e.x, ay: e.y - e.lift })); let o = Math.abs(angDiff(e.face, Math.atan2(p.y - e.y, p.x - e.x))); need(o > 120 * DEG, `after the shove he faces ${(o / DEG).toFixed(0)} deg off Bram`);
+    const hp = e.hp; steps(sim, 24, (s, k) => I(s, { fire: k === 9, ax: e.x, ay: e.y - e.lift })); need(e.hp < hp, 'pellets land on his turned back');
+  }
+  { // shoved into a wall: stunned stun ticks, and the shield is open while stunned
+    const sim = mk(over, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player; p.x = 470; p.y = 200; const ei = sim.spawn('bulwark', 500, 200), e = sim.enemies[ei]; e.face = Math.PI; sim.C.bulwark.speed = 0;
+    const log = steps(sim, 30, (s, k) => I(s, { shove: k === 0, ax: e.x, ay: e.y - e.lift })); const st = first(log, 'enemy_stun', (q) => q.id === ei); need(st, 'no stun from the wall'); eq(st.n, K.stun, 'stun ticks');
+  }
+  return `arc ${K.shieldArc}, slam ${K.slam.depth} px x ${K.slam.width} deg at slam tick ${K.slam.hitAt}, turn ${K.turn}/tick, stun ${K.stun}`;
+}
+const clipSum = (K, n) => sum(K.clips[n].holds);
+/** Bram stands 60 px west of a Bulwark facing him; with roll, he rolls into him (along the aim) so the roll's 7th tick meets the slam */
+function slamRun(over, roll) {
+  const K = ref.bulwark, sim = mk(over, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bulwark', p.x + 60, p.y), e = sim.enemies[ei];
+  const r = { plantT: -1, hurtT: -1, warnD: -1, warnR: -1, slam: null, unfair: 0 };
+  for (let k = 0; k < 300; k++) {
+    const go = roll && r.plantT > 0 && sim.tick + 1 === r.plantT + clipSum(K, 'plant') + K.slam.hitAt - 6;
+    for (const q of sim.step(I(sim, { ax: e.x, ay: e.y - e.lift, roll: go }))) {
+      if (q.type === 'enemy_warn' && q.id === ei && r.plantT < 0) { r.plantT = q.tick; r.warnD = q.d; eq(q.k, 'plant', 'the tell is the plant'); eq(q.n, clipSum(K, 'plant'), 'tell ticks'); }
+      if (q.type === 'slam' && !r.slam) r.slam = { ...q };
+      if (q.type === 'player_hurt' && r.hurtT < 0) { r.hurtT = q.tick; r.warnR = q.r; eq(q.k, 'slam', 'hurt by the slam'); eq(q.n, K.slam.dmg, 'pips'); }
+    }
+    if (r.slam && sim.tick > r.slam.tick + 2) break;
+  }
+  r.unfair = sim.fair.unfair; return r;
+}
+group('bulwark', bulwarkCheck, [
+  { name: 'shield all round (360)', fault: { bulwark: { shieldArc: 360 } } },
+  { name: 'shield 100 wide', fault: { bulwark: { shieldArc: 100 } } },
+  { name: 'slam 30 deep', fault: { bulwark: { slam: { depth: 30 } } } },
+  { name: 'slam 140 wide', fault: { bulwark: { slam: { width: 140 } } } },
+  { name: 'slam lands on slam tick 2', fault: { bulwark: { slam: { hitAt: 2 } } } },
+  { name: 'no stun from a wall', fault: { bulwark: { wallStun: false } } },
+  { name: 'roll immunity off (the slam catches a roll)', fault: { bram: { roll: { immune: 0 } } } },
+  { name: 'turns 180 a tick (the shove never shows his back)', fault: { bulwark: { turn: 180 } } },
+]);
+
+/** 18d. the Intern: the sprint and its oil, the whistle (range, a quarter health, the fuse), the blast (Bram 1 pip, others 60, oil lit, the chain), knocked mid-whistle */
+function internCheck(fault) {
+  const K = ref.intern, F = ref.fire, B = ref.bram;
+  { // sprint 1.5 a tick straight at Bram, an oil cell per 6 px, then the whistle at 22 px
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('intern', p.x + 200, p.y), e = sim.enemies[ei]; let x0 = e.x, oil = 0, wAt = -1, wD = -1, run = 0;
+    for (let k = 0; k < 200 && wAt < 0; k++) { const bx = e.x; for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) { if (q.type === 'oil') { oil++; eq(sim.grid.state[Math.floor(q.y / 4) * sim.grid.cw + Math.floor(q.x / 4)], CS.OIL, 'the oil event names an oiled cell'); } if (q.type === 'enemy_warn' && q.id === ei) { wAt = q.tick; wD = Math.hypot(e.x - p.x, e.y - p.y); eq(q.k, 'whistle', 'k'); eq(q.n, clipSum(K, 'whistle'), 'the whistle is its clip'); } } if (e.state === 'move' && k > 1 && wAt < 0) { near(bx - e.x, K.speed, 1e-9, 'sprint speed'); run += bx - e.x; } }
+    need(wAt > 0, 'no whistle'); need(wD <= K.whistleRange && wD > K.whistleRange - K.speed - 1e-9, `whistled at ${wD.toFixed(2)} px`);
+    near(oil, Math.floor((x0 - e.x) / K.drip), 1, `oil cells for ${(x0 - e.x).toFixed(0)} px`); eq(sim.grid.oiled, oil, 'grid.oiled counts them');
+  }
+  { // under a quarter of his health he whistles where he stands; the fuse: lethal damage leaves him at 1 and whistling, never dead
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), ei = sim.spawn('intern', 450, 60), e = sim.enemies[ei]; steps(sim, 3); sim.hit(ei, Math.ceil(K.hp * (1 - K.whistleHp)) + 1, 'pellet'); for (let k = 0; k < 15 && e.state !== 'whistle'; k++) sim.step(I(sim, { ax: 0, ay: 0 })); eq(e.state, 'whistle', 'under a quarter: whistle'); need(Math.hypot(e.x - sim.player.x, e.y - sim.player.y) > 200, 'far from Bram');
+    const s2 = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), e2i = s2.spawn('intern', 450, 60), e2 = s2.enemies[e2i]; steps(s2, 3); s2.hit(e2i, 500, 'pellet'); const l2 = steps(s2, 15);
+    need(!first(l2, 'enemy_die'), 'lethal damage did not kill him'); eq(e2.hp, 1, 'hp left'); eq(e2.state, 'whistle', 'and he whistles');
+  }
+  { // the blast at the whistle's end: Bram inside 46 loses 1 pip (warned the whistle's length), a Bulwark (shield up, facing him) loses 60, the intern ends
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('intern', p.x + 30, p.y), e = sim.enemies[ei], bi = sim.spawn('bulwark', p.x + 30, p.y - 40), b = sim.enemies[bi]; sim.C.bulwark.speed = 0; b.face = Math.PI / 2;
+    let wAt = -1, blast = null, hurt = null, die = null;
+    for (let k = 0; k < 120 && !blast; k++) for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) { if (q.type === 'enemy_warn' && q.id === ei) wAt = q.tick; if (q.type === 'tank_blast') blast = { ...q }; if (q.type === 'player_hurt') hurt = { ...q }; if (q.type === 'enemy_die' && q.id === ei) die = { ...q }; }
+    need(blast, 'no blast'); eq(blast.tick - wAt, clipSum(K, 'whistle'), 'the blast comes the whistle\'s length after the tell'); eq(blast.r, K.blast.r, 'radius'); need(die, 'the intern ends');
+    steps(sim, 1); need(hurt || sim.player.hp === 999 - K.blast.bramDmg, 'Bram hurt'); eq(999 - sim.player.hp, K.blast.bramDmg, 'Bram loses bramDmg'); eq(b.hp, ref.bulwark.hp - K.blast.dmg, 'the Bulwark loses blast.dmg (the shield does not stop a blast)'); eq(sim.fair.unfair, 0, 'fair');
+  }
+  { // knocked mid-whistle along the blow (here east, the test hook's direction), even on its last ticks; he goes off where he lands
+    for (const at of [5, clipSum(K, 'whistle') - 3]) {
+      const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), ei = sim.spawn('intern', 200, 100), e = sim.enemies[ei]; e.hp = 1; let x0 = -1, blast = null;
+      for (let k = 0; k < 80 && !blast; k++) { if (e.state === 'whistle' && e.t === at && x0 < 0) { x0 = e.x; sim.hit(ei, 1, 'pellet'); } for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) if (q.type === 'tank_blast') blast = { ...q }; }
+      need(blast && x0 > 0, 'no blast'); near(blast.x - x0, K.knockMid, 0.5, `knocked on whistle tick ${at}, blew up at`);
+    }
+  }
+  { // the blast lights the oil, and oil passes fire on in oil.spreadMin..Max ticks; it burns oil.burnMin..Max
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('intern', p.x + 220, p.y), e = sim.enemies[ei]; let blast = null;
+    for (let k = 0; k < 300 && !blast; k++) for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) if (q.type === 'tank_blast') blast = { ...q };
+    need(blast, 'no blast'); const g = sim.grid; let far = -1; const cy = Math.floor(e.y / 4), c0 = Math.floor(e.x / 4);
+    for (let k = 0; k < 160; k++) { sim.step(I(sim, { ax: 0, ay: 0 })); let row = 0; for (let cx = c0; cx < c0 + 60; cx++) if (g.state[cy * g.cw + cx] >= CS.BURN || g.state[cy * g.cw + cx] === CS.ASH) { row = cx; } if (row > far) far = row; }
+    need(far - c0 >= 30, `fire ran ${far - c0} cells down the trail in 160 ticks`); // 30+ oiled cells at <= 4 ticks a cell
+  }
+  { // two oiled cells side by side: the second catches oil.spreadMin..Max ticks after the first, both ends seen over seeds
+    const seen = new Set();
+    for (let seed = 1; seed <= 20; seed++) {
+      const sim = mk(fault, { seed, room: openRoom() }), g = sim.grid, i = 20 * g.cw + 30; g.state[i] = CS.OIL; g.state[i + 1] = CS.OIL; g.oiled = 2; lightDisc(sim, 30 * 4 + 2, 20 * 4 + 2, 1); let a = -1, b = -1, burn = 0;
+      for (let k = 0; k < 200; k++) { sim.step(I(sim)); if (a < 0 && g.state[i] >= CS.BURN) a = sim.tick; if (b < 0 && g.state[i + 1] >= CS.BURN) b = sim.tick; if (a > 0 && g.state[i] === CS.ASH && !burn) burn = sim.tick - a; }
+      need(a > 0 && b > 0, 'oil did not catch'); seen.add(b - a); need(b - a >= F.oil.spreadMin && b - a <= F.oil.spreadMax, `oil spread ${b - a}`); need(burn >= F.oil.burnMin - 1 && burn <= F.oil.burnMax, `oil burned ${burn} (its ignition tick burns one off)`);
+    }
+    need(seen.has(F.oil.spreadMin) && seen.has(F.oil.spreadMax), 'oil spread delays seen ' + [...seen].sort());
+  }
+  { // his blast passes the chain on: a powdered Surveyor in reach detonates chainDelay ticks later at depth 2
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), ei = sim.spawn('intern', 300, 100), si = sim.spawn('surveyor', 330, 100); sim.C.surveyor.speed = 0; sim.enemies[si].powder = 2; sim.enemies[si].hp = 999; sim.enemies[ei].hp = 1;
+    let blast = null, det = null; for (let k = 0; k < 80 && !det; k++) for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) { if (q.type === 'tank_blast') blast = { ...q }; if (q.type === 'detonate' && q.id === si) det = { ...q }; }
+    need(blast && det, 'no chain'); eq(det.tick - blast.tick, ref.powder.chainDelay, 'chain delay'); eq(det.d, 2, 'depth');
+  }
+  { // a roll through the blast: no harm
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('intern', p.x + 30, p.y), e = sim.enemies[ei]; let warnAt = -1;
+    for (let k = 0; k < 120; k++) { const roll = warnAt > 0 && sim.tick + 1 === warnAt + clipSum(K, 'whistle') - 5; sim.step(I(sim, { ax: e.x, ay: e.y - e.lift, roll })); for (const q of sim.events) if (q.type === 'enemy_warn' && q.id === ei) warnAt = q.tick; }
+    eq(sim.player.hp, 999, 'rolled through the blast');
+  }
+  return `speed ${K.speed}, oil every ${K.drip} px, whistle at ${K.whistleRange} px or ${K.whistleHp * 100}%, blast ${K.blast.r} px (${K.blast.dmg} / ${K.blast.bramDmg} pip), knocked ${K.knockMid}`;
+}
+group('intern', internCheck, [
+  { name: 'oil every 7 px', fault: { intern: { drip: 7 } } },
+  { name: 'whistles at 30 px', fault: { intern: { whistleRange: 30 } } },
+  { name: 'dies to damage (no fuse)', fault: { intern: { fuse: false } } },
+  { name: 'blast 40 px', fault: { intern: { blast: { r: 40 } } } },
+  { name: 'blast does 50 to others', fault: { intern: { blast: { dmg: 50 } } } },
+  { name: 'knocked 40 px mid-whistle', fault: { intern: { knockMid: 40 } } },
+  { name: 'oil spreads like grass (8-15)', fault: { fire: { oil: { spreadMin: 8, spreadMax: 15 } } } },
+  { name: 'roll immunity off (the blast catches a roll)', fault: { bram: { roll: { immune: 0 } } } },
+]);
+
+/** 18e. the Bailiff: range keeping, the whistle and the three shots (14 apart, aimed at each shot, the third gold), the shared token, the vault, stun from his own ball */
+function bailiffCheck(fault0) {
+  const tokenLeak = !!(fault0 && fault0.tokenLeak), fault = tokenLeak ? null : fault0;
+  const K = ref.bailiff, S = K.shots, LIFT_ = ref.bram.hurtLift;
+  { // the volley: whistle (the tell) then three shots on fire ticks at[], each aimed where Bram is at that moment, hard hard gold, 2.2 a tick
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bailiff', p.x + 105, p.y), e = sim.enemies[ei]; let wAt = -1, fireAt = -1; const shots = [];
+    for (let k = 0; k < 200 && shots.length < 3; k++) {
+      const mv = wAt > 0 ? (k % 40 < 20 ? 1 : -1) : 0; // Bram walks up and down once the whistle starts
+      for (const q of sim.step(I(sim, { ax: 0, ay: 0, my: mv }))) {
+        if (q.type === 'enemy_warn' && q.id === ei) { wAt = q.tick; eq(q.k, 'whistle', 'tell'); eq(q.n, clipSum(K, 'whistle'), 'tell ticks'); eq(q.d, q.tick + clipSum(K, 'whistle') + S.at[0], 'the tell says when the first shot leaves'); }
+        if (q.type === 'enemy_state' && q.id === ei && q.k === 'fire') fireAt = q.tick;
+        if (q.type === 'shot') { const s = sim.shots[q.id]; const want = Math.atan2(p.y - LIFT_ - (s.y - s.vy), p.x - (s.x - s.vx)); shots.push({ tick: q.tick, k: q.k, dir: q.dir, want, sp: Math.hypot(s.vx, s.vy), r: q.r }); }
+      }
+    }
+    eq(shots.length, 3, 'three shots'); eq(fireAt - wAt, clipSum(K, 'whistle'), 'whistle ticks');
+    eq(shots.map((s) => s.tick - fireAt).join(), S.at.join(), 'shots on fire ticks'); eq(shots.map((s) => s.k).join(), 'hard,hard,gold', 'the third is the ball to strike');
+    for (const s of shots) { near(s.sp, S.speed, 1e-9, 'shot speed'); near(Math.abs(angDiff(s.dir, s.want)), 0, 0.02, 'aimed at Bram at that shot'); }
+    need(Math.abs(angDiff(shots[0].dir, shots[1].dir)) > 0.02, 'the second shot follows Bram');
+  }
+  { // range: every whistle with Bram standing starts inside keepMin..keepMax; with the token never free he circles in the band
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bailiff', p.x + 260, p.y), e = sim.enemies[ei]; const ds = [];
+    for (let k = 0; k < 1500; k++) for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) if (q.type === 'enemy_warn' && q.id === ei) ds.push(Math.hypot(e.x - p.x, e.y - p.y));
+    need(ds.length >= 5, 'whistles: ' + ds.length); for (const d of ds) need(d >= K.keepMin - 1 && d <= K.keepMax + 1, `whistled at ${d.toFixed(1)} px`);
+    const s2 = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p2 = s2.player, e2 = s2.enemies[s2.spawn('bailiff', p2.x + 30, p2.y - 20)]; s2.tokens.aim = 99; let mv = 0, inb = 0;
+    for (let k = 0; k < 900; k++) { s2.step(I(s2, { ax: 0, ay: 0 })); if (k > 200) { mv++; const d = Math.hypot(e2.x - p2.x, e2.y - p2.y); if (d >= K.keepMin - 3 && d <= K.keepMax + 3) inb++; } }
+    need(inb >= mv * 0.9, `circling in the band ${inb} of ${mv} ticks`);
+  }
+  { // the token is shared with the Surveyor: never two attackers telling or firing at once
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player; sim.spawn('bailiff', p.x + 100, p.y); sim.spawn('surveyor', p.x - 100, p.y); sim.spawn('bailiff', p.x, p.y - 100); let most = 0, tells = 0;
+    for (let k = 0; k < 2000; k++) { sim.step(I(sim, { ax: 0, ay: 0 })); let n = 0; for (const q of sim.enemies) if (q.alive && (q.state === 'plant' || q.state === 'aim' || q.state === 'whistle' || q.state === 'fire')) n++; if (n > most) most = n; for (const q of sim.events) if (q.type === 'enemy_warn' || q.type === 'enemy_tell') tells++; }
+    eq(most, ref.sim.tokens.aim, 'attackers telling or firing at once'); need(tells >= 8, 'tells in 2000 ticks: ' + tells);
+  }
+  { // the token comes back when he dies mid-fire or is stunned mid-rest, and the Surveyor then takes it (a leaked token silences every gunner)
+    for (const [at, end] of [['fire', 'killed'], ['rest', 'stunned']]) {
+      const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bailiff', p.x + 105, p.y), e = sim.enemies[ei], si = sim.spawn('surveyor', p.x - 100, p.y + 40);
+      let k = 0; for (; k < 1500 && !(e.state === at && e.token && e.t > 3); k++) sim.step(I(sim, { ax: 0, ay: 0 }));
+      need(e.state === at && e.token === 'aim', `the Bailiff never reached ${at} holding the token`);
+      if (end === 'killed') killEnemy(sim, ei, 0, false); else stunEnemy(sim, ei, K.stun);
+      if (tokenLeak) sim.tokens.aim++;
+      eq(sim.tokens.aim, sim.enemies[si].token ? 1 : 0, `tokens held after he was ${end} in ${at}`);
+      let tell = -1; for (let j = 0; j < 400 && tell < 0; j++) for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) if (q.type === 'enemy_tell' && q.id === si) tell = j;
+      need(tell >= 0, `the Surveyor never aimed after the Bailiff was ${end} in ${at}`);
+    }
+  }
+  { // the vault: a low fence between him and his band: he clears it in the vault clip, never through a wall
+    const sim = mk(fault, { room: fenceRoom(), loadout: { hp: 999 } }), p = sim.player; p.x = 450; const ei = sim.spawn('bailiff', 200, 200), e = sim.enemies[ei]; let v = null, vEnd = -1;
+    for (let k = 0; k < 300 && vEnd < 0; k++) { for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) { if (q.type === 'vault') v = { ...q }; if (v && q.type === 'enemy_state' && q.id === ei && q.k !== 'vault') vEnd = q.tick; } }
+    need(v, 'no vault over the fence'); eq(vEnd - v.tick, clipSum(K, 'vault'), 'the vault lasts its clip'); need(e.x > 16 * 16 + e.r - 0.01, `landed at x ${e.x.toFixed(1)}, past the fence`); need(Math.hypot(v.n - v.x, v.d - v.y) <= K.vault.reach + 1e-9, 'within reach');
+    const s2 = mk(fault, { room: fenceRoom(SOLID.WALL), loadout: { hp: 999 } }); s2.player.x = 450; const e2 = s2.enemies[s2.spawn('bailiff', 200, 200)]; const l2 = steps(s2, 300, (s) => I(s, { ax: 0, ay: 0 })); eq(all(l2, 'vault').length, 0, 'no vault over a wall'); need(e2.x < 15 * 16, 'stays west of the wall');
+  }
+  { // his own ball struck back stuns him stun ticks
+    const sim = mk(fault, { room: openRoom() }), ei = sim.spawn('bailiff', 300, 190); spawnShot(sim, 'gold', sim.player.x + 34, sim.player.y - LIFT, Math.PI, 2.2, 4, false, ei);
+    const log = steps(sim, 120, (s, k) => I(s, { swing: k === 0 })); const st = first(log, 'enemy_stun', (q) => q.id === ei); need(st, 'no stun'); eq(st.n, K.stun, 'stun ticks');
+  }
+  { // crowded and close: no shot starts nearer than lensNear to Bram's chest, and none is unfair
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bailiff', p.x + 20, p.y), e = sim.enemies[ei]; let n = 0;
+    for (let k = 0; k < 400; k++) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), chase = d > 16; for (const q of sim.step(I(sim, { ax: 0, ay: 0, mx: chase ? Math.sign(Math.round(dx / d * 2)) : 0, my: chase ? Math.sign(Math.round(dy / d * 2)) : 0 }))) if (q.type === 'shot') { const s = sim.shots[q.id]; n++; need(Math.hypot(s.x - s.vx - p.x, s.y - s.vy - (p.y - LIFT_)) >= K.lensNear - 1e-6, 'a shot started nearer than lensNear'); } }
+    need(n >= 3, 'no crowded volley'); eq(sim.fair.unfair, 0, 'no unfair hit');
+  }
+  return `band ${K.keepMin}-${K.keepMax}, speed ${K.speed}, shots at ${S.at} (${S.speed}/tick, gold ${S.gold}), vault ${K.vault.reach} px, stun ${K.stun}`;
+}
+group('bailiff', bailiffCheck, [
+  { name: 'shots on fire ticks 1, 9, 17 (the old clip)', fault: { bailiff: { shots: { at: [1, 9, 17] } } } },
+  { name: 'the first shot gold', fault: { bailiff: { shots: { gold: [0] } } } },
+  { name: 'shots at 2.0 a tick', fault: { bailiff: { shots: { speed: 2 } } } },
+  { name: 'keeps 60-80', fault: { bailiff: { keepMin: 60, keepMax: 80 } } },
+  { name: 'two tokens', fault: { sim: { tokens: { aim: 2 } } } },
+  { name: 'cannot clear a fence (reach 14)', fault: { bailiff: { vault: { reach: 14 } } } },
+  { name: 'stun 20', fault: { bailiff: { stun: 20 } } },
+  { name: 'shots start at the lens however close (lensNear 0)', fault: { bailiff: { lensNear: 0 } } },
+  { name: 'a token kept after death or stun (one leaked)', fault: { tokenLeak: true } },
+]);
+
+/** 18f. a mixed fight (a Bulwark, two Interns, a Bailiff and a bot) is deterministic, fair and within the shot cap */
+import { rosterFight } from './bots/roster.mjs';
+function rosterDetmCheck(fault) {
+  const f = fault || {}, out = [];
+  for (const seed of [11, 12, 13]) {
+    const a = rosterFight({ seed, fight: 'mixed', ticks: 2400, trace: 20 }), b = rosterFight({ seed, fight: 'mixed', ticks: 2400, trace: 20, tamper: f.tamper });
+    const at = a.trace.findIndex((v, j) => v !== b.trace[j]); need(at < 0 && a.trace.length === b.trace.length, `seed ${seed}: mixed fight traces part at sample ${at}`);
+    eq(a.unfair, 0, `seed ${seed}: unfair hits`); need(a.hostilePeak <= ref.sim.hostileCap, 'shot cap'); out.push(`${seed}: ${a.ticks} ticks, hits ${a.hitsTaken}`);
+  }
+  return out.join('; ');
+}
+group('roster determinism', rosterDetmCheck, [
+  { name: 'the oil trail nudged once at tick 400', fault: { tamper: (sim) => { if (sim.tick === 400) { const g = sim.grid; for (let i = 0; i < g.state.length; i++) if (g.state[i] === CS.OIL) { g.state[i] = CS.NONE; g.oiled--; break; } } } } },
+  { name: 'a Bulwark turned 1 degree at tick 300', fault: { tamper: (sim) => { if (sim.tick === 300) { const e = sim.enemies.find((q) => q.alive && q.kind === 'bulwark'); if (e) e.face += DEG; } } } },
+  { name: 'ai stream disturbed once', fault: { tamper: (sim) => { if (sim.tick === 500) sim.rng.ai.next(); } } },
 ]);
 
 // =====================================================================================================================

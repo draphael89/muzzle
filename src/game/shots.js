@@ -4,6 +4,7 @@ import { DEG, dcos, dsin, datan2, angDiff, dist2 } from '../core/math.js';
 import { emit } from './events.js';
 import { tileAtPx, blocksShot } from './grid.js';
 import { queueHit, queueSpark, offerHurt, applyStop } from './combat.js';
+import { shieldBlocks } from './enemies.js';
 
 export function makeShot() { return { alive: false, kind: '', x: 0, y: 0, vx: 0, vy: 0, r: 0, friendly: false, owner: -1, ownerGen: 0, life: 0, stop: 0, stopAt: -99, seen: 0, warn: 0, id: 0, blast: 0, target: -1, targetGen: 0, pierced: -1, hits: 0, speed: 0 }; }
 export function makeZone() { return { alive: false, x: 0, y: 0, r: 0, r0: 0, r1: 0, grow: 0, t: 0, life: 0, gen: 0, src: '' }; }
@@ -23,7 +24,7 @@ export function spawnShot(sim, kind, x, y, a, speed, r, friendly, owner) {
     s.alive = true; s.kind = kind; s.x = x; s.y = y; s.vx = dcos(a) * speed; s.vy = dsin(a) * speed; s.speed = speed; s.r = r; s.friendly = friendly;
     s.owner = owner; s.ownerGen = owner >= 0 ? sim.enemies[owner].gen : 0; s.life = 600; s.stop = 0; s.stopAt = -99; s.seen = 0; s.warn = 0; s.id = ++sim.shotSerial;
     s.blast = 0; s.target = -1; s.targetGen = 0; s.pierced = -1; s.hits = 0;
-    if (!friendly) { sim.hostileN++; emit(sim, 'shot', x, y, a, 0, 0, r, i, kind); }
+    if (!friendly) { sim.hostileN++; if (sim.hostileN > sim.stats.hostilePeak) sim.stats.hostilePeak = sim.hostileN; emit(sim, 'shot', x, y, a, 0, 0, r, i, kind); }
     return s;
   }
   sim.stats.shotPoolDrop++; return null;
@@ -80,6 +81,7 @@ function friendlyHits(sim, i, s) {
     const e = sim.enemies[j]; if (!e.alive || e.state === 'die' || j === s.pierced) continue;
     const rr = e.r + s.r, ey = e.y - e.lift; if (dist2(s.x, s.y, e.x, ey) > rr * rr) continue;
     const dir = datan2(s.vy, s.vx);
+    if (shieldBlocks(sim, j, dir, s.x, s.y, s.kind)) { endShot(sim, i, 6); return true; } // the Bulwark's front: it ricochets and does nothing
     if (s.kind === 'pellet') { const h = queueHit(sim, j, W.dmg, 'pellet', dir, s.x, s.y, 'pellet'); if (h) { h.powder = 1; h.shot = s.blast; } sim.stats.pelletHits++; endShot(sim, i, 2); return true; }
     if (s.kind === 'mote') { queueSpark(sim, e.x, ey, j, 'mote', 1); endShot(sim, i, 2); return true; }
     if (s.kind === 'slug') {

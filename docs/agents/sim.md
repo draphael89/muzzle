@@ -99,7 +99,7 @@ emitted.
 | `shove_hit` | the shove struck an enemy. id, n = damage, d = 1 if it was driven into a wall |
 | `roll_end` | a roll ended or was cancelled into a move. n = tick it ended on |
 | `hurt_grace` | Bram is standing in fire and the grace is running out. n = ticks in fire, d = grace |
-| `player_hurt` | Bram was hit. x,y, dir = from, n = pips lost (0 in a safe room at 1 health), d = health left, k = shot/fire, r = warning ticks (fairness) |
+| `player_hurt` | Bram was hit. x,y, dir = from, n = pips lost (0 in a safe room at 1 health), d = health left, k = shot/fire/slam/blast (round 4: slam = the Bulwark, blast = an Intern's tank), r = warning ticks (fairness) |
 | `interact` | (round 3) E pressed near a prop: the nearest whose centre is within `sim.interactR` (34) px of Bram's feet. id = index into `room.props`, k = prop type, x,y = prop centre. The pitcher switches itself on it |
 | `exit` | (round 3) Bram's feet entered an exit rect while `sim.canLeave`. Once on the step it becomes true, again only after he leaves it. id = index into `room.exits`, k = `to`, x,y = feet |
 | `player_die` | Bram reached 0 health. x,y |
@@ -109,18 +109,24 @@ emitted.
 | `detonate` | powder on a body went off. id, x,y, n = stacks, r = blast radius, d = depth |
 | `cloud_blast` | a smoke cloud went off. id = zone index, x,y, r = blast radius, d = depth |
 | `blast_drop` | a blast was dropped by the per-tick cap. x,y, d = depth |
+| `oil` | (round 4) the Intern dripped oil: one cell turned to state OIL (4). x,y = cell centre, id = the Intern |
+| `tank_blast` | (round 4) an Intern's tank went up; he ends (`enemy_die` follows). id = the Intern, x,y = his feet, r = blast radius, n = bodies caught, d = depth |
 | `ignite` | cells caught fire this tick. n = count, x,y = first cell centre |
 | `burnout` | cells burnt out to ash this tick. n = count, x,y = first cell centre |
 | `shot` | a hostile shot was created. id = shot index, k = hard/gold, x,y, dir, r = radius |
-| `shot_end` | a shot ended. id = shot index, k = kind, x,y, n = reason (0 spent, 1 wall, 2 struck a body, 3 left the room, 4 parried, 5 scuffed) |
+| `shot_end` | a shot ended. id = shot index, k = kind, x,y, n = reason (0 spent, 1 wall, 2 struck a body, 3 left the room, 4 parried, 5 scuffed, 6 met the Bulwark's shield) |
 | `parry` | a gold shot was struck back. id = shot index (now a slug), x,y, dir = new heading, d = target enemy or -1, k = swing/shove |
 | `scuff` | a gold shot was blocked too near the chest (inside the arc, short of the sweet band): gone, and nothing more. x,y = orb, dir = swing angle, n = shot serial, id = shot index |
 | `slug_hit` | a reflected slug struck an enemy. id, n = damage |
 | `mote` | a spark mote was thrown. x,y, dir |
-| `enemy_state` | an enemy changed state. id, k = new state, x,y |
+| `enemy_state` | an enemy changed state. id, k = new state, x,y. Whose states: `sim.enemies[id].kind` (round 4 lists them under "Round 4") |
+| `enemy_warn` | (round 4) a tell starts on a Bulwark, Intern or Bailiff (the Surveyor keeps `enemy_tell`). id, k = plant/whistle, x,y = feet, dir = facing, n = tell ticks, d = absolute tick the blow lands (slam, tank, first shot) |
+| `shield` | (round 4) a pellet, mote, slug or swing met the Bulwark's front and did nothing (the ricochet). id, x,y = where (chest height), dir = the blow's heading, k = pellet/mote/slug/swing |
+| `slam` | (round 4) the Bulwark's shield struck the ground. id, x,y = the rim on the ground, dir = facing, r = reach from his feet, d = half angle (radians), n = 1 if it hurt Bram |
+| `vault` | (round 4) a Bailiff took off over a low obstacle (`SOLID.LOW`). id, x,y = take-off feet, dir = heading, n,d = landing x,y, r = distance |
 | `enemy_tell` | an aim telegraph starts. id, x,y = lens, dir, n = aim ticks, d = absolute tick the aim locks |
 | `enemy_lock` | the aim locked (the line flashes pale). id, x,y = locked point, dir |
-| `enemy_fire` | an enemy fired. id, x,y = lens, dir, n = shots |
+| `enemy_fire` | an enemy fired. id, x,y = lens, dir, n = shots. (round 4) Bailiff: one per pistol shot, n = 1, d = shot 1..3 (3 is the gold), k = muzzleL/muzzleR/both |
 | `enemy_hurt` | an enemy lost health. id, n = damage, d = health left, k = feel, x,y |
 | `enemy_stun` | an enemy was stunned. id, n = ticks |
 | `enemy_die` | an enemy died. id, k = kind, x,y, dir = blow direction |
@@ -767,3 +773,108 @@ Unchanged: `surveyor.rest` 50 (the art contract), orb speed, the bots, Bram's he
 - `r2/`: the round 2 tree (f9c36eb) exported. `r2-tune.*` and `r2-held.*`: that tree on tune and held seeds.
 - `r3-tune.txt` (tokenHold 90, grace 90, first CP) and `r3-tune2.*` (as committed): tune runs. `r3-held.*`: the held run above.
 - `marks.mjs` (SV and Q6 on a seed set with an override), `q3.mjs` (Q3 at jitter 3), `pair.mjs` (paired by seed against round 2).
+
+# Round 4 (2026-12-06): the Authority's animal ranks in the sim (Bulwark, Intern, Bailiff)
+
+Spec: `docs/design/combat.md` "The Authority's ranks". Sim rules only, no art. `sim.spawn('bulwark' | 'intern' | 'bailiff', x, y)`
+works, and each enemy has `anim {clip, t}` like the Surveyor. The clip tables are frozen. Every state that shows a fixed clip lasts
+exactly the sum of its holds, and the `roster lengths` group watches each state run and checks this. Each
+`src/content/enemies/<kind>.js` exports `CLIPS` (clip name -> holds) as the painters' contract, and `roster shape` checks it against
+the tables in combat.md. The decisions where the spec was silent are written in combat.md under each enemy, so they are not repeated here.
+
+## What changed outside the three new kinds
+
+- **The shove's wall bonus works now (a pre-existing bug).** `stepShove` set `e.shoveWall` and the enemy step cleared it on the same
+  tick, so "driven into a wall" never fired. It is now 2 (set), then 1 (read by the enemy step), then 0. **This changes Surveyor
+  fights too**: a shove into a wall now does its bonus damage, and a Bulwark shoved into a wall is stunned.
+- **Oil** is grid state OIL (4), already in the renderer's contract, so the cell has no new state byte. The grid gains `hot` (Uint8Array, 1
+  while an oiled cell burns) and `oiled` (count). `rules/fire.js` gains `oil: { burnMin 100, burnMax 140, spreadMin 2, spreadMax 4,
+  dmgMul 2 }`. `ignite` still draws the rng once per neighbour, so the fire stream of a fight without oil is unchanged.
+- **The tank blast and the powder blast share `splash`** in combat.js, in the same order as before.
+- `stun()` is generic: any kind with `stun` in content and a `stun` clip. A whistling Intern or a vaulting Bailiff is not stunned.
+- Shots and swings that meet the Bulwark's front end in `shieldBlocks` (enemies.js). Shots end with reason 6.
+- **The attack token comes back** when a Bailiff dies mid-fire or is stunned mid-rest, and a Surveyor then aims. This is tested in the
+  `bailiff` group, with a leaked-token control.
+- The new kinds leave the pool one tick after their die clip ends, so its last cel shows for its full hold. The Surveyor still
+  leaves at `dieTicks` and shows 29 of its 30 die ticks. That is pre-existing and I left it.
+- **Heap probe**: it now measures the object heap (heap used minus V8's code and trusted spaces). The new `heap roster` group fights a
+  Bulwark, a Bailiff and a Surveyor, with an Intern respawned whenever none is alive. On `heapUsed` its retained figure crept with run
+  length: 223 KB after 5,000 ticks, 395 KB after 20,000, 450 KB after 40,000. Over a further 20,000 ticks the old space shrank by 14 KB
+  while code + trusted grew by 41 KB, so the growth is JIT code for each fresh Intern, not sim objects. On the object heap: clean
+  1.9 KB/tick, retained about -15 KB. The leak control retains 430 KB and the garbage control allocates 3.5 KB/tick, so both still
+  trip. The bounds (2,600 B/tick, 150 KB) are unchanged.
+
+## Bots (`node tools/bots/roster.mjs --n 40 --seed 7000`; grey-box yard, Bram 6 pips, 90 s limit)
+
+`careful` reads tells and rolls through blows. `masher` swings and fires on cooldown and walks in. The mixed fight is a Bulwark, 2
+Interns and a Bailiff.
+
+| fight | bot | clear | ttk s (range) | hits / fight | hits / min | hurt by | Bailiff third shots: fired / struck / scuffed / hit |
+|---|---|---|---|---|---|---|---|
+| bulwark | careful | 40/40 | 4.4 (3.3-10.5) | 0.35 | 4.1 | slam | |
+| bulwark | masher | 40/40 | 5.5 (3.0-9.2) | 1.13 | 10.9 | slam | |
+| intern | careful | 40/40 | 4.6 (3.3-6.2) | 0.15 | 1.7 | blast | |
+| intern | masher | 40/40 | 2.6 (1.7-4.7) | 0.50 | 9.2 | blast | |
+| bailiff | careful | 40/40 | 3.2 (1.4-5.0) | 0.15 | 2.3 | hard shot | 43 / 7 / 7 / 0 |
+| bailiff | masher | 40/40 | 3.8 (1.7-6.1) | 1.45 | 19.6 | hard shot | 44 / 22 / 13 / 0 |
+| mixed | careful | 40/40 | 9.3 (5.3-12.4) | 0.82 | 4.9 | slam .38, blast .28, hard .15, gold .03 | 59 / 21 / 7 / 1 |
+| mixed | masher | 40/40 | 6.9 (4.0-10.8) | 2.45 | 19.5 | hard .97, slam .75, blast .60, fire .07, gold .05 | 70 / 34 / 23 / 2 |
+
+In every run: unfair hits 0, trapped 0, peak hostile shots ≤ 6 (cap 150), no shot created off screen, none dropped by the cap.
+
+## Findings (what I would change; clip holds and state lengths are frozen, so those are reported, not changed)
+
+Levers below are measured with `rosterFight` on seeds 7000..7039 (a different set from the table's: the mixed baseline there reads
+careful 10.1 s / 1.02 hits, masher 6.4 s / 2.33, so expect about ±0.2 hits a fight between seed sets).
+
+- **Spec deviation: the Bailiff does not vault hedges in Hollow.** The spec says he vaults "hedges and low fences". The sim vaults
+  `SOLID.LOW`, and Hollow's hedges are WALL, so there he vaults only the fire pit, stump, barrel and log. I want one of these: hedges
+  marked LOW (they would then stop bodies but not shots, which changes cover), or a vault over WALL runs at most 1 tile thick. That is
+  a world/ruling call, so I left it.
+- **Every fight is winnable. Alone, each animal is won with little threat by a careful player** (0.10 to 0.35 hits a fight). The
+  mixed fight has real threat: the masher takes 2.3 to 2.5 hits in about 6.5 s (about 19.5 a minute), careful 0.8 to 1.0.
+- **Bulwark**: health is a weak lever. With hp 140 / 240 / 300, careful kills him in 4.3 / 5.4 / 6.0 s and takes 0.35 / 0.40 / 0.42
+  hits; the masher takes 5.3 / 6.8 / 7.6 s and 1.15 / 1.27 / 1.38 hits. A shorter rest (12, 12) makes him *easier* for careful (0.03
+  hits), so the 40-tick rest is not what makes him soft, and I do not recommend changing it. **I would set hp 240** so that he lasts
+  past two openings (+1.1 s, more time under his slam). I left the spec's 140.
+- **Bailiff**: the cheapest threat lever is **his band, 90-120 -> 110-140**: careful goes from 0.10 to 0.47 hits a fight, the masher
+  from 1.57 to 1.77, with 0 unfair. I left it at the spec's numbers. Shot speed 2.6 adds little (0.17). A longer stun (48, holds 16,
+  16, 16) does not add threat: it only shortens the masher's fight (3.8 -> 3.4 s). It is a reward for striking the ball back, which
+  feels thin at 16 ticks from 90 px. I would use 48 if the parry should pay, but the clip is frozen, so that is reported only.
+- **Intern**: little threat alone (careful 0.15). whistleRange 30 changes nothing, and blast r 56 gives 0.23. He is meant as a mob
+  unit, and in the mixed fight he causes about a third of the careful bot's hits. I would leave him.
+- **Surveyor die**: shows 29 of its 30 ticks (pre-existing; `dieTicks` 30 against `e.t >= dieTicks`). I would make it `e.t >
+  dieTicks`, as the new kinds do. I left it so as not to move Surveyor replays in this change.
+- **Surveyor fights are otherwise unchanged.** Three Surveyors for 3,000 ticks on 6 seeds, in the grey-box and in Hollow, with and
+  without shoves, give event streams identical to HEAD~1 (sha1 compared). Only a shove into a wall changes, because of the fix above.
+- **Heap bound**: unchanged at 2,600 B/tick, but on the object heap three Surveyors read 1.5 KB/tick, so the bound now sits about 70%
+  over that probe, not 20%. The roster probe reads 1.9 KB. The garbage control (3.5 KB) still trips both, so I kept one bound for both.
+
+## Weak spots (what I would not trust yet)
+
+- The bots are scripted, not players. `careful` rolls far more than it parries. The Bailiff's gold shot is
+  measured mostly by the masher's accidents.
+- Vaulting is tested on grey-box fences. It has not been tested in Hollow's real layout (its LOW props are the fire pit, stump,
+  barrel and log; its hedges are WALL, so he does not vault them).
+- The oil fire's 2-cell jump is tuned to a 6 px drip on a 4 px grid. If either changes, the trail can break into pieces.
+- I tested the slam against a standing or rolling Bram, not against a Bram shoved into the arc by something else.
+- The shoveWall fix changes old fights. Old seeds' hashes are not part of any test, but any saved replay that used a wall shove will play differently.
+
+## Wiring list (for render, fx, audio; nothing in those folders was touched)
+
+- **Kinds**: `bulwark`, `intern`, `bailiff` (`sim.enemies[i].kind`).
+- **Clip and tick**: `e.anim.clip` (a name from that kind's `CLIPS`) and `e.anim.t` (ticks into the clip, 1-based; a fixed clip's
+  last tick shows t = its length). `idle`, `walk` (`run` for the Intern) loop. Painters read holds from `CLIPS` in
+  `src/content/enemies/<kind>.js`.
+- **States** (`enemy_state` k): bulwark `move|plant|slam|rest|hurt|stun|die`; intern `move|whistle|hurt|stun|die`; bailiff
+  `move|vault|whistle|fire|rest|hurt|stun|die`.
+- **Enemy fields**: `e.face` (radians; the Bulwark's shield heading, the way the others look), `e.facing` (8-way), `e.oil` (px since the
+  last drip), `e.vx0, e.vy0, e.vx1, e.vy1` (the Bailiff's vault take-off and landing feet; during `vault`, `e.anim.t` gives the arc),
+  `e.vaultCd`, `e.stunT`.
+- **Grid**: state OIL (4) cells; `grid.hot[i]` = 1 while an oiled cell burns (brighter or longer flame); `grid.oiled` = cells in OIL.
+- **Events**: `enemy_warn` (a tell starts: k = plant|whistle, d = the tick the blow lands), `slam`, `shield`, `oil`, `tank_blast`
+  (`enemy_die` follows), `vault`, `enemy_fire` (Bailiff: one per shot, d = 1..3, k = muzzleL|muzzleR|both), `shot` (k = gold on the
+  third), `shot_end` n = 6 (met the shield), `player_hurt` k = slam|blast.
+- **Sockets the sim assumes**: Bulwark `rim` (the slam's x,y is the rim on the ground), Intern `valve` / `drip`, Bailiff `muzzleL` /
+  `muzzleR` (the shot's start x,y is `lens` px along the aim from his chest, not the socket; draw the flash at the socket).
+- **Stats** (`sim.stats`): `shieldBlocks, pistolShots, slams, slamHits, tankBlasts, oilDrips, vaults, hostilePeak`.

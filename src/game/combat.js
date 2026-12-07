@@ -4,7 +4,7 @@ import { dcos, dsin, datan2, dist2, outShare } from '../core/math.js';
 import { emit } from './events.js';
 import { lightDisc, cellOf, isBurning } from './grid.js';
 import { MAT } from '../world/room.js';
-import { clearPowder } from './enemies.js';
+import { clearPowder, react } from './enemies.js';
 
 export const HIT = 0, SPARK = 1;
 export function makeHit() { return { type: 0, e: -1, gen: 0, dmg: 0, feel: '', dir: 0, x: 0, y: 0, spark: false, hand: false, powder: 0, shot: 0, shells: 0, knock: -1, knockT: 0, src: '', depth: 0, stun: 0, wall: 0 }; }
@@ -76,6 +76,18 @@ function passOn(sim, x, y, R, depth, skipE, skipZ) {
     const rr = R + z.r; if (dist2(z.x, z.y, x, y) <= rr * rr) pushChain(sim, 1, i, z.gen, depth + 1);
   }
 }
+/** the shared core of every blast: hits on the bodies within R (but skipE), cells lit, the chain passed on. Returns bodies caught */
+function splash(sim, x, y, R, dmg, src, push, pushT, depth, skipE, skipZ) {
+  let n = 0;
+  for (let i = 0; i < sim.enemies.length; i++) {
+    const o = sim.enemies[i]; if (i === skipE || !o.alive || o.state === 'die') continue;
+    const rr = R + o.r; if (dist2(o.x, o.y, x, y) > rr * rr) continue;
+    const q = queueHit(sim, i, dmg, 'blast', datan2(o.y - y, o.x - x), o.x, o.y, src); if (q) { q.knock = push; q.knockT = pushT; q.depth = depth; } n++;
+  }
+  lightDisc(sim, x, y, R);
+  passOn(sim, x, y, R, depth, skipE, skipZ);
+  return n;
+}
 function detonate(sim, ei, depth) {
   const e = sim.enemies[ei], P = sim.C.powder.det, n = e.powder; if (n <= 0) return;
   if (!blastOk(sim, e.x, e.y, depth)) return;
@@ -83,13 +95,7 @@ function detonate(sim, ei, depth) {
   emit(sim, 'detonate', e.x, e.y, 0, n, depth, R, ei); emit(sim, 'powder', e.x, e.y, 0, 0, -n, 0, ei);
   sim.stats.chainLen[depth] = (sim.stats.chainLen[depth] || 0) + 1; if (depth > sim.stats.chainMax) sim.stats.chainMax = depth;
   const h = queueHit(sim, ei, P.dmgPerStack * n, 'detonation', 0, e.x, e.y, 'detonate'); if (h) h.depth = depth;
-  for (let i = 0; i < sim.enemies.length; i++) {
-    const o = sim.enemies[i]; if (i === ei || !o.alive || o.state === 'die') continue;
-    const rr = R + o.r; if (dist2(o.x, o.y, e.x, e.y) > rr * rr) continue;
-    const q = queueHit(sim, i, P.splashPerStack * n, 'blast', datan2(o.y - e.y, o.x - e.x), o.x, o.y, 'blast'); if (q) { q.knock = P.push; q.knockT = P.pushTicks; q.depth = depth; }
-  }
-  lightDisc(sim, e.x, e.y, R);
-  passOn(sim, e.x, e.y, R, depth, ei, -1);
+  splash(sim, e.x, e.y, R, P.splashPerStack * n, 'blast', P.push, P.pushTicks, depth, ei, -1);
 }
 function cloudBlast(sim, zi, depth) {
   const z = sim.zones[zi], P = sim.C.powder.cloudBlast; if (!z.alive) return;
@@ -97,13 +103,22 @@ function cloudBlast(sim, zi, depth) {
   const R = z.r + P.pad; z.alive = false; sim.zoneN--;
   emit(sim, 'cloud_blast', z.x, z.y, 0, 0, depth, R, zi);
   sim.stats.chainLen[depth] = (sim.stats.chainLen[depth] || 0) + 1; if (depth > sim.stats.chainMax) sim.stats.chainMax = depth;
-  for (let i = 0; i < sim.enemies.length; i++) {
-    const o = sim.enemies[i]; if (!o.alive || o.state === 'die') continue;
-    const rr = R + o.r; if (dist2(o.x, o.y, z.x, z.y) > rr * rr) continue;
-    const q = queueHit(sim, i, P.dmg, 'blast', datan2(o.y - z.y, o.x - z.x), o.x, o.y, 'cloud'); if (q) { q.knock = P.push; q.knockT = P.pushTicks; q.depth = depth; }
+  splash(sim, z.x, z.y, R, P.dmg, 'cloud', P.push, P.pushTicks, depth, -1, zi);
+}
+/**
+ * The Intern's tank goes up at his feet: a blast through the same core as powder (hits on every other body in reach, cells lit, the
+ * delayed chain to powder and clouds it reached), Bram hurt unless he is rolling, powder on the Intern himself set off too, and the
+ * Intern ends. warn = ticks his whistle was seen on screen (fairness).
+ */
+export function tankBlast(sim, ei, warn) {
+  const e = sim.enemies[ei], K = sim.C[e.kind].blast, p = sim.player, B = sim.C.bram;
+  if (e.powder > 0) detonate(sim, ei, 1);
+  if (blastOk(sim, e.x, e.y, 1)) {
+    const n = splash(sim, e.x, e.y, K.r, K.dmg, 'tank', K.push, K.pushTicks, 1, ei, -1);
+    emit(sim, 'tank_blast', e.x, e.y, 0, n, 1, K.r, ei); sim.stats.tankBlasts++;
+    const rr = K.r + B.hurtR; if (!p.dead && !p.rollImm && dist2(p.x, p.y, e.x, e.y) <= rr * rr) offerHurt(sim, K.bramDmg, datan2(p.y - e.y, p.x - e.x), 'blast', warn);
   }
-  lightDisc(sim, z.x, z.y, R);
-  passOn(sim, z.x, z.y, R, depth, -1, zi);
+  killEnemy(sim, ei, 0, false);
 }
 /** a spark: on a body with powder it detonates; at a place inside a cloud the cloud goes off */
 function spark(sim, h) {
@@ -164,8 +179,11 @@ export function resolve(sim) {
     if (h.stun > 0 && e.state !== 'die') stun(sim, h.e, h.stun);
     e.flash = f.flash > e.flash ? f.flash : e.flash; trauma(sim, f.trauma);
     let st = f.stop;
+    if (e.hp <= 0 && sim.C[e.kind].fuse) e.hp = 1; // the Intern: lethal damage only lights his fuse
     if (e.hp <= 0 && e.kind !== 'dummy') { const ks = killEnemy(sim, h.e, h.dir, h.hand); if (ks > st) st = ks; }
-    else if (!e.fixed) setKnock(e, h.dir, h.knock >= 0 ? h.knock : f.knock, h.knock >= 0 ? h.knockT : f.knockT);
+    else if (!e.fixed && e.state !== 'vault') setKnock(e, h.dir, h.knock >= 0 ? h.knock : f.knock, h.knock >= 0 ? h.knockT : f.knockT);
+    if (h.src === 'shove' && h.knock >= 0 && e.shoveWall === 2) e.shoveWall = 1; // round 4 fix: the shove's push is now running (before, shoveWall was cleared on the tick it was set, so the wall bonus never came)
+    if (e.state !== 'die') react(sim, h.e, h, dmg); // the new kinds: hurt, the shove turning the Bulwark, the Intern knocked mid-whistle
     applyStop(sim, e, st);
     if (h.hand && st > bramStop) bramStop = st;
     if (h.spark) { h.type = SPARK; h.depth = 1; spark(sim, h); }
@@ -175,8 +193,8 @@ export function resolve(sim) {
   if (sim.pend.on) { sim.pend.on = false; hurtPlayer(sim); }
 }
 export function stun(sim, ei, ticks) {
-  const e = sim.enemies[ei]; if (e.kind !== 'surveyor') return;
-  releaseToken(sim, e); e.state = 'stun'; e.t = 0; e.stunT = ticks;
+  const e = sim.enemies[ei], K = sim.C[e.kind]; if (!K || !K.stun || !K.clips.stun || e.state === 'whistle' && e.kind === 'intern' || e.state === 'vault') return; // a whistling Intern is committed; a vaulting Bailiff is in the air
+  releaseToken(sim, e); e.state = 'stun'; e.t = 0; e.stunT = ticks; e.vx = e.vy = 0;
   emit(sim, 'enemy_stun', e.x, e.y, 0, ticks, 0, 0, ei); emit(sim, 'enemy_state', e.x, e.y, 0, 0, 0, 0, ei, 'stun');
 }
 function dummyHit(sim, e, dmg) { const d = sim.dummy; d.ring[sim.tick % d.ring.length] += dmg; d.win += dmg; d.total += dmg; }
