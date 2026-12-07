@@ -59,6 +59,29 @@ group('lint', (fault) => { const bad = lintTree(fault && fault.text); need(bad.l
   { name: 'float trig', fault: { text: 'y = Math.' + 'cos(a)' } },
 ]);
 
+// 1b. the page's module graph: everything the browser loads, from the app's first module down, is a .js file with no Node import in it.
+// (A figure module once imported a helper from the sheet tool, a Node file: every Node check passed and the page could not boot.)
+function pageGraph(planted) {
+  const seen = new Set(), bad = [], entry = path.join(ROOT, 'src/main.js');
+  const scan = (file, text) => {
+    for (const m of text.matchAll(/(?:^|[\s;])(?:import|export)\s[^'"\n;]*?from\s*['"]([^'"]+)['"]|(?:^|[\s;])import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/gm)) {
+      const spec = m[1] || m[2] || m[3], rel = path.relative(ROOT, file);
+      if (spec.startsWith('node:') || !spec.startsWith('.')) { bad.push(`${rel} imports ${spec}`); continue; }
+      if (!spec.endsWith('.js')) { bad.push(`${rel} imports ${spec} (not a .js module)`); continue; }
+      const to = path.resolve(path.dirname(file), spec); if (!fs.existsSync(to)) { bad.push(`${rel} imports ${spec}, which is not there`); continue; }
+      if (!seen.has(to)) { seen.add(to); scan(to, fs.readFileSync(to, 'utf8')); }
+    }
+  };
+  seen.add(entry); scan(entry, fs.readFileSync(entry, 'utf8') + (planted ? '\n' + planted : ''));
+  need(bad.length === 0, 'the page would not load: ' + bad.slice(0, 4).join('; '));
+  return `${seen.size} modules from src/main.js, all .js, none of Node's`;
+}
+group('page graph', (fault) => pageGraph(fault && fault.text), [
+  { name: 'a page module that imports node:path', fault: { text: "import path from 'node:" + "path';" } },
+  { name: 'a page module that imports a tool', fault: { text: "import { flatten } from './art/tools/sheet." + "mjs';" } },
+  { name: 'a page module that imports a missing file', fault: { text: "import { x } from './not-" + "there.js';" } },
+]);
+
 // 2. content shape: the clip names the glue asks for, and every fixed clip's length against the move's numbers
 const CLIP_NAMES = { bram: ['idle', 'run', 'roll', 'swing1', 'swing2', 'swing3', 'shove', 'die'], surveyor: ['idle', 'walk', 'plant', 'aim', 'fire', 'rest', 'stun', 'die'], dummy: ['idle'] };
 function shapeCheck(C) {

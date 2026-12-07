@@ -117,7 +117,9 @@ export function hollow() {
     r.mat[cy * r.cw + cx] = m.stones[i] ? MAT.STONE : m.water[i] ? MAT.WATER : m.grass[i] ? MAT.GRASS : m.path[i] || m.hearth[i] ? MAT.DIRT : MAT.TURF;
   }
   r.spawn = { x: 232, y: 212 };
-  r.exits.push({ x: 464, y: 0, w: 64, h: 46, to: 'timberline' });
+  // the way north: the lane through the barricade. The rect reaches 10 px south of the planks' foot line, where his feet can stand
+  // (the barricade itself is wall); the glue keeps the room shut (sim.canLeave) until the fight is won
+  r.exits.push({ x: 464, y: 0, w: 64, h: 56, to: 'timberline' });
   r.props.push(
     { type: 'dummy', x: 416, y: 168 }, { type: 'pitcher', x: 488, y: 232 },
     { type: 'fire', x: F.fire.x, y: F.fire.y }, { type: 'stump', x: F.stump.x, y: F.stump.y }, { type: 'log', x: F.log.x, y: F.log.y },

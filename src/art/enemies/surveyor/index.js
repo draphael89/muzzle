@@ -4,7 +4,6 @@ import { Buf } from '../../buf.js';
 import { BARREL, CLAMP, SHOE } from './maps.js';
 import { P } from './kit.js';
 import { layer, stamp, limb, turnEdge } from '../../rig/index.js';
-import { flatten } from '../../tools/sheet.mjs';
 import { drawBody, lensOffset } from './figure.js';
 import { S } from './views/s.js';
 import { SE } from './views/se.js';
@@ -12,6 +11,11 @@ import { E } from './views/e.js';
 import { NE } from './views/ne.js';
 import { N } from './views/n.js';
 import { CLIPS, celPose } from './clips.js';
+/* one buffer from a frame's layers (the sheet tool has the same, but that file is Node's: nothing the page loads may import it) */
+function flatten(layers) {
+  let l = 1, t = 1, r = 1, b = 1; for (const s of layers) { l = Math.max(l, s.ox); t = Math.max(t, s.oy); r = Math.max(r, s.w - s.ox); b = Math.max(b, s.h - s.oy); }
+  const o = new Buf(l + r, t + b, l, t); for (const s of layers) o.blit(s, l, t); return o;
+}
 
 const VIEWS = { S, SE, E, NE, N }, ORDER = ['S', 'SE', 'E', 'NE', 'N'];
 // The sim's timings (combat.md, the Surveyor): the art throws at load if its cels disagree.

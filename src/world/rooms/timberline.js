@@ -188,7 +188,8 @@ export function timberline() {
   }
   r.spawn = { x: 400, y: 350 };
   r.exits.push({ x: 376, y: 362, w: 48, h: 6, to: 'hollow' }, { x: 624, y: f.gate.y0 + 4, w: 16, h: f.gate.y1 - f.gate.y0 - 8, to: 'yard' });
-  r.crew = f.crew.map((c) => ({ kind: c.kind, at: [c.at[0], c.at[1]] }));
+  // at: where each stands at work (the painter and the checks read it); x, y, delay: the same place in the sim's words (all five are there when he arrives)
+  r.crew = f.crew.map((c) => ({ kind: c.kind, at: [c.at[0], c.at[1]], x: c.at[0], y: c.at[1], delay: 0 }));
   r.props.push(
     { type: 'tent', x: f.tent.x, y: f.tent.y }, { type: 'table', x: f.table.x, y: f.table.y }, { type: 'kettle', x: f.kettle.x, y: f.kettle.y },
     { type: 'sawpit', x: f.sawpit.x, y: f.sawpit.y }, { type: 'stack', x: f.stack.x, y: f.stack.y }, { type: 'tree', x: f.tree.x, y: f.tree.y },

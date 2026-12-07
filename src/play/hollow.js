@@ -28,6 +28,7 @@ export function createHollow({ seed = 1, audio = null, foes = 0, cast = null, pi
   const props = cast ? { dummy: !!dummy, pitcher: !!pitcher } : undefined;
   const S = createGame({ seed, room, painted, fx: createFx({ seed }), audio, foes, cast, props });
   S.name = 'hollow'; S.stress = false; S.banners = banners === undefined ? lesson !== false : !!banners;
+  S.sim.canLeave = false; // the barricade is shut: the lane north opens when the fight is won (the sim opens it on clear)
   if (fight) S.sim.startFight();
   else if (pitcher && S.sim.setPitcher) S.sim.setPitcher(true);
   if (lesson === undefined ? !fight && !cast : lesson) S.lesson = createLesson(S);
