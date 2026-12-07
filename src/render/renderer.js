@@ -97,7 +97,7 @@ export function createRenderer(canvas) {
   function put(arr, k, h, x, y, id, d, flags) {
     const o = k * 16; arr[o] = x; arr[o + 1] = y; arr[o + 2] = h.w; arr[o + 3] = h.h; arr[o + 4] = h.x; arr[o + 5] = h.y; arr[o + 6] = h.page; arr[o + 7] = id;
     arr[o + 8] = d.z | 0; arr[o + 9] = flags; arr[o + 10] = d.flash || 0; arr[o + 11] = d.dissolve || 0;
-    const t = d.tint; if (t) { arr[o + 12] = rampId(t[0]); arr[o + 13] = t[1]; arr[o + 14] = t[2] === undefined ? 1 : t[2]; } else arr[o + 12] = arr[o + 13] = arr[o + 14] = 0;
+    const t = d.tint; if (t) { arr[o + 12] = t[0] === 'own' ? 255 : rampId(t[0]); arr[o + 13] = t[1]; arr[o + 14] = t[2] === undefined ? 1 : t[2]; } else arr[o + 12] = arr[o + 13] = arr[o + 14] = 0;
     arr[o + 15] = h.sway ? h.oy : 0;
   }
   function drawOne(d, i, canopy) {

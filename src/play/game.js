@@ -11,6 +11,7 @@ const DEG = 180 / Math.PI;
 const KICK = [3, 3, 2, 2, 1, 1]; // gun recoil in px on the ticks after a shot
 const BLOB = { bram: { rx: 7, ry: 3 }, surveyor: { rx: 9, ry: 3 }, bulwark: { rx: 12, ry: 4 }, intern: { rx: 6, ry: 2 }, bailiff: { rx: 7, ry: 3 }, dummy: { rx: 8, ry: 3 }, pitcher: { rx: 10, ry: 3 } };
 const LIES = { bulwark: 1, intern: 1, bailiff: 1 }; // an animal's body lies where it fell, then breaks up; the Surveyor is a machine and dissolves as it drops
+const BODY_TINT = ['own', 1, 0.5]; /* a body on the ground keeps its colours but sits half way down to step 1: both blind reads took a lying body for a live enemy */
 const BODIES = 16, LIE = 7200, BREAK = 40; // the floor keeps the fight: a body lies two minutes, or until sixteen later ones have fallen // bodies kept at once; ticks one lies; the last of them it breaks up over
 const E_CLIP = { move: 'walk', plant: 'plant', aim: 'aim', fire: 'fire', rest: 'rest', stun: 'stun', die: 'die', idle: 'idle' };
 const deg = (a) => ((a * DEG) % 360 + 360) % 360;
@@ -21,7 +22,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   const p = sim.player, hud = createHud();
   const hero = { kind: 'bram', x: p.x, y: p.y, px: p.x, py: p.y, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'hero', cast: true, blob: BLOB.bram, see: true };
   const foe = sim.enemies.map((_, i) => ({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'e' + i, cast: true, blob: null, on: false, hurtT: 0, gen: -1 }));
-  const body = []; for (let i = 0; i < BODIES; i++) body.push({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'die', cel: 0, flash: 0, dissolve: 0, slot: 'k' + i, cast: false, blob: null, on: false, age: 0 });
+  const body = []; for (let i = 0; i < BODIES; i++) body.push({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'die', cel: 0, flash: 0, dissolve: 0, slot: 'k' + i, cast: false, blob: null, on: false, age: 0, tint: BODY_TINT });
   let bodyN = 0;
   const pitcher = sim.pitcher ? { kind: 'pitcher', x: sim.pitcher.x, y: sim.pitcher.y, z: 0, facing: 0, clip: 'off', cel: 0, flash: 0, dissolve: 0, slot: 'pitcher', cast: true, blob: BLOB.pitcher, throwT: 0 } : null;
   const actors = [];

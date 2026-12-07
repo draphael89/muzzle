@@ -80,7 +80,7 @@ void main(){
   if(vC.w>0.&&bayer(p+uCam)<vC.w) discard; // dissolve: ordered and world-anchored, never alpha
   int st=s.g>>4, cls=s.g&15, ramp=s.r; float em=float(s.b);
   if((vFlags&1)!=0) cls=C_ACTOR;
-  if(vD.x>0.){ ramp=int(vD.x); st=int(floor(mix(float(st),vD.y,vD.z)+.5)); }
+  if(vD.x>0.){ if(vD.x<254.5) ramp=int(vD.x); st=int(floor(mix(float(st),vD.y,vD.z)+.5)); } /* tint ramp 255 = the sprite keeps its own ramps and only its steps move */
   if(vC.z>.99){ ramp=R_FLASH; st=S_FLASH; em=255.; cls=C_ACTOR; } // a full flash is one flat shape
   else if(vC.z>${FLASH_TWO}){ st=st>=LIT[ramp&63]?S_FLASH:S_FLASH2; ramp=R_FLASH; em=255.; cls=C_ACTOR; } // two-tone: lit and shadow clusters, so the pose is seen
   else if(vC.z>0.){ st=int(floor(mix(float(st),7.,vC.z)+.5)); em=max(em,vC.z*200.); }
