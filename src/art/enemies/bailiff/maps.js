@@ -531,11 +531,11 @@ export const DIE = {
   ] },
 };
 
-// ---- paws on the ground (hide), one per view class; the sole row is the last row. Typed, never a block.
+// ---- paws on the ground: tan points under the dark legs, one per view class; the sole row is the last row. Typed, never a block.
 export const FOOT = {
-  front: ['.Hh', 'HHh'],
-  back: ['hh.', 'hHh'],
-  side: ['.HHh.', 'HHHhh'],
+  front: ['.ft', 'fft'],
+  back: ['tt.', 'tft'],
+  side: ['.fft.', 'ffftt'],
 };
 /** the paw closed on a pistol grip, before the pistol: two rows, lit knuckle top left */
 export const PAW = { near: ['ff', 'ff'], far: ['tt', 'tt'] };

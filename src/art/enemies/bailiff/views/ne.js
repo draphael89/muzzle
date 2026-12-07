@@ -24,15 +24,15 @@ export const whistle = [
   { body: [0, -1], ears: [{ m: 'up', at: [-3, -36] }, { m: 'up', at: [3, -35], mirror: true }], hot: true, whistle: { at: [8, -36] },
     arms: [null, { el: [11, -22], wr: [13, -27], gun: [0, -1] }], hem: [[0, -1], [0, -1]], tail: -2 },
 ];
-// fire, up-right: 0 the far pistol out past his shoulder; 1 recoil; 2 the near one out to screen right, the far down; 3 recoil; 4 both;
-// 5 the long recoil, the coat thrown back at us.
+// fire, up-right, each arm straight along the aim: 0 the far pistol out past his chest at shoulder height; 1 its kick; 2 the near one out
+// higher, the far down, the ears and hem thrown by the first kick; 3 its kick; 4 both for the ball; 5 the long recoil.
 export const fire = [
-  { arms: [{ el: [-5, -24], wr: [-2, -27], gun: [1, -1], far: true }, null], ear: [[0, 0, -1, 0]], tail: 1 },
-  { body: [-1, 1], arms: [{ el: [-6, -25], wr: [-4, -29], gun: [1, -2], far: true }, null], ear: [[-1, 1, -2, 2]], hem: [[0, 0], [0, 0]], tail: 3 },
-  { arms: [{ el: [-6, -22], wr: [-7, -19], gun: [-1, -1] }, { el: [7, -24], wr: [9, -26], gun: [1, -1] }], ear: [[0, 0, 1, 0]], tail: 1 },
-  { body: [-1, 1], arms: [{ el: [-6, -22], wr: [-7, -19], gun: [-1, -1] }, { el: [7, -26], wr: [8, -29], gun: [1, -2] }], ear: [[1, 1, 2, 2]], hem: [[0, 0], [-1, 0]], tail: -1 },
-  { arms: [{ el: [-5, -24], wr: [-2, -27], gun: [1, -1], far: true }, { el: [7, -24], wr: [9, -26], gun: [1, -1] }], tail: 0 },
-  { body: [-2, 2], arms: [{ el: [-7, -26], wr: [-6, -30], gun: [0, -1], far: true }, { el: [8, -27], wr: [8, -31], gun: [1, -2] }], ears: [[[-3, -33], [-7, -31], [-8, -27]], [[3, -33], [7, -31], [8, -27]]], skirt2: 'flare', hem: [[0, 0], [0, 0]], tail: 3 },
+  { arms: [{ el: [3, -29], wr: [8, -31], gun: [1, -1], far: true }, { el: [8, -21], wr: [9, -18], gun: [1, 0] }], tail: 1 },
+  { body: [-1, 1], arms: [{ el: [3, -31], wr: [6, -35], gun: [1, -2], far: true }, { el: [8, -21], wr: [9, -18], gun: [1, 0] }], tail: 1 },
+  { arms: [{ el: [-7, -21], wr: [-8, -18], gun: [-1, 0] }, { el: [9, -29], wr: [12, -31], gun: [1, -1] }], ear: [[1, 1, 2, 2]], hem: [[1, 0], [0, 0]], tail: 3 },
+  { body: [-1, 1], arms: [{ el: [-7, -21], wr: [-8, -18], gun: [-1, 0] }, { el: [9, -31], wr: [11, -34], gun: [1, -2] }], ear: [[0, 0, 1, 1]], hem: [[0, 0], [-1, 0]], tail: 1 },
+  { arms: [{ el: [3, -29], wr: [8, -33], gun: [1, -1], far: true }, { el: [9, -27], wr: [12, -28], gun: [1, -1] }], ear: [[1, 1, 2, 2]], hem: [[1, 0], [0, 0]], tail: -1 },
+  { body: [-2, 2], arms: [{ el: [1, -30], wr: [4, -33], gun: [0, -1], far: true }, { el: [9, -32], wr: [11, -35], gun: [0, -1] }], ears: [[[-3, -33], [-7, -31], [-8, -27]], [[3, -33], [7, -31], [8, -27]]], skirt2: 'flare', hem: [[0, 0], [0, 0]], tail: 3 },
 ];
 export const vault = [
   { body: [0, 3], ear: [[0, 1, 0, 2]], arms: [{ el: [-7, -18], wr: [-7, -15], gun: [-1, -1] }, { el: [7, -18], wr: [7, -15], gun: [1, -1] }], hem: [[-1, -2], [1, -2]], tail: -2 },

@@ -13,9 +13,9 @@ export const K = makeKit({
     // hide: the ears (lit L .34, shade L .23: the dark frame round the face), the eyes and nose and the pistol grips (the ear shade's
     // dark). e and n are the same dark with their own glyphs so clean-up never eats them
     H: ['hide', 3, 'f'], h: ['hide', 1, 'r'], e: ['hide', 1, 'f'], n: ['hide', 1, 'f'],
-    // the indigo coat: lit shoulder and lapel, cloth, skirt shade and folds (L .52 / .39 / .27). Blue-violet: far from danger's magenta
+    // the indigo coat: lit shoulder and lapel, cloth, skirt shade and folds (L .46 / .33 / .22: kept below the fawn head so the head is the one light mass). Blue-violet: far from danger's magenta
     // (so the whistle stays loud on him) and from the Surveyor's teal
-    C: ['indigo', 6, 'u'], c: ['indigo', 4, 'f'], p: ['indigo', 2, 'r'],
+    C: ['indigo', 5, 'u'], c: ['indigo', 3, 'f'], p: ['indigo', 1, 'r'],
     // iron: the stand-up collar, the cuffs and the belt (L .27 / .22), always laid on cloth 4 or lit 6, never on the coat's shade
     J: ['iron', 2, 'f'], j: ['iron', 1, 'r'],
     // paper: the armband (L .70), the light patch on the sleeve; its badge is brass

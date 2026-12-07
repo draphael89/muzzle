@@ -25,16 +25,17 @@ export const whistle = [
   { body: [0, -1], head2: 'puff', ears: [{ m: 'up', at: [-4, -36] }, { m: 'up', at: [4, -36], mirror: true }], whistleFront: true, hot: true, whistle: { at: [-1, -30] }, coat2: 'lift',
     arms: [{ el: [-9, -25], wr: [-12, -27], gun: [-1, -2] }, { el: [9, -25], wr: [11, -27], gun: [1, -2] }], hem: [[0, -1], [0, -1]], tail: -2 },
 ];
-// fire, at the camera: 0 the left pistol (screen right) snaps out at the target; 1 its recoil kicks the barrel up and rocks him back;
-// 2 the right pistol out, the left coming down; 3 its recoil; 4 both level for the ball; 5 the long recoil, both barrels up, the coat
-// thrown open, the ears flipped up. The pistols are still between shots: only the coat, the ears and the tail move on the long holds.
+// fire, down the screen at the camera, each arm straight along its aim (down and a little out): 0 the left pistol (screen right) snaps out;
+// 1 its recoil kicks the arm up and out, he rocks back a pixel, the ears and coat not yet moving; 2 the right pistol out, the left back at
+// the hip, the ears and hem now thrown by the first kick; 3 the right kicks up; 4 both straight down for the ball, the ears thrown the other
+// way by the second kick, the coat pulled open; 5 the long recoil: both arms kicked up and out, the coat thrown open, the ears still up.
 export const fire = [
-  { arms: [null, { el: [5, -23], wr: [2, -21], gun: [0, 1] }], ear: [[0, 0, 1, 0]], tail: 1 },
-  { body: [0, -1], arms: [null, { el: [8, -24], wr: [8, -22], gun: [1, -1] }], ear: [[0, -1, 1, -3]], hem: [[0, 0], [1, -1]], tail: 3 },
-  { arms: [{ el: [-5, -23], wr: [-3, -21], gun: [0, 1] }, { el: [7, -23], wr: [7, -19], gun: [1, 1] }], ear: [[0, 1, -1, 1]], hem: [[0, 0], [1, 0]], tail: 1 },
-  { body: [0, -1], arms: [{ el: [-9, -24], wr: [-10, -22], gun: [-1, -1] }, { el: [7, -23], wr: [7, -19], gun: [1, 1] }], ear: [[-1, -1, -1, -3]], hem: [[-1, -1], [0, 0]], tail: -1 },
-  { arms: [{ el: [-5, -23], wr: [-4, -21], gun: [0, 1] }, { el: [5, -23], wr: [2, -21], gun: [0, 1] }], ear: [[0, 1, 0, 1]], tail: 0 },
-  { body: [0, -2], arms: [{ el: [-9, -26], wr: [-9, -25], gun: [-1, -2] }, { el: [8, -26], wr: [8, -25], gun: [1, -2] }], ear: [[-1, -2, -2, -4]], skirt2: 'flare', hem: [[0, 0], [0, 0]], tail: 3 },
+  { arms: [null, { el: [7, -23], wr: [9, -19], gun: [1, 2] }], tail: 1 },
+  { body: [0, -1], arms: [null, { el: [8, -26], wr: [10, -27], gun: [1, -1] }], tail: 1 },
+  { arms: [{ el: [-7, -23], wr: [-9, -19], gun: [-1, 2] }, { el: [7, -22], wr: [8, -18], gun: [1, 0] }], ear: [[1, -1, 2, -3]], coat2: 'back', hem: [[0, 0], [2, 0]], tail: 3 },
+  { body: [0, -1], arms: [{ el: [-8, -26], wr: [-11, -27], gun: [-1, -1] }, { el: [7, -23], wr: [8, -19], gun: [1, 0] }], ear: [[0, 0, 1, -1]], hem: [[0, 0], [1, 0]], tail: 1 },
+  { arms: [{ el: [-7, -23], wr: [-9, -19], gun: [-1, 2] }, { el: [7, -23], wr: [9, -19], gun: [1, 2] }], ear: [[-1, -1, -2, -3]], coat2: 'back', hem: [[-2, 0], [0, 0]], tail: -1 },
+  { body: [0, -2], arms: [{ el: [-8, -27], wr: [-11, -28], gun: [-1, -1] }, { el: [8, -27], wr: [10, -28], gun: [1, -1] }], ear: [[-1, -2, -2, -4]], coat2: 'back', skirt2: 'flare', hem: [[0, 0], [0, 0]], tail: 3 },
 ];
 // vault: 0 gather, a deep crouch, the coat pooled on the ground, the ears forward; 1 spring, stretched tall, soles off the ground, the coat
 // spread like wings; 2 the apex, knees tucked, the coat flared, the ears flung up; 3 land, lower than the gather, the coat settling, the
@@ -48,7 +49,7 @@ export const vault = [
 // rest: 0 the right pistol raised to his muzzle, blowing the smoke off it; 1 the head turned to his left, glancing for the next hedge,
 // the pistol dropped back to his hip, the ears swinging.
 export const rest = [
-  { head2: 'puff', armsFront: true, arms: [{ el: [-9, -23], wr: [-7, -25], gun: [1, -2] }, null], ear: [[0, 0, -1, 1]], tail: 1 },
+  { head2: 'puff', armsFront: true, arms: [{ el: [-9, -23], wr: [-11, -28], gun: [0, -1] }, null], ear: [[0, 0, -1, 1]], tail: 1 },
   { head2: 'SE', ear: [[1, 0, 2, 1]], hem: [[1, 0], [1, 0]], tail: -2 },
 ];
 // hurt (from the front): 0 the flash, thrown 2 px back off the blow, the arms flung up; 1 folded over the hit, head down, the ears flung

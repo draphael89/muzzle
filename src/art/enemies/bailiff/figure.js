@@ -50,10 +50,10 @@ function drawArm(t, a) {
   else stamp(K, t, PAW[far ? 'far' : 'near'], (a.paw || a.wr)[0], (a.paw || a.wr)[1], { part: P.paw });
 }
 function drawLeg(t, l, view) {
-  const far = !!l.far, part = far ? P.legF : P.legN, lit = far ? 't' : 'f', side = !!l.k;
+  const far = !!l.far, part = far ? P.legF : P.legN, lit = far ? 'h' : 'H', side = !!l.k; // the legs are the dark saddle (hide): the figure's dark base, as Bram's legs are
   const m = FOOT[side ? 'side' : BACK.has(view) ? 'back' : 'front'], w = m[0].length;
   const top = [l.foot[0] + 0.5, l.foot[1] - m.length + 0.5];
-  limb(K, t, side ? [l.hip, l.k, top] : l.kn ? [l.hip, l.kn, top] : [l.hip, top], [1.9, 1.5, 1.3], [1.8, 1.4, 1.2], lit, far ? null : 't', part, 0.9);
+  limb(K, t, side ? [l.hip, l.k, top] : l.kn ? [l.hip, l.kn, top] : [l.hip, top], [1.9, 1.5, 1.3], [1.8, 1.4, 1.2], lit, far ? null : 'h', part, 0.9);
   stamp(K, t, m, side ? l.foot[0] - 1 : l.foot[0] - (w >> 1), l.foot[1] - m.length + 1, { far, part: P.foot, mirror: !!l.mirror });
 }
 /** the whistle on its cord: a dark cord from the neck to a small brass whistle. Blown (the tell) it is a block of 3x3 that goes hot, held
