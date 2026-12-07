@@ -455,79 +455,86 @@ export const SKIRT = {
   ] } },
 };
 
-// ---- the death, drawn whole: the coat wraps him (a narrow indigo column, knees going), he topples to screen right, and lies on his side
-// as a hound, the ear out on the ground, the pistol and the badge fallen in front of him. Shared by every view (the west side mirrors).
-export const DIE = {
-  wrap: { ax: 5, m: [
-    '...fFFf....',
-    '..fFFFFf...',
-    '.HfFFFfft..',
-    'HHffeffftH.',
-    'Hhfffffffhh',
-    'hhtffffnnhh',
-    '.h.tffttnh.',
-    '.JJjttttJj.',
-    'CCCCcccccpp',
-    'CCCCccccppp',
-    'cCCCccccppp',
-    'ccCCccccppp',
-    'cccCCccccpp',
-    'ccccCcccppp',
-    'cccccCccppp',
-    'cccccCcpppp',
-    'ccccccCpppp',
-    'cccccccpppp',
-    'JJJJJJJbJjj',
-    'cccccccpppp',
-    'ccccccCpppp',
-    'cccccCcpppp',
-    'ccccCccpppp',
-    'cccCcccpppp',
-    'ccCcccppppp',
-    '.cCccppppp.',
-    '.ccpppp.pp.',
-    '..Hh..Hh...',
-    '..Hh..Hh...',
-    '.fft.fft...',
+// ---- the death after the spin (die cels 2..5, clips.js DEAD), seen from the side whatever view he spun out of: whole maps for the parts a
+// fall changes (the coat with its skirt, the head) and the limbs, ears and tail drawn by the rig between joints set per cel. Coat maps here
+// are anchored at their top-left pixel (ax 0). `fall`: the coat tipped 45 degrees, the collar up at the right, the skirt trailing out behind
+// and up; `land`: on his side, the skirt end flung up by the impact; `lie`: on his side, long and low, the back (lit) up, the belly (shade)
+// down where the four legs come out. The belt crosses each one at the waist with its buckle on the belly side.
+Object.assign(COAT, {
+  'E.fall': { ax: 0, m: [
+    '.............JJ.....',
+    '...........CCJJj....',
+    '..........CCCcJjt...',
+    '.........CCcccctft..',
+    '........CCccccccftp.',
+    '.......CCccccccccpp.',
+    '.......JJcccccccpp..',
+    '.......CJJccccccp...',
+    '......CccJJccccp....',
+    '.....CCcccJJccp.....',
+    '...CCCccccccJbp.....',
+    '.CCcccccCcccpp......',
+    'CCcccccCcccpp.......',
+    'ccccccCcccpp........',
+    '.pcccCccp...........',
+    '..ppCcp.............',
+    '...pp...............',
   ] },
-  topple: { ax: 8, m: [
-    '...........fFFf.......',
-    '..........fFFFFfH.....',
-    '.........cfFeFfftHH...',
-    '........JJtffffnnhH...',
-    '.......CCCctfffnn.h...',
-    '......CCCCccttt.......',
-    '.....CCCCcccpp........',
-    '....cCCCccccppp.......',
-    '...ccCCccccpppp.......',
-    '..cccCcccppppp........',
-    '.ccccCccppppp.........',
-    'cccccccppppp..........',
-    'ccccccpppppp..........',
-    'pccccpppppp...........',
-    '.ppcppppp.............',
-    '..HHhh................',
-    '.HHhh.................',
-    'fft...................',
+  'E.land': { ax: 0, m: [
+    'cCC...................',
+    'pcCCCC.....J.CCCCCJJ..',
+    '.ppcccCCCCcJCCccCCcJJ.',
+    '..ppcccccccJccccccccjJ',
+    '...ppcCccccJcccccccfft',
+    '....pppccccJccccccpfft',
+    '......ppcccJcccccpptt.',
+    '........pppbpppppp....',
   ] },
-  // he lies on his side, long and low, head to screen right resting on the ground, the near ear spilled out flat under the face, the two
-  // near legs (dark, tan paws, as he stood) stretched out flat along the ground in front of him (legs that point down the screen
-  // read as a short animal standing), the tail out behind; in front of him on the ground the pistol he dropped and the armband's brass badge
-  lie: { ax: 16, m: [
-    '..........ccCCCCCCCcc.....fFFf....',
-    '......cccCCCCCCCCCCCCcJ..fFFFFFf..',
-    '....pccCCcccccccccccccJJfFFeFFFFf.',
-    'ttt.pccccccccccccccccJJjffffffFFFn',
-    '..tttpppccccccccccccpJjtfffffffnnn',
-    '.ccpppppppcccccpppppppjHHHHtttt...',
-    'cpppppppppppppppppppppHHHHHHHh....',
-    'pp.ppppHHHHHHHHff..HHHHHHHHff.....',
-    '.......hhhhhhhhft..hhhhhhhhft.....',
-    '..................................',
-    '....hhGGGGGGGGG.........Bb........',
-    '....h.ggggggggg.........bb........',
+  'E.lie': { ax: 0, m: [
+    '....cCCCCCCJCCCCCCJJ..',
+    '..ccCCccccCJcCCCCCcJJ.',
+    '.ccccccccccJcccccccjJt',
+    'pccccCcccccJccccccccft',
+    'ppcccccCcccJcccccccfft',
+    '.ppcccCccccJccccccpftt',
+    '..pppcpppppbppppppptt.',
+    '...p..pp.....pppp.....',
   ] },
-};
+});
+// the skirt bunched over thighs bent forward (the knees folding): short, spread to the right over the knees, hanging behind
+SKIRT.E.bunch = { ax: 4, m: [
+  '..pcccccc...',
+  '.ppcccCccc..',
+  'pppccCcccccc',
+  'ppcCcccccpcc',
+  'pcCccc...pc.',
+  'pp..........',
+] };
+// heads for the fall: `fall` nose down to the right, the ear's root at the top left; `dead` lying on the cheek, the eye shut to a dash
+Object.assign(HEAD, {
+  'E.fall': { ax: 2, ay: 8, m: [
+    '..fFFf......',
+    '.fFFFFFf....',
+    'ffFFFFFFf...',
+    'ffffeFFFFf..',
+    'tffffffFFFf.',
+    '.tffffffffFf',
+    '..ttfffffffn',
+    '....ttffffnn',
+    '......tttnn.',
+  ] },
+  'E.dead': { ax: 3, ay: 8, m: [
+    '..fFFf.......',
+    '.fFFFFFf.....',
+    'ffFFFFFFFFf..',
+    'ffftttFFFFFFf',
+    'fffffffffffnn',
+    'tffffffffffnn',
+    '.ttfffttttt..',
+    '..tfft.......',
+    '...tt........',
+  ] },
+});
 
 // ---- paws on the ground: tan points under the dark legs, one per view class; the sole row is the last row. Typed, never a block.
 export const FOOT = {
@@ -633,5 +640,80 @@ export const GUN = {
   ] },
 };
 
+// ---- a pistol out of his paw (the death's toss, and pieces() for the effects layer): the same barrel and flared mouth as GUN, the dark
+// lock and grip closed into one shape where the paw held it. Keys as GUN; a = where the paw's top-left pixel was (so it leaves from the
+// paw), m = the muzzle. West-pointing ones are these mirrored.
+export const LOOSE = {
+  '1,0': { a: [0, 1], m: [9, 1], g: [
+    '.h.......G',
+    'hhGGGGGGGG',
+    'hhgggggggg',
+    'hh.......g',
+    'h.........',
+  ] },
+  '2,1': { a: [0, 1], m: [10, 4], g: [
+    '.h.........',
+    'hhGG.......',
+    'hhggGG.....',
+    'hh..ggGG...',
+    'h.....ggGGG',
+    '........ggg',
+  ] },
+  '1,1': { a: [0, 0], m: [8, 5], g: [
+    'hh.......',
+    'hhG......',
+    'hhgGG....',
+    'h.ggGG...',
+    '....ggGG.',
+    '.....ggGG',
+    '....gggg.',
+    '.......g.',
+  ] },
+  '1,-1': { a: [0, 7], m: [7, 0], g: [
+    '.......G.',
+    '......GGG',
+    '.....GGg.',
+    '....GGg..',
+    '...GGg...',
+    '..GGg....',
+    'hGGg.....',
+    'hhg......',
+    'hh.......',
+    'h........',
+  ] },
+  '0,-1': { a: [0, 6], m: [1, 0], g: [
+    'GGgg',
+    '.Gg.',
+    '.Gg.',
+    '.Gg.',
+    '.Gg.',
+    '.Gg.',
+    'hhh.',
+    'hh..',
+    'hh..',
+    'h...',
+  ] },
+  '0,1': { a: [0, 0], m: [1, 9], g: [
+    'hh.',
+    'hhh',
+    'hhh',
+    'Gg.',
+    'Gg.',
+    'Gg.',
+    'Gg.',
+    'Gg.',
+    'Ggg',
+    'ggg',
+  ] },
+};
+/** the brass whistle with its cord torn loose (pieces): a loop of dark cord ending in the whistle, lit top left */
+export const WHISTLE = [
+  '.hhh...',
+  'h...h..',
+  'h....h.',
+  '.h..WWw',
+  '..hhwww',
+];
+
 const all = (o, name) => { for (const [k, v] of Object.entries(o)) { if (v.m) checkMap(K, `${name}.${k}`, v.m); else if (Array.isArray(v)) checkMap(K, `${name}.${k}`, v); else all(v, `${name}.${k}`); } };
-all(HEAD, 'HEAD'); all(COAT, 'COAT'); all(EAR, 'EAR'); all(COLLAR, 'COLLAR'); all(SKIRT, 'SKIRT'); all(FOOT, 'FOOT'); all(DIE, 'DIE'); all(PAW, 'PAW'); for (const [k, v] of Object.entries(GUN)) checkMap(K, `GUN.${k}`, v.g);
+all(HEAD, 'HEAD'); all(COAT, 'COAT'); all(EAR, 'EAR'); all(COLLAR, 'COLLAR'); all(SKIRT, 'SKIRT'); all(FOOT, 'FOOT'); all(PAW, 'PAW'); for (const [k, v] of Object.entries(GUN)) checkMap(K, `GUN.${k}`, v.g); for (const [k, v] of Object.entries(LOOSE)) checkMap(K, `LOOSE.${k}`, v.g); checkMap(K, 'WHISTLE', WHISTLE);

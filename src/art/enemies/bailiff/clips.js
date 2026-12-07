@@ -1,13 +1,12 @@
 // The Bailiff's motion. hold is in sim TICKS (60 a second) and comes from docs/design/combat.md; index.js throws if they disagree.
 // The fighting clips (vault, whistle, fire, rest, hurt) are typed per view in views/*.js: where each arm, paw and pistol is, the
 // head's tilt and the ears, cel by cel. The small clips (idle, walk, stun) are offset tables on each view's standing pose, one row per
-// part, each part on its own clock. The death is the view's own spin into three whole-figure maps shared by every view.
+// part, each part on its own clock. The death is the view's own spin and toss, then a fall seen from the side, shared by every view.
 import * as VS from './views/s.js';
 import * as VSE from './views/se.js';
 import * as VE from './views/e.js';
 import * as VNE from './views/ne.js';
 import * as VN from './views/n.js';
-import { DIE } from './maps.js';
 
 export const VIEWS = ['S', 'SE', 'E', 'NE', 'N'];
 const V = { S: VS, SE: VSE, E: VE, NE: VNE, N: VN };
@@ -100,15 +99,64 @@ const stun = (v, b) => [1, -1].map((sx, i) => {
   return p;
 });
 
-// ---- die: c0 hit, he spins on one heel (drawn as the view a quarter round); c1 half round, the coat flaring; c2 the coat wraps him, a
-// narrow indigo column, knees going; c3 he topples to screen right; c4 down on his side, bounced 1 px; c5 lying still: a hound on his
-// side 34 px long, legs out stiff, the ear spilled, the pistol and the badge on the ground in front of him (maps.js DIE.lie).
+// ---- die (6, 4, 4, 5, 5, 6): the head falls on one quarter arc, from where he stood to the ground a body length to screen right.
+//   c0 struck: he spins on one heel (drawn as the view a quarter round).
+//   c1 the pistols leave his paws: half round, sunk 2, both arms flung out and up with the paws open, each pistol a few px clear of its
+//      paw and turning; the ears thrown up, the coat flaring. Typed per view (TOSS); the muzzle sockets follow the flying pistols.
+//   c2 the legs fold: seen from the side whatever view he spun out of (c2..c5 are shared by every view: DEAD), knees thrown forward,
+//      sunk 8, the arms hanging slack ahead of him, the nose dropping, the ear flung up a cel late, the skirt bunched over the thighs.
+//   c3 the fall: tipped 45 degrees to screen right on the folded legs, one arm thrown out to catch the ground, the other flung up, the ear
+//      and the tail streaming up behind, the skirt trailing.
+//   c4 down on his side: the impact, the body on the ground, the skirt end, the hind legs, the tail and the ear thrown up by it.
+//   c5 settled: a hound on his side, long and low, four legs out stiff (front paws forward, hind paws back), the ear spilled over his
+//      neck, the tail out flat; the pistol he dropped and the armband's badge on the ground beside him.
+// The pistols are gone from his paws from c2 (muzzleL and muzzleR null); pieces() gives the effects layer both to throw.
 const SPIN = { S: ['E', 'N'], SE: ['NE', 'S'], E: ['N', 'SE'], NE: ['S', 'E'], N: ['SE', 'NE'] };
-const ball = (m, lift, extra = {}) => ({ view: 'S', ball: { m: m.m, at: [-m.ax, -m.m.length - lift] }, head: [m.ax, -m.m.length - lift + 2], legs: [{ foot: [-3, -1] }, { foot: [3, -1] }], arms: [], ears: [{ p: [[0, -m.m.length - lift]] }], ...extra });
+// c1 per view: for each arm (in STAND order) where the elbow and wrist go off the shoulder, and where the pistol is off the wrist and
+// which way it points. Typed per view so each pistol leaves on its own side, one turning up and one turning over.
+const TOSS = {
+  S: [{ el: [-3, -3], wr: [-5, -7], at: [-3, -6], d: [-1, -1] }, { el: [3, -3], wr: [6, -6], at: [3, 2], d: [1, 1] }],
+  SE: [{ el: [3, -2], wr: [5, -6], at: [3, -5], d: [1, -1] }, { el: [-3, -3], wr: [-5, -7], at: [-4, 2], d: [-1, 1] }],
+  E: [{ el: [3, -3], wr: [5, -7], at: [3, -6], d: [1, -1] }, { el: [-3, -2], wr: [-6, -5], at: [-4, 2], d: [-1, 1] }],
+  NE: [{ el: [-3, -3], wr: [-5, -7], at: [-3, -6], d: [-1, -1] }, { el: [3, -2], wr: [6, -6], at: [3, 2], d: [1, 1] }],
+  N: [{ el: [-3, -3], wr: [-5, -7], at: [-3, -6], d: [-1, -1] }, { el: [3, -3], wr: [6, -6], at: [3, 2], d: [1, 1] }],
+};
+function toss(c) {
+  const p = moved(c, V[c].STAND, { body: [0, 2], head: [0, 1], ear: [[1, -3, 1, -7]], skirt2: 'flare' });
+  p.arms = p.arms.map((a, i) => { const q = TOSS[c][i], wr = add(a.sh, q.wr); return { ...a, el: add(a.sh, q.el), wr, gun: null, toss: { at: add(wr, q.at), d: q.d } }; });
+  return p;
+}
+const dead = (o) => ({ view: 'E', skirt: null, whistle: null, hem: [[0, 0], [0, 0]], ...o });
+const DEAD = [
+  // c2 the legs fold
+  dead({ head: [3, -20, 'E.down'], headAt: [4, -27], coat: [1, -21], skirt: [1, -7, 'bunch'],
+    legs: [{ far: true, hip: [2, -8], k: [10, -5], foot: [4, -1] }, { hip: [0, -8], k: [9, -4], foot: [1, -1] }],
+    arms: [{ far: true, sh: [5, -20], el: [9, -17], wr: [12, -13], side: 'L' }, { sh: [3, -19], el: [7, -15], wr: [10, -11], band: true, side: 'R' }],
+    ears: [{ p: [[2, -25], [0, -29], [-2, -31]] }], tail: [[-4, -9], [-7, -9], [-9, -11], [-10, -14]],
+    shade: [[-4, -2, 16, 2], [-2, 0, 12, 1]] }),
+  // c3 the fall
+  dead({ head: [9, -13, 'E.fall'], headAt: [10, -21], coat: [-9, -20, 'fall'],
+    legs: [{ far: true, hip: [0, -7], k: [4, -4], foot: [2, -1] }, { hip: [-2, -6], k: [2, -3], foot: [-2, -1] }],
+    arms: [{ far: true, sh: [6, -15], el: [9, -11], wr: [10, -7], side: 'L' }, { sh: [7, -14], el: [11, -10], wr: [13, -6], band: true, side: 'R' }],
+    ears: [{ p: [[8, -19], [5, -22], [2, -23]] }], tail: [[-6, -5], [-9, -7], [-11, -10], [-11, -13]],
+    shade: [[-4, -2, 10, 2], [9, -2, 7, 2]] }),
+  // c4 down on his side, bounced
+  dead({ head: [13, -4, 'E'], headAt: [12, -12], coat: [-11, -10, 'land'],
+    legs: [{ far: true, hip: [-6, -6], k: [-7, -11], foot: [-7, -15] }, { hip: [-7, -5], k: [-10, -8], foot: [-13, -11], mirror: true }],
+    arms: [{ far: true, sh: [4, -4], el: [6, -1], wr: [8, 0], side: 'L' }, { sh: [6, -4], el: [9, -1], wr: [11, 0], band: true, side: 'R' }],
+    ears: [{ p: [[11, -10], [9, -14], [7, -15]] }], tail: [[-11, -7], [-14, -9], [-16, -12], [-16, -15]],
+    shade: [[-12, -2, 35, 2], [-6, 0, 20, 2]] }),
+  // c5 settled
+  dead({ head: [13, -2, 'E.dead'], headAt: [12, -10], coat: [-11, -9, 'lie'],
+    legs: [{ far: true, hip: [-5, -3], k: [-6, 0], foot: [-8, 2], mirror: true }, { hip: [-7, -3], k: [-10, 0], foot: [-13, 2], mirror: true }],
+    arms: [{ far: true, sh: [3, -3], el: [4, 0], wr: [5, 2], side: 'L' }, { sh: [5, -3], el: [8, 0], wr: [11, 1], band: true, side: 'R' }],
+    ears: [{ p: [[12, -8], [10, -5], [11, -2]] }], tail: [[-11, -5], [-14, -5], [-17, -4], [-19, -4]],
+    drop: [{ gun: [1, 0], at: [-2, 4] }, { badge: [16, 1] }],
+    shade: [[-19, -2, 42, 2], [-14, 0, 33, 4]] }),
+];
 const die = (v, b) => {
   const [a, c] = SPIN[v], fa = moved(a, V[a].STAND, { body: [0, 0], ear: [[2, -1, 4, -2]], hem: [[-2, 0], [2, 0]] });
-  const fc = moved(c, V[c].STAND, { body: [0, 1], ear: [[3, -2, 5, -3]], skirt2: 'flare' });
-  return [fa, fc, ball(DIE.wrap, 0), ball(DIE.topple, 0), ball(DIE.lie, 1, { lying: [-16, 14] }), ball(DIE.lie, 0, { lying: [-16, 14] })];
+  return [fa, toss(c), ...DEAD.map(clone)];
 };
 
 const GEN = { idle, walk, stun, die };

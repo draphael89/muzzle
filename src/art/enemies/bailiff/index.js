@@ -40,10 +40,11 @@ export const frame = (clip, cel, facing) => get(clip, cel, facing).layers;
 /** muzzleL, muzzleR (the pistol mouths), whistle, head, feet, tip (the pistol firing on this cel), in local px */
 export const sockets = (clip, cel, facing) => get(clip, cel, facing).sockets;
 /** contact shadow: the floor's own shade (turf 2), a low patch under the feet and the hem. When he leaves the ground (the vault) it stays
- *  on the ground and shrinks by a pixel a side for every 2 px he is up; when he is down (the death) it lies under the heap. */
+ *  on the ground and shrinks by a pixel a side for every 2 px he is up; in the death's fall (die 2..5) it is the pose's own patches
+ *  (p.shade, [x, y, w, h] each), under the paws, the knees and then the whole of him as he goes down. */
 export function shadow(clip, cel, facing) {
   const { p, sockets: s } = get(clip, cel, facing), b = new Buf(K.W, K.H, K.OX, K.OY); b.tag = 'shadow'; b.set('turf', 2);
-  if (p.lying) { const [x0, x1] = p.lying; b.rect(K.OX + x0, K.OY - 2, x1 - x0, 2); b.rect(K.OX + x0 + 2, K.OY, x1 - x0 - 4, 1); return b; }
+  if (p.shade) { for (const [x, y, w, h] of p.shade) b.rect(K.OX + (facing > 4 ? -x - w + 1 : x), K.OY + y, w, h); return b; } // the death: typed patches under what touches the ground
   const xs = s.feet.map((f) => f[0]), lift = Math.max(0, -1 - Math.max(...s.feet.map((f) => f[1]))), shrink = Math.min(3, lift >> 1);
   const x0 = Math.min(...xs) - 2 + shrink, x1 = Math.max(...xs) + 3 - shrink;
   b.rect(K.OX + x0, K.OY - 1, x1 - x0, 2); if (x1 - x0 > 5) b.rect(K.OX + x0 + 1, K.OY - 2, x1 - x0 - 2, 1);

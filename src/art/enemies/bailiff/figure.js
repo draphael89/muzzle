@@ -2,7 +2,7 @@
 // then the clean-up passes. The order depends on the view: from the front the collar is behind the head; from behind it is over it.
 import { layer, stamp, over, cast, limb, put, turnEdge, trim, islands, declutter } from '../../rig/index.js';
 import { K, P, KEEP, GP, HOT, FLASH } from './kit.js';
-import { HEAD, COAT, COLLAR, SKIRT, FOOT, PAW, GUN, EAR } from './maps.js';
+import { HEAD, COAT, COLLAR, SKIRT, FOOT, PAW, GUN, EAR, LOOSE } from './maps.js';
 
 export const BACK = new Set(['N', 'NE']);
 const LIMBS = new Set([P.legF, P.legN, P.armF, P.armN, P.tail, P.earF, P.earN]);
@@ -16,6 +16,17 @@ export function drawPistol(t, w, d, far = false) {
   const mir = d[0] < 0, G = GUN[`${Math.abs(d[0])},${d[1]}`]; if (!G) throw new Error(`bailiff: no pistol drawn at ${d}`);
   const W = G.g[0].length, ax = mir ? W - 2 - G.a[0] : G.a[0], x = w[0] - ax, y = w[1] - G.a[1];
   stamp(K, t, G.g, x, y, { mirror: mir, far, part: P.gun, parts: { F: P.paw, f: P.paw, t: P.paw } });
+  return [x + (mir ? W - 1 - G.m[0] : G.m[0]), y + G.m[1]];
+}
+
+/**
+ * A pistol out of the paw (maps.js LOOSE): the death's toss and the one left lying beside him. w = where the paw's top-left pixel is (or
+ * was), d = where the barrel points; a west-pointing pistol is its east map mirrored. Returns the muzzle pixel.
+ */
+export function drawLoose(t, w, d, far = false) {
+  const mir = d[0] < 0, G = LOOSE[`${Math.abs(d[0])},${d[1]}`]; if (!G) throw new Error(`bailiff: no loose pistol drawn at ${d}`);
+  const W = G.g[0].length, ax = mir ? W - 1 - G.a[0] : G.a[0], x = w[0] - ax, y = w[1] - G.a[1];
+  stamp(K, t, G.g, x, y, { mirror: mir, far, part: P.gun });
   return [x + (mir ? W - 1 - G.m[0] : G.m[0]), y + G.m[1]];
 }
 
@@ -48,6 +59,8 @@ function drawArm(t, a) {
   if (badge && a.band) put(K, t, 'b', badge[0] + (a.badge || [1, 0])[0], badge[1] + (a.badge || [1, 0])[1], P.brass);
   if (a.gun) a.muzzle = drawPistol(t, a.paw || a.wr, a.gun, far);
   else stamp(K, t, PAW[far ? 'far' : 'near'], (a.paw || a.wr)[0], (a.paw || a.wr)[1], { part: P.paw });
+  // the death's toss: the paw has opened and the pistol is a few px out of it, turning (a.toss = { at, d }); its muzzle is the socket
+  if (a.toss) a.muzzle = drawLoose(t, a.toss.at, a.toss.d, far);
 }
 function drawLeg(t, l, view) {
   const far = !!l.far, part = far ? P.legF : P.legN, lit = far ? 'h' : 'H', side = !!l.k; // the legs are the dark saddle (hide): the figure's dark base, as Bram's legs are
@@ -66,10 +79,6 @@ function drawWhistle(t, wh, hot) {
 
 export function drawBody(p) {
   const v = p.view, back = BACK.has(v), side = v === 'E', b = layer(K);
-  if (p.ball) { // a whole-figure map (the death's wrap, topple and heap); a pistol may lie beside it
-    const q = p.ball, t = layer(K); stamp(K, t, q.m, q.at[0], q.at[1], { part: P.coat, parts: { ...GP, G: P.gun, g: P.gun, H: P.earN, h: P.earN }, mirror: !!q.mirror }); over(K, b, t, { seam: false });
-    declutter(K, b, { max: 1, keep: KEEP }); return b;
-  }
   const part = (fn, { seam = true, shadow = 0 } = {}) => { const t = layer(K); fn(t); if (shadow) cast(K, b, t, shadow, LIMBS); over(K, b, t, { seam }); };
   const map = (set, at, id, o = {}) => part((t) => { const m = pick(set, v, at[2]); stamp(K, t, m.m, at[0] - m.ax, at[1] - (m.ay ?? 0), { part: id, parts: GP, mirror: !!m.mirror }); }, { seam: false, ...o });
   const ears = (far) => p.ears.forEach((e, i) => { if (!!e.far === far) part((t) => drawEar(t, e, !!e.far, e.far ? P.earF : P.earN), { seam: false }); });
@@ -87,6 +96,8 @@ export function drawBody(p) {
   const tail = () => p.tail && part((t) => drawTail(t, p.tail));
   const whistle = () => p.whistle && part((t) => drawWhistle(t, p.whistle, p.hot), { seam: false });
 
+  // what he dropped, lying on the ground behind everything (the death's last cels): p.drop = [{ gun: [dx, dy], at }, { badge: at }]
+  for (const q of p.drop || []) part((t) => { if (q.gun) drawLoose(t, q.at, q.gun); else stamp(K, t, ['Bb', 'bb'], q.badge[0], q.badge[1], { part: P.brass, parts: GP }); }, { seam: false });
   if (!back) tail();
   ears(true);
   arms(true);
