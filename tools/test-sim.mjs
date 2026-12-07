@@ -1354,7 +1354,8 @@ function masherCheck(fault) {
 }
 group('masher', masherCheck, [
   { name: 'Bram with 30 health (the masher never dies)', fault: { loadout: { hp: 30 } } },
-], { xfail: 'P6' });
+  { name: 'the rules before P6: every swing strikes a gold shot back, and a blow knocks the whistling rat 48 px', fault: { over: { intern: { knockMid: 48 }, hedge_cleaver: { parry: { firstOnly: false } } } } },
+]);
 
 // 19h. mashing the roll is immune at most 40% of the time. Measured over a minute: at the contract (11 immune in a 28-tick period, 39.3%) the old
 // 600-tick window ended just after an immune burst and read 40.3%, a window edge, not the rule

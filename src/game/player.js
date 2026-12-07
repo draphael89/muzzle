@@ -151,7 +151,9 @@ function parryScan(sim, p, w) {
     const s = sim.shots[i]; if (!s.alive || s.kind !== 'gold' || s.friendly) continue;
     const dx = s.x - p.x, dy = s.y - cy; if (dx * dx + dy * dy > R * R) continue;
     let o = angDiff(w.angle, datan2(dy, dx)); if (o < 0) o = -o; if (o > half) continue;
-    if (Math.sqrt(dx * dx + dy * dy) >= R - P.sweet) parry(sim, p, i, 'swing'); // the outer band: perfect
+    /* perfect: the outer band, met in the first perfectTicks of the window (the window opens windTicks before the blade is out). Later in the swing, or nearer, the orb is only blocked */
+    const S = sim.C.hedge_cleaver.swings[p.swingN - 1], wt = p.t - (S.wind - P.windTicks), first = !P.firstOnly || p.swingN === 1;
+    if (Math.sqrt(dx * dx + dy * dy) >= R - P.sweet && wt <= P.perfectTicks && first) parry(sim, p, i, 'swing');
     else scuff(sim, p, i, w); // nearer: blocked, and nothing more
   }
 }

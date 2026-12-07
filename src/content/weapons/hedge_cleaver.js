@@ -14,6 +14,8 @@ export default {
   motes: { dist: 28, speed: 4, spread: 15, r: 3 }, // third swing: n motes fanned spread degrees apart, each a spark where it stops
   parry: {
     reachPad: 6, halfPad: 10, windTicks: 2, // gold shot centre inside (reach + pad, half + pad deg) on an active tick or the last windTicks wind ticks
+    firstOnly: true, // [P6] only the first swing of a string strikes a gold shot back; the second and third only block it (a scuff). Mashed swings returned 3.1 orbs a run by accident (143 damage); a parry is now one deliberate opening stroke
+    perfectTicks: 99, // perfect only in the first perfectTicks of the window (99: all of it; 4 and 3 were measured and moved the rush by under 3 points)
     sweet: 14, // [round 2] perfect only in the outer band: distance from the chest in [reach + reachPad - sweet, reach + reachPad]; nearer is a scuffed block
     scuffStop: 1, // hit-stop on Bram for a scuffed block (no slug, no shells, no stun, no world freeze)
     speedMul: 2.2, minSpeed: 4, turn: 3, cone: 60, dmg: 48, // 30 -> 48 (round 2: its own orb returned takes half a Surveyor's 96)

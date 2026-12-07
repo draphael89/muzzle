@@ -39,7 +39,7 @@ in one slot, newest wins, held 7 ticks.
 ## Bram
 
 - Body: wall collision is a circle of radius 5 at the feet. The **hurt circle is radius 4**, centred 14 px above the feet (his chest; `chestLift`: shots, aims and swings all act on this plane).
-- Health: 6 pips. An ordinary hit costs 1, a heavy one (saw, boss slam) 2. After a hit: 60 ticks immune, 7-tick world
+- Health: 6 pips. An ordinary hit costs 1, a heavy one (saw, boss slam) 2. After a hit: 12 ticks immune (60 before the duel pass, below), 7-tick world
   freeze. Death at 0.
 - Move: 1.6 px a tick. Full speed after 3 ticks of input, stopped 2 ticks after release. While winding or swinging: 35%.
 - **Roll:** 16 ticks. Ticks 1-11 immune to shots, blasts and fire, at 3.25 px a tick; ticks 12-16 ease down to walking
@@ -54,7 +54,8 @@ in one slot, newest wins, held 7 ticks.
 
   The body steps 6 px along the aim over the first 3 active ticks. A string lapses 24 ticks after a swing ends.
   A melee hit on an enemy is a **spark** on it, makes **a third of a shell**, and mows tall grass in the arc.
-- **Parry:** on any active tick, and on the last 2 wind ticks, a **gold** hostile shot whose centre is inside the arc
+- **Parry:** on any active tick, and on the last 2 wind ticks, **of the first swing of a string** (the balance pass, below; the
+  second and third swings only block it), a **gold** hostile shot whose centre is inside the arc
   (reach + 6, half + 10°) is struck back. It becomes a friendly slug: speed ×2.2 (at least 4 px a tick), aimed at the
   enemy that fired it if alive, else the nearest enemy within 60° of the aim, else along the aim; it turns toward its
   target by up to 3° a tick, deals 48, pierces one enemy, and is a spark where it lands. The parry makes **one shell**,
@@ -384,3 +385,33 @@ deaths stop rising (39 at 0); letting only the third swing, the shove and shots 
 the rat's mid-whistle knock: at 24 px (from 48) the masher dies in 59 of 200 (rush 14 / 27, careful 199 with a median of 1 hit), at
 12 px in 83. That is the lever I would need; it is a spec number, so it is left for the balance pass with health. The `masher` group
 is marked expected-fail until P6.
+
+## The balance pass: two numbers after the duel pass
+
+The duel pass left the masher bar missed and named two causes it had no lever for. Both are settled here, and every bar was then
+measured on seeds the duel pass never saw (it tuned on 1-200).
+
+- **A parry is the opening stroke.** Only the first swing of a string strikes a gold shot back (`hedge_cleaver.parry.firstOnly`);
+  the second and third swings block it and nothing more (a scuff). Mashed swings had been returning 3.1 orbs a run by accident.
+  A deliberate player loses nothing: a string lapses 24 ticks after a swing ends, and the lesson's first swing is a first swing.
+  Narrowing the window inside a swing instead (to its first 4 or 3 ticks) moved the rush by under 3 points and was dropped.
+- **A struck rat stays close.** A blow or a shot mid-whistle knocks the Intern 24 px, not 48 (`intern.knockMid`). At 48 the blow
+  carried him and his blast clear of whoever struck him, so mashing him was safe. At 24 the striker is still inside the blast and
+  has the rest of the whistle to roll out. 16 was measured too: the masher dies more, but the rush walking straight wins 13%.
+- **Immunity stays at 12 ticks.** With both changes in, longer immunity still hands the rush the fight (walking straight it wins
+  34% at 24 ticks, 41% at 30, 48% at 45). The cost is real and stays: a Bram who stands through the hound's volley takes all three.
+
+| bar | seeds 1-200 (in `test-sim`) | fresh seeds 201-400 | fresh seeds 401-600 |
+|---|---|---|---|
+| rush on keys, wins (at most 1 run in 5) | 0 of 200 | 0 of 1000 (seeds 201-300, ten swing phases each) | 0 of 1000 (401-500) |
+| rush walking straight, wins (at most 1 in 5) | 5 of 200 | 30 of 1000 | 24 of 1000 |
+| roll mash, immune share (at most 40%) | 39.4% | the same (no seed in it) | |
+| careful, mixed fight: clears (at least 9 in 10), median hits (at most 1) | 199 of 200, 1 | 198 of 200, 1 (80% of runs at 1 hit or none) | 196 of 200, 1 (78%) |
+| masher: deaths (at least 1 run in 4); faster only at twice careful's hits | 79 of 200; 6.7 s against 10.2 s, 5 hits against 1 | 78 of 200; 6.9 s against 10.3 s, 5 against 1 | 70 of 200; 7.0 s against 10.9 s, 5 against 1 |
+
+Before these two changes, on the same fresh seeds, the duel pass's rules gave: rush on keys 174 of 1000 and 171 of 1000 (and 48 of
+the first 200, over the bar), walking straight 144 and 127 of 1000; the masher dead in 28 of 200. The `masher` group has lost its
+expected-fail mark; its control is the rules before this pass.
+
+What the bots do not say: whether 12 ticks of immunity feels fair in the hand. That needs a person.
+
