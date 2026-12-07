@@ -152,14 +152,15 @@ const DEAD = [
     drop: [{ lie: -1, at: [-2, 11] }, { lie: 1, at: [22, 5] }],
     shade: [[-12, -2, 35, 2], [-6, 0, 20, 1], [-11, 12, 9, 1], [23, 6, 9, 1]] }),
   // c5 settled: a hound on his side, flat on the ground. The head lies on the floor clear of the coat, past the collar, the long muzzle
-  // along the ground with the eye shut; the ear dropped back onto the ground behind the skull; the four legs stiff, straight out from his
-  // belly towards the camera (round 4: legs fore and aft read as a gallop, hovering), the forelegs together under the chest and the hind
-  // legs together under the hips; the tail curled down to the ground; the coat one dark shape spread under and behind him with one fold.
+  // along the ground with the eye shut; the ear dropped back onto the ground behind the skull; the four legs lying along the ground, the
+  // forelegs out under his chin and the hind legs folded back under the tail (round 5, the lead: legs straight down from the belly are the
+  // side view of a dog standing, and the last read still could not name him at 1x; legs fore and aft in the air had read as a gallop);
+  // the tail curled down to the ground; the coat one dark shape spread under and behind him with one fold.
   // The pistols lie flat as Ls, apart from each other and from his paws. The brass he keeps is the belt's buckle (round 4 dropped the
   // loose badge: a read called it a stray pixel). The contact shadow is a thin line under him (a read called the old slab a smear).
   dead({ head: [8, -4, 'E.dead'], headAt: [10, -9], coat: [-13, -7, 'lie'],
-    legs: [{ far: true, hip: [-9, -2], k: [-10, 1], foot: [-11, 3], mirror: true }, { hip: [-11, -1], k: [-12, 2], foot: [-14, 4], mirror: true },
-      { far: true, hip: [2, -2], k: [3, 1], foot: [5, 3] }, { hip: [4, -1], k: [6, 2], foot: [8, 4] }],
+    legs: [{ far: true, hip: [-9, -2], k: [-13, -1], foot: [-17, 0], mirror: true }, { hip: [-11, -1], k: [-15, 1], foot: [-19, 2], mirror: true },
+      { far: true, hip: [2, -2], k: [6, 0], foot: [10, 1] }, { hip: [4, -1], k: [8, 1], foot: [13, 2] }],
     arms: [], ears: [{ p: [[10, -7], [7, -9], [3, -9]] }], tail: [[-13, -4], [-17, -5], [-20, -4], [-21, -1]],
     drop: [{ lie: -1, at: [-2, 11] }, { lie: 1, at: [22, 5] }],
     shade: [[-17, -1, 36, 1], [-13, 0, 18, 1], [-11, 12, 9, 1], [23, 6, 9, 1]] }),
