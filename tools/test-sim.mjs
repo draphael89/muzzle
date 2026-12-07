@@ -1,6 +1,8 @@
 // Sim unit tests. node tools/test-sim.mjs [--only name] [--quiet]   exits 1 on any failure.
 // Every group is a check(fault) that runs the real sim; each group carries planted-fault controls that rerun the same check with
 // one rule flipped (a content override, a patched function or a broken input) and must FAIL. A check whose control passes is broken.
+// A group marked { xfail: 'P3' } is a bar a later pass must meet: it runs, and an assertion failure (a Fail, never a crash) is reported
+// as xfail. If it passes, the run FAILS until the mark is removed. Its controls wait for the mark to go.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,8 +25,8 @@ const need = (c, msg) => { if (!c) throw new Fail(msg); };
 const eq = (a, b, msg) => need(a === b, `${msg}: got ${a}, want ${b}`);
 const near = (a, b, tol, msg) => need(Math.abs(a - b) <= tol, `${msg}: got ${a}, want ${b} +- ${tol}`);
 const groups = [];
-/** check(fault) must pass with fault = null; every control's fault must make it fail */
-function group(name, check, controls) { groups.push({ name, check, controls }); }
+/** check(fault) must pass with fault = null; every control's fault must make it fail. o.xfail: the pass that will make it pass (see the top) */
+function group(name, check, controls, o = {}) { groups.push({ name, check, controls, xfail: o.xfail || '' }); }
 
 /** a sim in the grey-box yard with no props unless asked; over = content override */
 function mk(over, opts = {}) { return createSim({ seed: opts.seed ?? 1, room: opts.room || greybox(), content: over, props: opts.props || { dummy: false, pitcher: false }, loadout: opts.loadout }); }
@@ -1122,25 +1124,214 @@ group('roster determinism', rosterDetmCheck, [
 ]);
 
 // =====================================================================================================================
-const rows = []; let failed = 0;
+// 19. the audit plan (7 December): the loop and the truthful duel. Each group below was written to fail on eb6a6c9; a mark names the
+// pass that must make it pass (STATUS.md "The audit plan: pass ledger").
+import { hollow } from '../src/world/rooms/hollow.js';
+const HOLLOW_SPAWN = { x: 280, y: 208 }; // where src/play/hollow.js wakes him
+function hollowRoom(safe) { const r = hollow(); r.spawn = { ...HOLLOW_SPAWN }; r.safe = safe; return r; }
+/** wrap sim.step: after(sim, events, before) may rewrite what a tick did (a planted fault in the sim's output) */
+function wrapStep(sim, after) { const st = sim.step; sim.step = (inp) => { const before = { dead: sim.player.dead, state: sim.player.state, t: sim.player.t, alive: sim.alive }; const ev = st(inp); after(sim, ev, before); return ev; }; }
+
+// 19a. the hash covers each live shot's kind, side and owner
+function hashCheck(fault) {
+  const f = fault || {}, H = (sim) => (f.blind ? f.blind(sim) : sim.hash());
+  const pair = (edit) => {
+    const a = mk(), b = mk(); for (const s of [a, b]) need(spawnShot(s, 'gold', 100, 100, 0, 1.5, 3, false, -1), 'test could not place a shot');
+    edit(b, b.shots.find((s) => s.alive), a); return [H(a), H(b)];
+  };
+  const [s0, s1] = pair(() => {}); eq(s0, s1, 'two identical sims hash the same');
+  const [k0, k1] = pair((sim, s) => { s.kind = 'hard'; }); need(k0 !== k1, 'a gold shot and a hard one hash the same');
+  const [f0, f1] = pair((sim, s, a) => { s.friendly = true; sim.hostileN--; a.hostileN--; }); need(f0 !== f1, 'a hostile shot and a friendly one hash the same');
+  const [o0, o1] = pair((sim, s) => { s.owner = 3; }); need(o0 !== o1, 'two owners hash the same');
+  return 'kind, side and owner';
+}
+/** a hash that does not read one field of a shot: the field is blanked while it hashes */
+const blindTo = (field, v) => ({ blind: (sim) => { const keep = sim.shots.map((s) => s[field]); for (const s of sim.shots) s[field] = v; const h = sim.hash(); sim.shots.forEach((s, i) => { s[field] = keep[i]; }); return h; } });
+group('hash', hashCheck, [
+  { name: 'the hash blind to a shot\'s kind', fault: blindTo('kind', '') },
+  { name: 'the hash blind to a shot\'s side', fault: blindTo('friendly', false) },
+  { name: 'the hash blind to a shot\'s owner', fault: blindTo('owner', -1) },
+]);
+
+// 19b. a mutual kill is a defeat: the outcome is decided after all of a tick's damage
+function mutualCheck(fault) {
+  const f = fault || {}, room = hollowRoom(false), sim = createSim({ seed: 1, room, content: f.over, props: { dummy: false, pitcher: false }, loadout: { hp: 1 } }); if (f.patch) f.patch(sim);
+  const p = sim.player; sim.spawn('intern', p.x + 46, p.y); sim.canLeave = false; // a fight room is locked until it is cleared
+  let tank = -1, clears = 0;
+  for (let k = 0; k < 300; k++) { const ev = sim.step(NO_INPUT); for (const e of ev) { if (e.type === 'tank_blast' && tank < 0) tank = e.tick; if (e.type === 'clear') clears++; } if (tank > 0 && sim.tick > tank + 60) break; }
+  need(tank > 0, 'the Intern\'s tank never went off'); need(p.dead, 'Bram lived through the tank at 1 health'); eq(sim.alive, 0, 'the Intern is gone');
+  eq(sim.over, 'dead', 'the outcome when Bram and the last enemy fall in one tick'); eq(clears, 0, 'clear events'); eq(sim.canLeave, false, 'canLeave');
+  return `tank at tick ${tank}: dead, no clear, room locked`;
+}
+group('mutual kill', mutualCheck, [
+  { name: 'the clear is decided before Bram\'s damage (the round 4 order)', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (s.player.dead && !b.dead && s.alive === 0) { s.over = 'clear'; s.canLeave = true; } }) } },
+  { name: 'a clear event on a mutual kill', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (s.player.dead && !b.dead) ev.push({ ...ev[0], type: 'clear' }); }) } },
+  { name: 'the room opens on a mutual kill', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (s.player.dead && !b.dead) s.canLeave = true; }) } },
+], { xfail: 'P2' });
+
+// 19c. fire out of a roll ends it in that tick, as a swing does
+function rollFireCheck(fault) {
+  const f = fault || {}, sim = mk(f.over, { room: openRoom(60, 30) }); if (f.patch) f.patch(sim);
+  const p = sim.player, R = ref.bram.roll, at = R.cancelFrom, down = (o) => ({ ...NO_INPUT, ax: p.x, ay: p.y + 100, ...o }); // aim down: the recoil goes up, never along the roll
+  let ends = 0; const tally = (ev) => { for (const e of ev) if (e.type === 'roll_end') ends++; return ev; };
+  tally(sim.step(down({ mx: 1, roll: true }))); for (let t = 2; t < at; t++) tally(sim.step(down({ mx: 1 })));
+  eq(p.state, 'roll', 'rolling before the press'); eq(p.t, at - 1, 'roll tick before the press');
+  const x0 = p.x, ev = tally(sim.step(down({ my: 1, fire: true })));
+  need(ev.some((e) => e.type === 'fire'), `no shot on roll tick ${at}`);
+  need(p.state !== 'roll', `still in the roll at the end of roll tick ${at}, when the shot left`);
+  need(p.x - x0 > 0.5, `he did not move on the tick he fired (dx ${(p.x - x0).toFixed(2)})`);
+  const vy = p.vy; tally(sim.step(down({ my: 1 }))); need(p.vy > vy + 1e-6, `he did not steer the tick after (vy ${vy.toFixed(3)} -> ${p.vy.toFixed(3)})`);
+  for (let k = 0; k < 30; k++) tally(sim.step(down({})));
+  eq(ends, 1, 'roll_end events');
+  return `fire on roll tick ${at}: one roll_end, free, moved, steered`;
+}
+group('roll into fire', rollFireCheck, [
+  { name: 'a roll cannot be cut before tick 13', fault: { over: { bram: { roll: { cancelFrom: 13 } } } } },
+  { name: 'a second roll_end when the roll runs out', fault: { patch: (sim) => wrapStep(sim, (s, ev) => { const e = ev.find((q) => q.type === 'roll_end'); if (e) ev.push({ ...e }); }) } },
+], { xfail: 'P2' });
+
+// 19d. over one whole roll he moves once per tick, the roll's own distance
+function rollLastCheck(fault) {
+  const f = fault || {}, sim = mk(f.over, { room: openRoom(60, 30) }); if (f.patch) f.patch(sim);
+  const p = sim.player, R = ref.bram.roll, walk = ref.bram.move.speed;
+  for (let t = 1; t <= R.ticks; t++) {
+    const x0 = p.x, y0 = p.y; sim.step({ ...NO_INPUT, mx: 1, ax: p.x + 100, ay: p.y - LIFT, roll: t === 1 });
+    const s = t <= R.immune ? R.speed : R.speed + (walk - R.speed) * ((t - R.immune) / (R.ticks - R.immune));
+    near(p.x - x0, s, 1e-9, `roll tick ${t}: px moved`); near(p.y - y0, 0, 1e-9, `roll tick ${t}: dy`);
+  }
+  return `${R.ticks} ticks, one move each`;
+}
+group('roll last tick', rollLastCheck, [
+  { name: 'the roll 10% faster than the content says', fault: { over: { bram: { roll: { speed: ref.bram.roll.speed * 1.1 } } } } },
+  { name: 'a walk step on top of the roll\'s last move', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (b.state === 'roll' && s.player.state === 'free') s.player.x += s.player.vx; }) } },
+], { xfail: 'P2' });
+
+// 19e. the notice starts the fight: safe until Bram tears it down with E; then the crew, no dummy or pitcher, a lethal room
+const TEAR_AT = { x: 496, y: 66 }; // 22 px south of the barricade's centre, on the lane
+function tear(sim) { const p = sim.player; p.x = TEAR_AT.x; p.y = TEAR_AT.y; const ev = []; for (const e of sim.step({ ...NO_INPUT, interact: true })) ev.push({ ...e }); return ev; }
+function noticeCheck(fault) {
+  const f = fault || {}, out = [];
+  { // before: safe. Then E at the barricade
+    const room = hollowRoom(true), sim = createSim({ seed: 1, room, content: f.over, loadout: { hp: 1 } }); if (f.patch) f.patch(sim);
+    const p = sim.player, bi = room.props.findIndex((q) => q.type === 'barricade'), bar = room.props[bi]; need(bi >= 0, 'the Hollow has no barricade');
+    const s = spawnShot(sim, 'hard', p.x, p.y - LIFT, 0, 0, 4, false, -1); s.vx = s.vy = 0; s.warn = 99; for (let k = 0; k < 12; k++) sim.step(NO_INPUT);
+    eq(sim.stats.hitsTaken, 1, 'the hit before the notice'); eq(p.hp, 1, 'before the notice a hit never takes the last health'); eq(sim.over, null, 'not over');
+    p.immune = 0; const ev = tear(sim), torn = ev.find((e) => e.type === 'notice_torn');
+    need(torn, 'E at the barricade: no notice_torn'); eq(torn.x, bar.x, 'notice_torn at the barricade (x)'); eq(torn.y, bar.y, 'notice_torn at the barricade (y)');
+    need(ev.some((e) => e.type === 'fight_start'), 'no fight_start'); eq(room.safe, false, 'room.safe after the notice'); need(sim.fight && sim.fight.on, 'sim.fight.on'); eq(sim.fight.tick, sim.tick, 'sim.fight.tick');
+    const left = ev.filter((e) => e.type === 'prop_leave').map((e) => e.k).sort().join(); eq(left, 'dummy,pitcher', 'prop_leave');
+    need(!ev.some((e) => e.type === 'enemy_die' || e.type === 'clear'), 'the dummy went with a kill or a clear');
+    need(!sim.enemies.some((e) => e.alive && e.kind === 'dummy'), 'the dummy is still in the sim'); need(sim.pitcher.gone && !sim.pitcher.on, 'the pitcher is still in it');
+    for (const q of room.props.filter((r) => r.type === 'dummy' || r.type === 'pitcher')) { p.x = q.x; p.y = q.y + 12; const e2 = sim.step({ ...NO_INPUT, interact: true }); need(!e2.some((e) => e.type === 'interact' && e.k === q.type), `E still reaches the ${q.type}`); }
+    // the crew: room data, one at a time 40 ticks apart, at the lane's mouth, apart, on open ground
+    need(Array.isArray(room.crew) && room.crew.length >= 4, 'room.crew'); eq(room.crew.map((c) => c.kind).join(), 'bulwark,bailiff,intern,surveyor', 'the default crew');
+    const t0 = sim.fight.tick, seen = new Map(); p.x = HOLLOW_SPAWN.x; p.y = HOLLOW_SPAWN.y;
+    for (let k = 0; k < 200; k++) { sim.step(NO_INPUT); for (const e of sim.enemies) if (e.alive && !seen.has(e.id)) seen.set(e.id, { kind: e.kind, tick: sim.tick, x: e.x, y: e.y, r: e.r }); }
+    const arr = [...seen.values()]; eq(arr.map((a) => a.kind).join(), room.crew.map((c) => c.kind).join(), 'who came, in order');
+    eq(arr.map((a) => a.tick - t0).join(), room.crew.map((c) => c.delay + 1).join(), 'when each came (ticks after the notice)');
+    for (let j = 1; j < arr.length; j++) eq(arr[j].tick - arr[j - 1].tick, 40, 'ticks between arrivals');
+    for (const a of arr) { need(sim.walkable(a.x, a.y) && a.y > bar.y && a.y < bar.y + 64 && Math.abs(a.x - bar.x) < 48, `${a.kind} came in at (${a.x}, ${a.y}), not at the lane's mouth on open ground`); }
+    for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) need(Math.hypot(arr[i].x - arr[j].x, arr[i].y - arr[j].y) >= arr[i].r + arr[j].r, `${arr[i].kind} and ${arr[j].kind} come in on top of each other`);
+    out.push(`crew ${arr.map((a) => a.kind + '@' + (a.tick - t0)).join(' ')}`);
+  }
+  for (const seed of [1, 2, 3]) { // then an idle Bram is dead within a minute
+    const room = hollowRoom(true), sim = createSim({ seed, room, content: f.over }); if (f.patch) f.patch(sim); const p = sim.player;
+    tear(sim); p.x = HOLLOW_SPAWN.x; p.y = HOLLOW_SPAWN.y; let k = 0; for (; k < 3600 && !p.dead; k++) sim.step(NO_INPUT);
+    need(p.dead, `seed ${seed}: an idle Bram is alive after 3600 ticks of the fight (health ${p.hp})`); eq(sim.over, 'dead', `seed ${seed}: outcome`); out.push(`seed ${seed} dead at ${k}`);
+  }
+  return out.join('; ');
+}
+group('the notice', noticeCheck, [
+  { name: 'the safe flag left on', fault: { patch: (sim) => wrapStep(sim, (s) => { s.room.safe = true; }) } },
+  { name: 'E reaches only 20 px', fault: { over: { sim: { interactR: 20 } } } },
+  { name: 'the crew never comes (room.crew empty)', fault: { patch: (sim) => { sim.room.crew = []; } } },
+  { name: 'the crew all at once', fault: { patch: (sim) => { for (const c of sim.room.crew || []) c.delay = 0; } } },
+  { name: 'the dummy stays in the fight', fault: { patch: (sim) => wrapStep(sim, (s) => { const d = s.dummy && s.enemies[s.dummy.enemy]; if (d && s.fight && s.fight.on) d.alive = true; }) } },
+], { xfail: 'P2' });
+
+// 19f. the roster's table scores a mutual kill as a death
+const idle = function idle() { return NO_INPUT; };
+function rosterScoreCheck(fault) {
+  const f = fault || {}, setup = (sim) => { const e = sim.enemies.find((q) => q.alive && q.kind === 'intern'); e.x = sim.player.x + 46; e.y = sim.player.y; };
+  const a = rosterFight({ seed: 1, fight: 'intern', bot: idle, ticks: 600, loadout: { hp: 1 }, setup, score: f.score });
+  need(a.dead, `a mutual kill is not scored dead (${JSON.stringify({ cleared: a.cleared, dead: a.dead })})`); eq(a.cleared, false, 'a mutual kill scored cleared');
+  // and when the sim's own outcome is wrong (a clear forged on the tick he died), the table still counts him dead
+  const b = rosterFight({ seed: 1, fight: 'intern', bot: idle, ticks: 600, loadout: { hp: 1 }, setup, score: f.score, after: (sim) => { if (sim.player.dead && sim.alive === 0) sim.over = 'clear'; } });
+  need(b.dead && !b.cleared, `a forged clear over a dead Bram is scored ${JSON.stringify({ cleared: b.cleared, dead: b.dead })}`);
+  return 'mutual kill: dead';
+}
+group('roster scoring', rosterScoreCheck, [
+  { name: 'the table reads sim.over alone (eb6a6c9)', fault: { score: (sim) => ({ cleared: sim.over === 'clear', dead: sim.over === 'dead' }) } },
+], { xfail: 'P2' });
+
+// 19g. the walk-and-swing rush (the outside audit's livingClear): never rolls, fires or shoves, and must not win
+function rushRate(keyboard, f) {
+  const room = hollowRoom(false); let wins = 0;
+  for (let off = 1; off <= 10; off++) for (let seed = 1; seed <= 20; seed++) {
+    const sim = createSim({ seed, room, content: f.over, props: { dummy: false, pitcher: false }, loadout: f.loadout }), p = sim.player;
+    ['bulwark', 'bailiff', 'intern', 'surveyor'].forEach((k, i) => sim.spawn(k, 400 + (i * 37) % 90, 148 + (i * 53) % 130));
+    const axis = (d) => (keyboard ? (Math.abs(d) > 5 ? Math.sign(d) : 0) : d);
+    for (let t = 1; t <= 1800 && !sim.over; t++) {
+      let tg = null, best = Infinity; for (const e of sim.enemies) { if (!e.alive || e.state === 'die' || e.kind === 'dummy') continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < best) { best = d; tg = e; } }
+      if (!tg) break;
+      sim.step({ ...NO_INPUT, mx: axis(tg.x - p.x), my: axis(tg.y - p.y), ax: tg.x, ay: tg.y - tg.lift, swing: t % 10 === off % 10 });
+    }
+    if (sim.over === 'clear' && !p.dead) wins++;
+  }
+  return wins;
+}
+function rushCheck(fault) {
+  const f = fault || {}, kb = rushRate(true, f), st = rushRate(false, f);
+  need(kb <= 40 && st <= 40, `the rush wins ${kb} of 200 on keys and ${st} of 200 straight; the bar is at most 40`);
+  return `keys ${kb}/200, straight ${st}/200`;
+}
+group('rush', rushCheck, [
+  { name: 'the blade hits three times as hard', fault: { over: (c) => { for (const s of c.hedge_cleaver.swings) s.dmg *= 3; } } },
+  { name: 'Bram with 30 health', fault: { loadout: { hp: 30 } } },
+], { xfail: 'P3' });
+
+// 19h. mashing the roll is immune at most 40% of the time
+function mashCheck(fault) {
+  const f = fault || {}, room = makeRoom('long', 400, 30); fillTiles(room, 0, 0, 400, 1, SOLID.WALL); fillTiles(room, 0, 29, 400, 1, SOLID.WALL); fillTiles(room, 0, 0, 1, 30, SOLID.WALL); fillTiles(room, 399, 0, 1, 30, SOLID.WALL); room.spawn = { x: 150, y: 200 };
+  const sim = createSim({ seed: 1, room, content: f.over, props: { dummy: false, pitcher: false } }), p = sim.player; let imm = 0;
+  for (let t = 1; t <= 600; t++) { sim.step({ ...NO_INPUT, mx: 1, ax: p.x + 100, ay: p.y - LIFT, roll: true }); if (p.rollImm) imm++; }
+  need(imm / 600 <= 0.4, `immune ${imm} of 600 ticks (${(imm / 6).toFixed(1)}%); the bar is at most 40%`);
+  return `immune ${(imm / 6).toFixed(1)}%`;
+}
+group('roll mash', mashCheck, [
+  { name: 'immune for the whole roll', fault: { over: { bram: { roll: { immune: 16 } } } } },
+], { xfail: 'P3' });
+
+// =====================================================================================================================
+const rows = []; let failed = 0, xfailed = 0;
 const t0 = Date.now();
 for (const g of groups) {
   if (ONLY && !g.name.includes(ONLY)) continue;
-  const t = Date.now(); let ok = true, detail = '';
-  try { detail = g.check(null) || ''; } catch (e) { ok = false; detail = e instanceof Fail ? e.message : e.stack.split('\n').slice(0, 3).join(' | '); }
-  const ctl = []; for (const c of g.controls) {
-    let caught = false, why = '';
-    try { if (c.custom) c.custom(c.fault); else g.check(c.fault); } catch (e) { caught = true; why = e instanceof Fail ? e.message : 'threw: ' + e.message; }
-    ctl.push({ name: c.name, caught, why }); if (!caught) ok = false;
+  const t = Date.now(); let ok = true, detail = '', state = 'ok', fail = null;
+  try { detail = g.check(null) || ''; } catch (e) { ok = false; fail = e; detail = e instanceof Fail ? e.message : e.stack.split('\n').slice(0, 3).join(' | '); }
+  const ctl = [];
+  if (g.xfail) { // expected to fail until pass g.xfail: an assertion failure is the expected state; a crash or a pass fails the run
+    if (fail instanceof Fail) { state = 'xfail'; xfailed++; detail = `expected to fail until ${g.xfail}: ${detail}`; }
+    else if (fail) state = 'FAIL';
+    else { state = 'FAIL'; detail = `marked expected-to-fail until ${g.xfail} but it PASSES: remove the mark (and let its controls run). ${detail}`; }
+  } else {
+    for (const c of g.controls) {
+      let caught = false, why = '';
+      try { if (c.custom) c.custom(c.fault); else g.check(c.fault); } catch (e) { caught = true; why = e instanceof Fail ? e.message : 'threw: ' + e.message; }
+      ctl.push({ name: c.name, caught, why }); if (!caught) ok = false;
+    }
+    state = ok ? 'ok' : 'FAIL';
   }
-  if (!ok) failed++;
-  rows.push({ group: g.name, ok, ms: Date.now() - t, detail, ctl });
+  if (state === 'FAIL') failed++;
+  rows.push({ group: g.name, state, ms: Date.now() - t, detail, ctl, xfail: g.xfail, nctl: g.controls.length });
 }
 const pad = (s, n) => (s + ' '.repeat(n)).slice(0, n);
 console.log(pad('group', 14) + pad('result', 8) + pad('controls', 10) + pad('ms', 7) + 'detail');
 for (const r of rows) {
-  console.log(pad(r.group, 14) + pad(r.ok ? 'ok' : 'FAIL', 8) + pad(`${r.ctl.filter((c) => c.caught).length}/${r.ctl.length}`, 10) + pad(String(r.ms), 7) + r.detail);
+  console.log(pad(r.group, 14) + pad(r.state, 8) + pad(r.xfail ? `(${r.nctl} wait)` : `${r.ctl.filter((c) => c.caught).length}/${r.ctl.length}`, 10) + pad(String(r.ms), 7) + r.detail);
   for (const c of r.ctl) if (!QUIET || !c.caught) console.log('    ' + (c.caught ? 'caught ' : 'MISSED ') + c.name + (c.caught ? '  <- ' + c.why : '  (the check passed with the fault planted)'));
 }
-console.log(`${rows.length} groups, ${failed} failed, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+for (const r of rows) if (r.state === 'xfail') console.log(`xfail ${r.group} (until ${r.xfail}): ${r.detail.replace(/^expected to fail until \S+: /, '').slice(0, 110)}`);
+if (!rows.length) { failed++; console.log(`no group matched --only ${ONLY}`); }
+console.log(`${rows.length} groups, ${failed} failed${xfailed ? `, ${xfailed} xfail` : ''}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 process.exit(failed ? 1 : 0);

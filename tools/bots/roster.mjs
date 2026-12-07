@@ -117,21 +117,25 @@ function spots(room, rng, n, x, y, far) {
   }
   return out;
 }
+/** how a fight ended, for the tables */
+export function score(sim) { return { cleared: sim.over === 'clear', dead: sim.over === 'dead' }; }
 /**
- * One fight in the grey-box yard. opts: { seed, fight: bulwark|intern|bailiff|mixed, bot = careful, ticks = 5400, trace (hash every n), content, tamper(sim) }.
+ * One fight in the grey-box yard. opts: { seed, fight: bulwark|intern|bailiff|mixed, bot = careful (a name, or a function (sim, H, st) -> input), ticks = 5400,
+ * trace (hash every n), content, loadout, setup(sim) once after the spawns, tamper(sim) before each step, after(sim, events) after each, score(sim) -> { cleared, dead } }.
  * Returns time to kill, hits taken and where from, the Bailiff's third shots and what became of them, and the fairness counters.
  */
 export function rosterFight(o) {
-  const room = greybox(), sim = createSim({ seed: o.seed, room, content: o.content, props: { dummy: false, pitcher: false } });
+  const room = greybox(), sim = createSim({ seed: o.seed, room, content: o.content, props: { dummy: false, pitcher: false }, loadout: o.loadout });
   const kinds = FIGHTS[o.fight]; if (!kinds) throw new Error('no fight ' + o.fight);
   const r = new Rng(o.seed, 'roster'); const at = spots(room, r, kinds.length, room.spawn.x, room.spawn.y, 150); kinds.forEach((k, j) => sim.spawn(k, at[j][0], at[j][1]));
-  const botName = o.bot || 'careful', bot = ROSTER_BOTS[botName], H = makeHuman(o.seed, { name: 'roster-' + botName, jitter: o.jitter });
+  if (o.setup) o.setup(sim);
+  const botName = typeof o.bot === 'function' ? o.bot.name || 'custom' : o.bot || 'careful', bot = typeof o.bot === 'function' ? o.bot : ROSTER_BOTS[botName], H = makeHuman(o.seed, { name: 'roster-' + botName, jitter: o.jitter });
   const st = { side: new Rng(o.seed, 'side').chance(0.5) ? 1 : -1, plan: {}, tried: {}, plants: 0 };
   const max = o.ticks || 5400, trace = [], R = { hurtBy: {}, gold: 0, goldParried: 0, goldScuffed: 0, goldHit: 0, kills: {}, killTick: {}, tells: 0, tellsNear: 0 };
   const goldIds = new Set();
   while (sim.tick < max) {
     if (o.tamper) o.tamper(sim);
-    const ev = sim.step(bot(sim, H, st));
+    const ev = sim.step(bot(sim, H, st)); if (o.after) o.after(sim, ev);
     let endKind = '';
     for (const e of ev) {
       if (e.type === 'enemy_warn' && sim.enemies[e.id].kind === 'bulwark') st.plants++;
@@ -147,9 +151,9 @@ export function rosterFight(o) {
     if (o.trace && sim.tick % o.trace === 0) trace.push(sim.hash());
     if (sim.over && (sim.over === 'dead' || sim.tick - sim.clearTick > 40)) break;
   }
-  const S = sim.stats;
+  const S = sim.stats, sc = (o.score || score)(sim);
   return {
-    seed: o.seed, fight: o.fight, bot: botName, ticks: sim.tick, trace, cleared: sim.over === 'clear', dead: sim.over === 'dead', timeout: !sim.over,
+    seed: o.seed, fight: o.fight, bot: botName, ticks: sim.tick, trace, cleared: sc.cleared, dead: sc.dead, timeout: !sim.over,
     ttk: sim.over === 'clear' ? sim.clearTick / 60 : NaN, hitsTaken: S.hitsTaken, hpLeft: sim.player.hp, hurtBy: R.hurtBy, kills: R.kills, killTick: R.killTick,
     gold: R.gold, goldParried: R.goldParried, goldScuffed: R.goldScuffed, goldHit: R.goldHit, tells: R.tells, tellsNear: R.tellsNear,
     unfair: sim.fair.unfair, trapped: sim.fair.trapped, hostilePeak: S.hostilePeak, offscreenDrop: S.offscreenDrop, shotCapDrop: S.shotCapDrop,

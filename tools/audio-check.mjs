@@ -26,6 +26,11 @@
 //   mask           a blunderbuss fired into a warning pulls it down at most MASK_DB in its band (the compressor pumping)
 //   weight         the blunderbuss leads every sound but the parry in rms over its first 80 ms; the slam leads the heavy one-shots below 120 Hz
 //   preceil        no sound reaches PRE_CEIL_DB before the ceiling, no burst (all-at-once aside) PRE_CEIL_BURST_DB: the ceiling shapes, never holds
+//   (the audit plan, 7 December)
+//   mixceil        the demo and the real fight (the mixes) stay at or under MIX_CEIL_DB before the ceiling
+//
+// A rule in XFAIL is a bar a later pass must meet: its failures are reported as xfail and do not fail the run, but if it HOLDS the run
+// fails until the mark is removed. Its planted fault waits for the mark to go.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -39,6 +44,8 @@ const SR = 48000, BAND_GAP = 18, SHARE = 0.7, CEIL_DB = -1, MAX_DUR = 2.5, SILEN
 const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', silent: 'silent', long: 'long', budget: 'budget', duck: 'duck', live: 'live', warnband: 'warnband', mask: 'mask', weight: 'weight', preceil: 'preceil', 'console-error': 'console', 'console-warn': 'console' };
 // audio round 2 rules (the numbers are set from the first measurement; see docs/agents/audio.md)
 const WARN_GAP = 12, MASK_DB = -3, PRE_CEIL_DB = -1, PRE_CEIL_BURST_DB = 0.5, GUN_MARGIN = 0.5, SLAM_MARGIN = 0.5;
+const MIX_CEIL_DB = -0.5; // the audit plan P5: a fight at most -0.5 dB before the ceiling (+1.1 at eb6a6c9)
+const XFAIL = { mixceil: 'P5' }; // rule -> the pass that must make it hold
 /** the heavy one-shots the slam's sub is weighed against (player_die is a 1.5 s death phrase, not a thud) */
 const HEAVIES = ['fire', 'detonate_1', 'detonate_3', 'detonate_3_d6', 'cloud_blast', 'tank_blast', 'player_hurt', 'shove_hit', 'shove_hit_wall', 'swing_hit_3', 'slug_hit', 'enemy_die', 'enemy_die_animal'];
 
@@ -148,6 +155,7 @@ async function runCheck(h, plant, write, fight = null) {
       if (r.kind === 'sound' && r.preDb > PRE_CEIL_DB) fail('preceil', r.name, `pre-ceiling peak ${r.preDb.toFixed(2)} dBFS > ${PRE_CEIL_DB}`);
       if (r.kind === 'burst' && r.name !== 'burst_everything' && r.preDb > PRE_CEIL_BURST_DB) fail('preceil', r.name, `pre-ceiling peak ${r.preDb.toFixed(2)} dBFS > ${PRE_CEIL_BURST_DB}`);
       if (r.kind === 'burst' && r.stats.maxVoices > maxV) fail('budget', r.name, `${r.stats.maxVoices} voices > ${maxV}`);
+      if (r.kind === 'demo' && r.preDb > MIX_CEIL_DB) fail('mixceil', r.name, `the mix reaches ${r.preDb.toFixed(2)} dBFS before the ceiling > ${MIX_CEIL_DB}`);
       if (r.name === 'parry') { if (r.share < SHARE) fail('concentration', r.name, `only ${(r.share * 100).toFixed(1)}% of the parry's energy is in the band`); continue; }
       if (r.kind === 'demo' || r.name === 'burst_everything') continue; // these mixes contain a parry (fight.wav too)
       if (r.relBand > -BAND_GAP || r.relWin > -BAND_GAP) fail('band', r.name, `band energy ${r.relBand.toFixed(1)} dB (window ${r.relWin.toFixed(1)} dB) vs the parry; must be <= -${BAND_GAP}`);
@@ -192,6 +200,7 @@ async function main(argv) {
         console.log(`plant ${name.padEnd(14)} -> ${ok ? 'CAUGHT' : 'MISSED'} by "${rule}"${own[0] ? ': ' + own[0].name + ', ' + own[0].msg : ''}`);
       }
       for (const [name, rule] of Object.entries(PLANTS)) {
+        if (XFAIL[rule]) { console.log(`plant ${name.padEnd(14)} -> waits: "${rule}" is expected to fail until ${XFAIL[rule]}`); continue; }
         const { fails } = await runCheck(h, name, false), own = fails.filter((x) => x.rule === rule), other = fails.filter((x) => x.rule !== rule);
         const ok = own.length > 0; if (!ok) missed++;
         console.log(`plant ${name.padEnd(14)} -> ${ok ? 'CAUGHT' : 'MISSED'} by "${rule}"${own[0] ? ': ' + own[0].name + ', ' + own[0].msg : ''}${other.length ? `   (also: ${[...new Set(other.map((x) => x.rule + ':' + x.name))].join(' ')})` : ''}`);
@@ -215,8 +224,11 @@ async function main(argv) {
       console.log('warnings under a blunderbuss (dB lost in the home band, 250 ms): ' + Object.entries(warnInfo.mk).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '));
     }
     console.log(`renderer: ${h.renderer}`);
-    if (fails.length) { console.log(`\nFAIL (${fails.length})`); for (const x of fails) console.log(`  ${x.rule}: ${x.name}: ${x.msg}`); return 1; }
-    console.log('\nPASS: every rule held'); return 0;
+    const xf = fails.filter((x) => XFAIL[x.rule]), real = fails.filter((x) => !XFAIL[x.rule]);
+    if (!plant) for (const rule of Object.keys(XFAIL)) if (!xf.some((x) => x.rule === rule)) real.push({ rule, name: 'mark', msg: `marked expected-to-fail until ${XFAIL[rule]} but it HOLDS: remove it from XFAIL` });
+    for (const x of xf) console.log(`xfail ${x.rule} (until ${XFAIL[x.rule]}): ${x.name}: ${x.msg}`);
+    if (real.length) { console.log(`\nFAIL (${real.length})`); for (const x of real) console.log(`  ${x.rule}: ${x.name}: ${x.msg}`); return 1; }
+    console.log(`\nPASS: every rule held${xf.length ? ` (${xf.length} expected failure${xf.length > 1 ? 's' : ''}: ${[...new Set(xf.map((x) => x.rule))].join(', ')})` : ''}`); return 0;
   });
 }
 main(process.argv.slice(2)).then((c) => process.exit(c), (e) => { console.error(e && e.stack || e); process.exit(2); });
