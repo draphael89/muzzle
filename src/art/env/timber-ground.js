@@ -87,7 +87,10 @@ export function paintCutover(ctx) {
   // rain standing in the beds: dark water with the dull sky in it, a bright edge along its far (north) shore
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (!m.water[i]) continue; const d = distIn(m.water, w, h, x, y);
-    floor.set(d < 1 ? 'mire' : 'mist', d < 1 ? 2 : 2, FL(PART.WATER)).px(x, y);
+    // brown water over mud, the dull sky lying in it only near the far bank, in a strip of its own width per puddle
+    let up = 0; while (up < 6 && y - up - 1 >= 0 && m.water[i - (up + 1) * w]) up++;
+    const sky = up <= 1 + Math.floor(3 * vnoise(x / 7, y / 9, sm + 12));
+    floor.set(d < 1 ? 'mire' : sky ? 'mist' : 'mire', d < 1 ? 2 : sky ? 2 : 1, FL(PART.WATER)).px(x, y);
   }
   for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (m.water[i] && m.water[i + w] && !m.water[i - w] && distIn(m.water, w, h, x, y + 1) >= 1 && vnoise(x / 4, y, sm + 11) > 0.3) floor.set('mist', 5, FL(PART.WATER)).px(x, y + 1); }
   // the wet rim on the land: one px of dark mud round every puddle
@@ -176,6 +179,11 @@ export function dressCutover(ctx) {
   // a few quiet ones in the open so no big slab is left bare
   const r = rng(s + 7);
   for (let y = 16; y < h; y += 56) for (let x = 12; x < w; x += 78) { if (hash(x, y, s + 13) < 0.45) continue; const jx = x + r.int(-14, 14) + (((y / 42) | 0) % 2) * 26, jy = y + r.int(-10, 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h || floor.ramp[jy * w + jx] !== R.sedge || floor.part[jy * w + jx] !== PART.FLOOR) continue; tuft(jx, jy, TUFTS[[3, 1, 5][r.int(0, 2)]], floor.step[jy * w + jx], r() < 0.5); }
+  // the open ground is not mown: tussocks of dead grass the felling spared stand all over it, in loose families, thinner where feet go
+  for (let y = 8; y < h - 6; y += 15) for (let x = 4 + ((y * 3) % 19); x < w - 4; x += 21) {
+    const jx = x + Math.floor((hash(x, y, s + 31) - 0.5) * 14), jy = y + Math.floor((hash(y, x, s + 32) - 0.5) * 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h) continue;
+    const fam = vnoise(jx / 46, jy / 34, s + 33); if (hash(jx, jy, s + 34) > 0.15 + fam * 0.5) continue; clump(jx, jy, 1 + Math.floor(fam * 4 * hash(jx, jy, s + 35)));
+  }
   // the felling's litter: snapped twigs and bark chips flung out from the stumps and the oak, thicker near them, none on the track or yard
   { const src = [...room.stumps.map((q) => [q.x, q.y, 40]), ...room.features.oak.spine.map((p) => [p[0], p[1], 60])], rr = rng(s + 21);
     const twig = (x0, y0, a, l, tone) => { const pts = []; for (let k = 0; k < l; k++) { const x = Math.round(x0 + dcos(a) * k), y = Math.round(y0 + dsin(a) * k * 0.7); if (!free(x, y) || dress.m[y * w + x]) return; pts.push([x, y]); }
@@ -246,7 +254,8 @@ export function paintBeyond(ctx) {
 export function paintString(ctx) {
   const { w, h, m, floor, room } = ctx, st = stakes(room.features);
   for (let k = 1; k < st.length; k++) {
-    const [x0, y0] = st[k - 1], [x1, y1] = st[k], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-    for (let q = 3; q <= n - 3; q++) { const x = Math.round(x0 + ((x1 - x0) * q) / n), y = Math.round(y0 + ((y1 - y0) * q) / n); if (x < 0 || y < 0 || x >= w || y >= h || m.wall[y * w + x] || m.water[y * w + x]) continue; floor.set('mist', 5, { n: N_UP, z: 0, em: 0, part: PART.PAPER }).px(x, y); }
+    // never quite taut: each span lies slack by its own amount, bellied to one side
+    const [x0, y0] = st[k - 1], [x1, y1] = st[k], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), L = Math.hypot(x1 - x0, y1 - y0) || 1, sag = (hash(k, 3, 611) - 0.35) * 5;
+    for (let q = 3; q <= n - 3; q++) { const t = q / n, b = sag * 4 * t * (1 - t), x = Math.round(x0 + (x1 - x0) * t - ((y1 - y0) / L) * b), y = Math.round(y0 + (y1 - y0) * t + ((x1 - x0) / L) * b); if (x < 0 || y < 0 || x >= w || y >= h || m.wall[y * w + x] || m.water[y * w + x]) continue; floor.set('mist', 5, { n: N_UP, z: 0, em: 0, part: PART.PAPER }).px(x, y); }
   }
 }

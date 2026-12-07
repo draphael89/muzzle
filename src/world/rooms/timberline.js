@@ -79,9 +79,10 @@ export const FEATURES = Object.freeze({
   crew: [{ kind: 'surveyor', at: [354, 228] }, { kind: 'surveyor', at: [502, 268] }, { kind: 'bailiff', at: [214, 318] }, { kind: 'bulwark', at: [538, 160] }, { kind: 'intern', at: [318, 258] }],
 });
 
-/** the survey stakes, a toward b, evenly spaced (b is the last) */
+/** the survey stakes, a toward b, paced out by hand: roughly even, each a step long or short and a hand off the line (b is the last) */
 export function stakes(f = FEATURES) {
-  const { a, b, n } = f.line, o = []; for (let k = 0; k < n; k++) { const t = k / (n - 1); o.push([Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t)]); }
+  const { a, b, n } = f.line, o = [], L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+  for (let k = 0; k < n; k++) { const t = k === 0 || k === n - 1 ? k / (n - 1) : (k + (rnd(71, k, 0) - 0.5) * 0.5) / (n - 1), off = k === 0 || k === n - 1 ? 0 : (rnd(72, k, 0) - 0.5) * 3; o.push([Math.round(a[0] + (b[0] - a[0]) * t + nx * off), Math.round(a[1] + (b[1] - a[1]) * t + ny * off)]); }
   return o;
 }
 
@@ -180,7 +181,7 @@ export function stumpRows(m, w, h, f = FEATURES) {
       if (!clear(x, y, r)) continue;
       const q = (k) => rnd(496 + k, L.seed * 64 + j, x);
       const lean = q(1) < 0.4 ? 0 : q(2) < 0.5 ? -1 : 1, top = size === 0 ? 3 + Math.floor(q(3) * 3) : size === 1 ? 4 + Math.floor(q(3) * 4) : 6 + Math.floor(q(3) * 4);
-      const mk = q(4), mark = L.old ? (mk < 0.8 ? 'none' : 'tally') : size === 0 ? (mk < 0.3 ? 'tally' : mk < 0.4 ? 'cross' : 'none') : mk < 0.32 ? 'num' : mk < 0.56 ? 'tally' : mk < 0.66 ? 'cross' : 'none';
+      const mk = q(4), mark = L.old ? (mk < 0.85 ? 'none' : 'tally') : size === 0 ? (mk < 0.25 ? 'tally' : 'none') : mk < 0.26 ? 'num' : mk < 0.46 ? 'tally' : mk < 0.52 ? 'cross' : 'none';
       out.push({ x, y, r, n: 0, size, lean, top, kind: 'stump', mark, tally: 1 + Math.floor(q(5) * 4), torn: !L.old && size > 0 && q(6) < 0.35, stripped: q(7) < 0.25, log: !L.old && size > 0 && q(8) < 0.3 ? (q(9) < 0.5 ? -1 : 1) : 0, old: !!L.old });
     }
   }

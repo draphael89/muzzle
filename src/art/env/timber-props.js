@@ -153,7 +153,7 @@ export function stake(seed, k) {
       b.set('wood', 4, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(1, 24).px(2, 24); b.set('wood', 2, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(5, 24).px(6, 24); // driven in: the earth heaved round the foot
       const ty = 24 - tieZ, tx = xs(tieZ) + 2; b.set('wood', 3, { n: N_SOUTH, z: tieZ, em: 0, part: PART.PROP }).px(tx - 2, ty); // the knot the ribbon is tied over
       const sh = [[0, 0, 1, 1, 2, 2, 3, 3], [0, 0, 0, -1, -1, 0, 0, 1], [0, 1, 2, 2, 3, 4, 4, 5]][(c + k) % 3];
-      for (let i = 0; i < tlen; i++) { const x = tx + i, y = ty + sh[i]; b.set('patina', 6, { n: N_BILL, z: 24 - y, em: 0, part: PART.PROP }).px(x, y); b.set('patina', 4, { n: N_BILL, z: 23 - y, em: 0, part: PART.PROP }).px(x, y + 1); }
+      const fade = q0(9) < 0.3, lost = q0(9) > 0.88; if (!lost) for (let i = 0; i < tlen; i++) { const x = tx + i, y = ty + sh[i]; b.set('patina', fade ? 5 : 6, { n: N_BILL, z: 24 - y, em: 0, part: PART.PROP }).px(x, y); b.set('patina', fade ? 3 : 4, { n: N_BILL, z: 23 - y, em: 0, part: PART.PROP }).px(x, y + 1); }
       return b;
     });
     return { cels, hold };
