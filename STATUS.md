@@ -10,6 +10,28 @@ blunderbuss and a hedge-cleaver. No engine, no image files, every pixel authored
 - Combat as built (wins over the concept where they differ): `docs/design/combat.md`
 - Palette: `src/art/palette.js`
 
+## The audit plan (7 December): pass ledger
+
+Two outside audits of PR #1 were checked claim by claim and turned into one plan. Every bar below was written before
+its pass began. Frame numbers the passes share are in `docs/design/combat.md` "Frame contracts". Update this table as
+each pass lands; it is the record that survives a context summary.
+
+| Pass | What changes | Judge and bar | State |
+|---|---|---|---|
+| P0 Instruments | `verify` fails on an unknown name or zero checks; the hash covers a shot's kind, side and owner; new checks land marked expected-fail (an expected-fail that passes fails the run); hosted checks | each new check fails on `eb6a6c9` and catches a planted fault | not started |
+| P1 Effects | the burnt floor, the written effects language and its checks, the hit flash | blind before-and-after, both orders: wins explosions and melee contact, no loss on clarity; Bram's lost outline on burnt ground within 5 points of grass; the same for enemies | under way (`023ca44`) |
+| P2 The loop | pause, mute, the notice starts a lethal fight, damage before outcome, defeat and victory screens, R retries the seed, the two roll fixes | scripted run from the default page: enter, pause, resume, win, lose, retry; the retry's hash equals the first attempt's | not started |
+| P3 One truthful duel | the boar holds when planted and shows his opening; a blocked swing stops; the hound locks his aim; the roll's tail; a roll cuts swing recovery | bots on fresh seeds: the walk-and-swing rush wins at most 1 run in 5 (61% and 82% at `eb6a6c9`); roll-mash immune at most 40% (69%); the careful bot clears 9 in 10 taking at most 1 hit; mashing is not both faster and safe | not started |
+| P4 Art and effects | Bram's east head, typed roll and idle, back and side strides, muzzle point; hound and boar deaths; kills, rim flash, powder cloud, pips, the tank's reach | gate 3 on unseen seeds, read blind: hero 12 of 12, strike-back 10 of 12, no "programmer art" word or meaning; a reader names who died in 3 of 3 blast frames | not started |
+| P5 Audio | gain staging, a high-pass on the punch path, a cap on voices per tick, four new sounds | at most -0.5 dB before the ceiling in a fight (+1.1 at `eb6a6c9`); then a person's ears | not started |
+| P6 Balance | rerun the bots on the changed rules; apply or drop each pending number; allocation budgets on a quiet machine | the bands already in this file, on held-out seeds | not started |
+| P7 Docs and the PR | README, package scripts, this file, the agent logs, the PR description | no home paths in tracked files; a clean clone verifies from the README | not started |
+| P8 The world | the Hollow as a place under threat worth walking round; the notice; the exit leads to a second place with its own look | a blind first-frame read on three fresh seeds: the reader names at least three things to walk to, finds the way out in 3 of 3, describes the place as meant, and uses no "programmer art" word | not started |
+
+Polish as a whole has one more bar: a blind before-and-after on five moments (a shot, a hit, a kill, a parry, a blast)
+against `eb6a6c9`, which the new build must win on at least 4 of 5 in both orders. After that the only judge is a
+person playing with the sound on.
+
 ## Ground rules (binding for every agent)
 
 1. Work only inside this worktree. Edit only the directories you own (table below). Need something elsewhere? Say so

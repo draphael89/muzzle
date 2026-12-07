@@ -13,6 +13,8 @@ export default {
     kill: { stop: 5, trauma: 0.28, knock: 28, knockT: 8, flash: 4 }, // kill by Bram's own hand. knock 20 over 6 -> 28 over 8: the body is thrown
   },
   stopGap: 4, // a new stop may begin at most every this many ticks, per entity
+  // a swing met by a shield: Bram and the shield's bearer hold for `stop` ticks and Bram is pushed back `push` px over `pushT`. Not read until the duel pass
+  block: { stop: 3, push: 3, pushT: 3 },
   playerHit: { freeze: 4, trauma: 0.35, flash: 6, knock: 12, knockT: 8 }, // freeze 7 -> 4 (seven ticks of a still picture read as a dropped frame); Bram is knocked 12 px along the blow (none before). Fire does not knock
   lastKill: { freeze: 8, slowTicks: 30, slowNum: 7, slowDen: 20 },
   traumaDecay: 0.025,

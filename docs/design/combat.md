@@ -249,6 +249,34 @@ A rook notary that drops stamped notices from above, and the Clearcutter Mk. IV 
 - **Dummy:** cannot die; takes powder and detonates; reports damage dealt in the last 3 seconds.
 - **Pitcher:** when switched on, lobs one ball to strike (kind `gold`) at Bram every 132 ticks.
 
+## Frame contracts (7 December, after the two outside audits)
+
+Decided together so the rules and the drawings are made to the same numbers. The sim reads none of the new fields until
+the pass named beside it lands.
+
+- **Bram's roll.** Still 16 ticks, ticks 1-11 immune. Its six cels are held 2, 3, 3, 3, 2, 3 (were 2, 3, 3, 3, 3, 2):
+  cels 0-3 are the dive and the tumble and cover exactly the immune ticks; cels 4-5 (ticks 12-16) are the landing and
+  the rise, he is drawn open, and he can be hit. A swing or a shot may begin from tick 12, and it ends the roll in the
+  same tick. After a roll ends no new roll may begin for 12 ticks (`roll.again`); a press in that tail waits in the
+  buffer. Mashing the roll is then immune 11 ticks in 28 (39%), where it was 69%. He moves once on a roll's last tick.
+- **Swing recovery.** A roll, and only a roll, may cut it: from recover tick 2 of swings one and two, from recover
+  tick 4 of the third (`rollFrom`). Everything else still waits for the swing to end (a press in the last 7 ticks is
+  held by the buffer).
+- **A blocked swing.** A swing met by the boar's shield holds Bram and the boar for 3 ticks and pushes Bram back 3 px
+  (`feel.block`).
+- **The boar.** His rule does not change: the shield is closed while he walks, plants and slams, and open while he
+  rests, is hurt or is stunned. His drawings change to say so: through the plant the plate stays between him and Bram,
+  and in the rest the plate is off to one side with his chest open. While he plants, slams or rests his feet hold: a
+  body that walks or rolls into him does not move him (a shove and a blast still do). His death is held
+  4, 4, 5, 5, 6, 6 (was 6, 4, 4, 5, 5, 6; still 30 ticks): struck, staggering, knees going, tipping, down, settled.
+- **The hound.** His aim stops following Bram 6 ticks before each shot leaves (`lock`): the last 6 ticks of the
+  whistle for the first, fire ticks 9-14 and 23-28 for the second and third. Each lock emits `enemy_lock`.
+- **Stops.** A killing blow and a parry always get their stop, whatever the 4-tick gap says.
+- **The fight starts at the notice.** The Hollow is safe (a hit cannot take the last health) only until Bram tears
+  down the Authority's notice with E. Then the survey crew walks in, the dummy and the pitcher are out of it, the room
+  is lethal, and the outcome is decided after all of a tick's damage: if Bram and the last enemy fall together, it is
+  a defeat.
+
 ## Feel table
 
 Per-entity hit-stop (ticks), camera trauma, knockback (px over ticks), flash (ticks). The longest stop wins; stops never

@@ -3,10 +3,11 @@
 export default {
   id: 'hedge_cleaver',
   swings: [
-    { n: 1, wind: 4, active: 5, recover: 9, reach: 30, half: 65, dmg: 12, feel: 'light', nextFrom: 4, step: 6, stepTicks: 3, motes: 0, clip: 'swing1' },
-    { n: 2, wind: 4, active: 5, recover: 9, reach: 30, half: 65, dmg: 12, feel: 'light', nextFrom: 4, step: 6, stepTicks: 3, motes: 0, clip: 'swing2' },
-    { n: 3, wind: 6, active: 6, recover: 14, reach: 34, half: 105, dmg: 20, feel: 'third', nextFrom: 99, step: 6, stepTicks: 3, motes: 3, clip: 'swing3' },
+    { n: 1, wind: 4, active: 5, recover: 9, reach: 30, half: 65, dmg: 12, feel: 'light', nextFrom: 4, rollFrom: 2, step: 6, stepTicks: 3, motes: 0, clip: 'swing1' },
+    { n: 2, wind: 4, active: 5, recover: 9, reach: 30, half: 65, dmg: 12, feel: 'light', nextFrom: 4, rollFrom: 2, step: 6, stepTicks: 3, motes: 0, clip: 'swing2' },
+    { n: 3, wind: 6, active: 6, recover: 14, reach: 34, half: 105, dmg: 20, feel: 'third', nextFrom: 99, rollFrom: 4, step: 6, stepTicks: 3, motes: 3, clip: 'swing3' },
   ],
+  // rollFrom: a roll (and only a roll) may cut a swing's recovery from this recover tick. Not read by the sim until the duel pass wires it
   lapse: 24, // a string lapses this many ticks after a swing ends
   shellThirdsPerHit: 1, // a melee hit on an enemy makes a third of a shell
   mowOn: 'swing', // 'swing': every swing mows its arc on its first active tick; 'hit': only swings that hit
