@@ -2,6 +2,7 @@
 // to ffmpeg, so hit-stop, shake and slow motion play at their true length. Beside the clip: a log of what happened on which tick.
 //   node tools/clip.mjs <out.mp4> [--seed 3] [--ticks 720] [--skip 0] [--scale 3] [--foes 2] [--cast bulwark,intern,bailiff] [--bot circuit] [--rate 60] [--keep 0] [--lossless 1] [--flash 0.9]
 //   --rate 20 writes the same ticks at a third of the speed; --keep n respawns the cast in turn so n foes always stand (a fight that lasts the clip);
+//   --scene timberline plays the second room against its own crew (no --foes, --cast or --keep there);
 //   --flash 0.9 shows struck enemies in two tones for the clip (fx.flashTone; 1 = one flat white shape);
 //   --lossless 1 writes exact pixels (x264 RGB, crf 0) at 1x so single ticks can be cut out again (see the .json for which frame an event fell on)
 // Writes <out>.mp4 and <out>.json: ev [[frame, type, k, screen x, screen y, sim tick]], and per frame: shake px, freeze left, cam, bram [x, y, hp], tick.
@@ -13,16 +14,16 @@ import { launch } from './headless.mjs';
 
 const flag = {}, pos = []; for (let i = 2; i < process.argv.length; i++) { const a = process.argv[i]; if (a.startsWith('--')) flag[a.slice(2)] = process.argv[++i]; else pos.push(a); }
 const out = pos[0]; if (!out) { console.error('usage: node tools/clip.mjs <out.mp4> [--seed 3] [--ticks 720] [--skip 0] [--scale 3] [--foes 2] [--cast a,b] [--bot circuit] [--rate 60]'); process.exit(2); }
-const SEED = +(flag.seed || 3), TICKS = +(flag.ticks || 720), SKIP = +(flag.skip || 0), K = +(flag.scale || 3), FOES = +(flag.foes === undefined ? 2 : flag.foes), CAST = flag.cast ? flag.cast.split(',') : null, BOT = flag.bot || 'circuit', RATE = +(flag.rate || 60), KEEP = +(flag.keep || 0), LOSSLESS = flag.lossless === '1';
+const SEED = +(flag.seed || 3), TICKS = +(flag.ticks || 720), SKIP = +(flag.skip || 0), K = +(flag.scale || 3), FOES = +(flag.foes === undefined ? 2 : flag.foes), CAST = flag.cast ? flag.cast.split(',') : null, BOT = flag.bot || 'circuit', SCENE = flag.scene || 'hollow', RATE = +(flag.rate || 60), KEEP = +(flag.keep || 0), LOSSLESS = flag.lossless === '1';
 
 const SETUP = async (o) => {
   const { BOTS, makeHuman } = await import('/tools/bots/index.mjs'); const { Rng } = await import('/src/core/rng.js');
-  const G = window.__game; G.goto('hollow', { foes: 0, lesson: false });
+  const G = window.__game; if (o.scene === 'timberline') G.goto('timberline', {}); else G.goto('hollow', { foes: 0, lesson: false }); // the Timberline: its own crew of five at work, no cast
   const S = G.scene, sim = S.sim, seed = G.app.seed, r = new Rng(seed, 'gate');
   if (o.flash && S.fx) S.fx.flashTone = o.flash;
   const spots = r.shuffle([[352, 244], [430, 246], [450, 290], [396, 232], [330, 286], [404, 322], [468, 250], [310, 250]]);
   const kinds = []; for (let i = 0; i < o.foes; i++) kinds.push('surveyor'); if (o.cast) kinds.push(...o.cast);
-  kinds.forEach((k, i) => { const [x, y] = spots[i % spots.length]; sim.spawn(k, x + r.int(-6, 6), y + r.int(-6, 6)); });
+  if (o.scene !== 'timberline') kinds.forEach((k, i) => { const [x, y] = spots[i % spots.length]; sim.spawn(k, x + r.int(-6, 6), y + r.int(-6, 6)); });
   const H = makeHuman(seed, { name: o.bot }), st = { side: r.chance(0.5) ? 1 : -1, plan: {}, tried: {}, attempts: 0 }, bot = BOTS[o.bot];
   S.auto = (s) => bot(s, H, st);
   window.__clip = { ev: [], shake: [], freeze: [], cam: [], bram: [], tick: [], held: false, kinds, next: 0, keep: o.keep, spots };
@@ -46,7 +47,7 @@ const h = await launch(); let ff = null, code = 0;
 try {
   const p = await h.open(`/index.html?seed=${SEED}&paused=1&scene=hollow&mute=1`);
   await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
-  const v = await p.eval(`(${SETUP.toString()})(${JSON.stringify({ foes: FOES, cast: CAST, bot: BOT, keep: KEEP, flash: +(flag.flash || 0) })})`);
+  const v = await p.eval(`(${SETUP.toString()})(${JSON.stringify({ foes: FOES, cast: CAST, bot: BOT, keep: SCENE === 'timberline' ? 0 : KEEP, flash: +(flag.flash || 0), scene: SCENE })})`);
   const enc = LOSSLESS ? ['-c:v', 'libx264rgb', '-preset', 'veryfast', '-crf', '0', '-pix_fmt', 'rgb24'] : ['-vf', `scale=${v.w * K}:${v.h * K}:flags=neighbor`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '12', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
   ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${v.w}x${v.h}`, '-r', String(RATE), '-i', '-', ...enc, out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res) => ff.on('close', res));

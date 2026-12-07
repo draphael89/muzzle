@@ -41,6 +41,22 @@ export function strokeArc(ov, x, y, r, a0, sweep, th, segs, long, late, seed, ra
   }
 }
 
+/**
+ * a dark bed one pixel round everything of the `pale` ramp inside the box (world px, inclusive): the effects language's rim, for strokes whose
+ * own taper leaves no room for one. Only empty pixels are written, so nothing already drawn is covered
+ */
+export function bed(ov, x0, y0, x1, y1, pale, ramp, step) {
+  const w = ov.w, h = ov.h, A = ov.ramp, B = ov.step, C = ov.em; ov.set(pale, 0); const P = ov.r; ov.set(ramp, step, 0); const r = ov.r, s = ov.s;
+  const ax = Math.max(1, Math.floor(x0) - ov.cx), ay = Math.max(1, Math.floor(y0) - ov.cy), bx = Math.min(w - 2, Math.floor(x1) - ov.cx), by = Math.min(h - 2, Math.floor(y1) - ov.cy);
+  if (bx < ax || by < ay) return;
+  for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) {
+    const i = y * w + x; if (A[i] !== P) continue;
+    if (!A[i - 1]) { A[i - 1] = r; B[i - 1] = s; C[i - 1] = 0; } if (!A[i + 1]) { A[i + 1] = r; B[i + 1] = s; C[i + 1] = 0; }
+    if (!A[i - w]) { A[i - w] = r; B[i - w] = s; C[i - w] = 0; } if (!A[i + w]) { A[i + w] = r; B[i + w] = s; C[i + w] = 0; }
+  }
+  ov.mark(ax - 1, ay - 1, bx + 2, by + 2);
+}
+
 /** a 4-point star drawn as two tapering bars (for sizes no cel covers) */
 export function bars(ov, x, y, len, ramp, step, em) {
   x = Math.round(x); y = Math.round(y); ov.set(ramp, step, em);

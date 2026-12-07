@@ -829,6 +829,27 @@ function checkSlamOpen(fault) {
   if (off > 2) throw new Error(`the landing's far edge is ${off.toFixed(1)} px from the real reach; 2 at most`);
   return `the landing covers at most ${Math.round(worst * 100)}% of its sector (${at}); its far edge within ${off.toFixed(1)} px of the reach`;
 }
+/** the slam's pale strokes lie in a dark bed: at most a quarter of the pale pixels touch bare ground (their pointed ends), so the blow's reach reads on pale ground as on turf */
+function checkSlamRim(fault) {
+  let worst = 0, at = '', pale = 0;
+  for (let d = 0; d < 8; d++) {
+    const sim = fakeSim(), fx = createFx({ seed: 5 + d, fault }), face = d * PI / 4 + 0.2, b = enemy(sim, 'bulwark', 110, 96, { r: 9, face, facing: d, gen: 1 }), half = 50 * DEG / 2;
+    for (let t = 0; t < 4; t++) {
+      sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); pose(sim, b, 'slam', 'slam', t + 1);
+      if (t === 1) ev(sim, 'slam', { x: 110 + dcos(face) * 9, y: 96 + dsin(face) * 9, dir: face, n: 0, d: half, r: 43, id: b });
+      fx.consume(sim); if (t < 1 || t > 2) continue;
+      const G = new Overlay(220, 190); G.begin(0, 0); fx.ranks.drawWarn(G, sim); let n = 0, bare = 0;
+      for (let y = 1; y < 189; y++) for (let x = 1; x < 219; x++) {
+        const i = y * 220 + x; if (G.ramp[i] !== R.paper) continue; n++;
+        if (!G.ramp[i - 1] || !G.ramp[i + 1] || !G.ramp[i - 220] || !G.ramp[i + 220]) bare++;
+      }
+      if (!n) throw new Error(`no pale landing drawn on tick ${t - 1} of a slam facing ${d}`);
+      pale += n; if (bare / n > worst) { worst = bare / n; at = `facing ${d} tick ${t - 1}`; }
+    }
+  }
+  if (worst > 0.25) throw new Error(`${Math.round(worst * 100)}% of the slam's pale pixels touch bare ground (${at}); a quarter at most: the strokes need their dark bed`);
+  return `at most ${Math.round(worst * 100)}% of the slam's pale pixels touch bare ground (${at}; ${pale} pale pixels over 8 facings, 2 ticks)`;
+}
 /** a busy fight of the ranks only: deterministic, no growth, hero never covered, nothing left by tick 700 but the floor's marks */
 function ranksBusy(fault, onTick) {
   const sim = fakeSim(), fx = createFx({ seed: 13, fault }), rng = new Rng(4, 'ranks'), G = new Overlay(220, 170), F = new Overlay(220, 170);
@@ -874,7 +895,7 @@ function checkRanksCover(fault) {
   if (lost) throw new Error(`a hostile shot's heart was overdrawn ${lost} times`);
   return `ranks effects cover at most ${(worst * 100).toFixed(1)}% of Bram's body box (${at || 'never'}); hostile shots never overdrawn`;
 }
-const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover'], ['slam is open', checkSlamOpen, 'wedge']];
+const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover'], ['slam is open', checkSlamOpen, 'wedge'], ['slam strokes in a bed', checkSlamRim, 'norim']];
 // ------------------------------------------------------------------ r5-ranks end
 // ------------------------------------------------------------------ r5-gun: the blunderbuss (round 5, src/fx/gun.js, cels-gun.js). One block; every check has a planted fault
 const GUN = (() => { // r5-gun

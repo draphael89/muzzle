@@ -105,9 +105,9 @@ export const BLOT = [
 /** a thrown drop: flying, then the small blot it leaves (4 px: it drops out whole) */
 export const DROP = set(OL, 'c', ['s', 'o', 'k'], ['kso'], ['so', 'ko']);
 const SH = { I: ['iron', 6], i: ['iron', 4], j: ['iron', 2], B: ['brass', 6], b: ['brass', 4] };
-/** a piece of the tank: two iron plates and a brass band, tumbling then lying (every cel 3 px or more) */
+/** a piece of the tank: two iron plates and a brass band, tumbling then lying (every cel 3 px or more and none a 1 px line: a flock of 3 x 1 dashes over the smoke read as marks on the screen) */
 export const SHARD = [
-  set(SH, 'c', ['Ii', 'ij'], ['Iij'], ['I', 'i', 'j'], ['IIi.', 'Iiij', '.ijj']),
-  set(SH, 'c', ['.I', 'Ij', 'j.'], ['Iij'], ['iI', 'j.'], ['.IIi', 'IiIj', 'ijj.']),
-  set(SH, 'c', ['Bb', 'b.'], ['Bbb'], ['B', 'b', 'b'], ['BBBb', 'b..b']),
+  set(SH, 'c', ['Ii', 'ij'], ['Iij', '.jj'], ['Ii', 'ij', 'j.'], ['IIi.', 'Iiij', '.ijj']),
+  set(SH, 'c', ['.I', 'Ij', 'j.'], ['Iij', 'j..'], ['iI', 'jj'], ['.IIi', 'IiIj', 'ijj.']),
+  set(SH, 'c', ['Bb', 'b.'], ['Bbb', '..b'], ['Bb', 'b.', 'b.'], ['BBBb', 'b..b']),
 ];

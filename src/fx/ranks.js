@@ -13,7 +13,7 @@
 import { Pool } from './pool.js';
 import { TAU, PI, dcos, dsin } from '../core/math.js';
 import { put, smokeCel } from './smoke.js';
-import { strokeArc } from './paint.js';
+import { strokeArc, bed } from './paint.js';
 import { PUFF_S, DUST, KICK } from './cels.js';
 import { TONGUE } from './tongues.js';
 import { STEAM, WHISTLE, GLINT, PISTOL, PISTOL2, SPANG, DUST_L, CLOD, CRACK, BLOT, DROP, SHARD } from './cels-ranks.js';
@@ -244,6 +244,8 @@ export class Ranks {
       if (t <= 1) {
         strokeArc(G, x, y, R, f - h, 2 * h, t === 0 ? 4 : 3, 3, t === 0 ? 0.94 : 0.86, 0, sd, 'paper', t === 0 ? 7 : 6, t === 0 ? 6 : 5, t === 0 ? 120 : 60);
         for (let q = -1; q <= 1; q++) { const a = f + q * h * 0.62, r1 = R * (t === 0 ? 0.62 : 0.8), r0 = R * (t === 0 ? 0.36 : 0.56), w = 1.25 / r1; G.set('paper', t === 0 ? 7 : 6, t === 0 ? 120 : 60).sector(x, y, Math.round(r1), a - w, 2 * w, Math.round(r0)); } /* three spikes thrown along the blow */
+        /* the pale strokes lie in a bed of thrown earth one pixel round them (the effects language: white sits inside a rim): on the Timberline's pale sedge and on ash the strokes alone were pale on pale and the blow's reach could not be read */
+        if (this.fx.fault !== 'norim') bed(G, x - R - 2, y - R - 2, x + R + 2, y + R + 2, 'paper', 'loam', 1);
       } else strokeArc(G, x, y, R + (t - 1), f - h, 2 * h, 2, 4, 0.7 - 0.08 * (t - 2), (t - 2) / (SLAM_SHOW - 1), sd, 'loam', 6, 5, 0);
     }
     const U = this.dust;
