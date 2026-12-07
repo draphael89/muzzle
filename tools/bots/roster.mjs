@@ -117,8 +117,8 @@ function spots(room, rng, n, x, y, far) {
   }
   return out;
 }
-/** how a fight ended, for the tables */
-export function score(sim) { return { cleared: sim.over === 'clear', dead: sim.over === 'dead' }; }
+/** how a fight ended, for the tables: a dead Bram is a death whatever the sim's outcome says (a mutual kill is not a clear) */
+export function score(sim) { const dead = sim.player.dead; return { cleared: sim.over === 'clear' && !dead, dead }; }
 /**
  * One fight in the grey-box yard. opts: { seed, fight: bulwark|intern|bailiff|mixed, bot = careful (a name, or a function (sim, H, st) -> input), ticks = 5400,
  * trace (hash every n), content, loadout, setup(sim) once after the spawns, tamper(sim) before each step, after(sim, events) after each, score(sim) -> { cleared, dead } }.
@@ -149,7 +149,7 @@ export function rosterFight(o) {
       if (e.type === 'player_hurt') { const k = e.k === 'shot' ? endKind || 'shot' : e.k; R.hurtBy[k] = (R.hurtBy[k] || 0) + 1; }
     }
     if (o.trace && sim.tick % o.trace === 0) trace.push(sim.hash());
-    if (sim.over && (sim.over === 'dead' || sim.tick - sim.clearTick > 40)) break;
+    if (sim.player.dead || sim.over && (sim.over === 'dead' || sim.tick - sim.clearTick > 40)) break;
   }
   const S = sim.stats, sc = (o.score || score)(sim);
   return {

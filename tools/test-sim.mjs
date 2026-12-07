@@ -1157,17 +1157,17 @@ group('hash', hashCheck, [
 function mutualCheck(fault) {
   const f = fault || {}, room = hollowRoom(false), sim = createSim({ seed: 1, room, content: f.over, props: { dummy: false, pitcher: false }, loadout: { hp: 1 } }); if (f.patch) f.patch(sim);
   const p = sim.player; sim.spawn('intern', p.x + 46, p.y); sim.canLeave = false; // a fight room is locked until it is cleared
-  let tank = -1, clears = 0;
-  for (let k = 0; k < 300; k++) { const ev = sim.step(NO_INPUT); for (const e of ev) { if (e.type === 'tank_blast' && tank < 0) tank = e.tick; if (e.type === 'clear') clears++; } if (tank > 0 && sim.tick > tank + 60) break; }
+  let tank = -1, clears = 0, then = '';
+  for (let k = 0; k < 300; k++) { const ev = sim.step(NO_INPUT); for (const e of ev) { if (e.type === 'tank_blast' && tank < 0) { tank = e.tick; then = String(sim.over); } if (e.type === 'clear') clears++; } if (tank > 0 && sim.tick > tank + 60) break; }
   need(tank > 0, 'the Intern\'s tank never went off'); need(p.dead, 'Bram lived through the tank at 1 health'); eq(sim.alive, 0, 'the Intern is gone');
-  eq(sim.over, 'dead', 'the outcome when Bram and the last enemy fall in one tick'); eq(clears, 0, 'clear events'); eq(sim.canLeave, false, 'canLeave');
+  eq(then, 'dead', 'the outcome at the end of the tick Bram and the last enemy fell'); eq(sim.over, 'dead', 'the outcome 60 ticks on'); eq(clears, 0, 'clear events'); eq(sim.canLeave, false, 'canLeave');
   return `tank at tick ${tank}: dead, no clear, room locked`;
 }
 group('mutual kill', mutualCheck, [
   { name: 'the clear is decided before Bram\'s damage (the round 4 order)', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (s.player.dead && !b.dead && s.alive === 0) { s.over = 'clear'; s.canLeave = true; } }) } },
   { name: 'a clear event on a mutual kill', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (s.player.dead && !b.dead) ev.push({ ...ev[0], type: 'clear' }); }) } },
   { name: 'the room opens on a mutual kill', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (s.player.dead && !b.dead) s.canLeave = true; }) } },
-], { xfail: 'P2' });
+]);
 
 // 19c. fire out of a roll ends it in that tick, as a swing does
 function rollFireCheck(fault) {
@@ -1262,7 +1262,7 @@ function rosterScoreCheck(fault) {
 }
 group('roster scoring', rosterScoreCheck, [
   { name: 'the table reads sim.over alone (eb6a6c9)', fault: { score: (sim) => ({ cleared: sim.over === 'clear', dead: sim.over === 'dead' }) } },
-], { xfail: 'P2' });
+]);
 
 // 19g. the walk-and-swing rush (the outside audit's livingClear): never rolls, fires or shoves, and must not win
 function rushRate(keyboard, f) {

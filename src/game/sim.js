@@ -5,12 +5,13 @@
 //   2. a world freeze holds everything (count down and return); slow motion runs num of every den steps
 //   3. Bram  4. enemies, the pitcher, body separation  5. shots  6. clouds  7. the floor: fire, then burning bodies
 //   8. delayed chain sparks that are due  9. resolve the queue: hits, sparks, blasts (which append), Bram's hit-stop, Bram's damage
+//  10. the outcome (dead beats clear), then the exits
 import { Rng } from '../core/rng.js';
 import { MAT } from '../world/room.js';
 import { makeContent } from '../content/index.js';
 import { emit, blank } from './events.js';
 import { makeGrid, stepGrid, cellOf, isBurning, MAT_NAME, pushOut, tileAtPx, blocksBody } from './grid.js';
-import { makeHit, makeChain, dueChain, resolve, queueHit, queueSpark, offerHurt } from './combat.js';
+import { makeHit, makeChain, dueChain, resolve, queueHit, queueSpark, offerHurt, outcome } from './combat.js';
 import { makePlayer, bufferInput, stepPlayer } from './player.js';
 import { makeEnemy, spawnEnemy, stepEnemies, stepPitcher } from './enemies.js';
 import { makeShot, makeZone, stepShots, stepZones } from './shots.js';
@@ -26,7 +27,7 @@ export const NO_INPUT = Object.freeze({ mx: 0, my: 0, ax: null, ay: null, fire: 
 export function createSim({ seed, room, loadout, content, props }) {
   const C = makeContent(content), P = C.sim.pools;
   const sim = {
-    seed, room, C, tick: 0, over: null, clearTick: 0,
+    seed, room, C, tick: 0, over: null, clearTick: 0, lastKill: { x: 0, y: 0 }, crewLeft: 0, // crewLeft: arrivals still due (a room with them pending is not cleared)
     rng: { ai: new Rng(seed, 'ai'), grid: new Rng(seed, 'grid'), spawn: new Rng(seed, 'spawn'), fx: new Rng(seed, 'fx') },
     player: null, enemies: pool(P.enemies, makeEnemy), shots: pool(P.shots, makeShot), zones: pool(C.powder.maxClouds, makeZone),
     hits: pool(P.hits, makeHit), hitN: 0, chain: makeChain(C.powder.sparkQueue),
@@ -80,6 +81,7 @@ function step(sim, inp) {
   stepGrid(sim); burnBodies(sim);
   dueChain(sim);
   resolve(sim);
+  outcome(sim); // after every hit of the step: a mutual kill is a defeat
   exits(sim);
   if (sim.dummy) { const d = sim.dummy, j = (sim.tick + 1) % d.ring.length; d.win -= d.ring[j]; d.ring[j] = 0; }
   if (sim.blastsThisTick > sim.stats.maxBlastsTick) sim.stats.maxBlastsTick = sim.blastsThisTick;

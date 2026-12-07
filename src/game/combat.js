@@ -143,12 +143,20 @@ export function killEnemy(sim, ei, dir, hand) {
   emit(sim, 'enemy_die', e.x, e.y, dir, 0, 0, 0, ei, e.kind);
   emit(sim, 'enemy_state', e.x, e.y, 0, 0, 0, 0, ei, 'die');
   if (hand) { applyStop(sim, e, K.stop); trauma(sim, K.trauma); e.flash = K.flash; setKnock(e, dir, K.knock, K.knockT); }
-  if (sim.alive === 0 && sim.fightN > 0 && !sim.over) {
-    const L = sim.C.feel.lastKill; sim.over = 'clear'; sim.clearTick = sim.tick; sim.canLeave = true;
-    for (let i = 0; i < sim.enemies.length; i++) { const o = sim.enemies[i]; if (o.alive && o.state !== 'die' && o.powder > 0) clearPowder(sim, i); } // the room is cleared: powder left on a body (the dummy) goes
-    emit(sim, 'clear', e.x, e.y); freeze(sim, L.freeze, 'last'); slow(sim, L.slowTicks, L.slowNum, L.slowDen);
-  }
+  sim.lastKill.x = e.x; sim.lastKill.y = e.y; // where the clear is said, if this was the last (decided at the end of the step: outcome())
   return hand ? K.stop : 0;
+}
+/**
+ * The step's outcome, decided once all of its damage is in (the end of the world step). A dead Bram is a defeat whatever else fell in
+ * the same tick; the room is cleared only when the last enemy of the fight is dead, none is still to arrive, and Bram stands.
+ */
+export function outcome(sim) {
+  const p = sim.player;
+  if (p.dead) { if (sim.over !== 'dead') { sim.over = 'dead'; sim.canLeave = false; } return; }
+  if (sim.over || sim.alive > 0 || sim.fightN === 0 || sim.crewLeft > 0) return;
+  const L = sim.C.feel.lastKill; sim.over = 'clear'; sim.clearTick = sim.tick; sim.canLeave = true;
+  for (let i = 0; i < sim.enemies.length; i++) { const o = sim.enemies[i]; if (o.alive && o.state !== 'die' && o.powder > 0) clearPowder(sim, i); } // the room is cleared: powder left on a body (the dummy) goes
+  emit(sim, 'clear', sim.lastKill.x, sim.lastKill.y); freeze(sim, L.freeze, 'last'); slow(sim, L.slowTicks, L.slowNum, L.slowDen);
 }
 export function releaseToken(sim, e) { e.volT = 0; if (e.token) { sim.tokens[e.token]--; e.token = ''; } }
 
@@ -216,7 +224,7 @@ function hurtPlayer(sim) {
   trauma(sim, F.trauma); freeze(sim, F.freeze, 'hurt');
   if (q.src !== 'fire' && F.knock > 0) setKnock(p, q.dir, F.knock, F.knockT);
   if (sim.fx.slow.t > 0) sim.fx.slow.t = 0;
-  if (p.hp <= 0) { p.hp = 0; p.dead = true; p.state = 'dead'; p.t = 0; p.swing = null; sim.over = sim.over || 'dead'; emit(sim, 'player_die', p.x, p.y); }
+  if (p.hp <= 0) { p.hp = 0; p.dead = true; p.state = 'dead'; p.t = 0; p.swing = null; emit(sim, 'player_die', p.x, p.y); } // the outcome waits for the end of the step
 }
 /** is there a cell within trappedR of Bram's feet that is open ground and not burning? */
 function escapeNear(sim) {
