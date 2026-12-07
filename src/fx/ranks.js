@@ -13,6 +13,7 @@
 import { Pool } from './pool.js';
 import { TAU, PI, dcos, dsin } from '../core/math.js';
 import { put, smokeCel } from './smoke.js';
+import { strokeArc } from './paint.js';
 import { PUFF_S, DUST, KICK } from './cels.js';
 import { TONGUE } from './tongues.js';
 import { STEAM, WHISTLE, GLINT, PISTOL, PISTOL2, SPANG, DUST_L, CLOD, CRACK, BLOT, DROP, SHARD } from './cels-ranks.js';
@@ -25,6 +26,8 @@ import * as artBailiff from '../art/enemies/bailiff/index.js';
 const LIFT = 14; // chest height of shots (index.js)
 const OIL = 4, BURN = 16; // grid states (src/game/grid.js CS)
 const CRACK_LIFE = 660, CLOD_LIFE = 300, DROP_LIFE = 420, SHARD_LIFE = 600;
+/** ticks the slam's far edge is drawn after it lands: 0-1 pale strokes, 2..5 blown dust breaking up */
+const SLAM_SHOW = 5;
 const DHOLD = [2, 4, 4]; const DLIFE = 10; // DUST_L: ticks per cel
 const SDHOLD = [3, 4, 3]; const SDLIFE = 10; // DUST / KICK (cels.js)
 const STARS_PER_TICK = 3;
@@ -105,7 +108,7 @@ export class Ranks {
       case 'slam': {
         const fex = en ? en.x : e.x - dcos(e.dir) * 9, fey = en ? en.y : e.y - dsin(e.dir) * 9, a = e.dir, half = e.d || 50 * PI / 360, R = e.r || 43;
         for (let k = 0; k < this.warns.n; k++) if (this.warns.life[k] > 0 && this.warns.kind[k] === WK.PLANT && this.warns.id[k] === e.id) this.warns.life[k] = 0; // the warning ends where the blow lands
-        const s = this.slams.take(2); this.slams.x[s] = fex; this.slams.y[s] = fey; this.slams.face[s] = a; this.slams.half[s] = half; this.slams.R[s] = R; this.slams.tk[s] = sim.tick | 0;
+        const s = this.slams.take(SLAM_SHOW + 1); this.slams.x[s] = fex; this.slams.y[s] = fey; this.slams.face[s] = a; this.slams.half[s] = half; this.slams.R[s] = R; this.slams.tk[s] = sim.tick | 0;
         const c = this.cracks.take(CRACK_LIFE), cv = crackView(a); this.cracks.x[c] = fex + dcos(a) * 13; this.cracks.y[c] = fey + dsin(a) * 13; this.cracks.v[c] = cv >> 1; this.cracks.flip[c] = cv & 1; // in the bitten ground, clear of his trotters
         const nd = 7; for (let k = 0; k < nd; k++) { // the dust stands up along the far edge, the middle first
           const u = (k + 0.5) / nd, b = a - half + 2 * half * u, rr = R - 3, mid = Math.abs(u - 0.5) * 2;
@@ -233,10 +236,15 @@ export class Ranks {
       G.line(x + dcos(a1) * r0, y + dsin(a1) * r0, x + dcos(a1) * R, y + dsin(a1) * R, 4, 3, march);
     }
     const L = this.slams;
-    for (let i = 0; i < L.n; i++) { // the landing: the sector's outer half in hard pale paper on tick 0, its rim on tick 1
-      if (L.life[i] <= 0) continue; const t = (sim.tick | 0) - L.tk[i], R = L.R[i] + hurtR, h = L.half[i]; // by the sim's clock: the flash is 2 ticks even through hitstop
-      if (t > 1) continue;
-      G.set('paper', t === 0 ? 7 : 6, t === 0 ? 120 : 60).sector(L.x[i], L.y[i], R, L.face[i] - h, 2 * h, Math.round(R * (t === 0 ? 0.45 : 0.75))); // a band that runs outward, not the whole wedge: a filled wedge lay flat as a UI cone and swallowed Bram's white flash (outside read, juice pass)
+    for (let i = 0; i < L.n; i++) { // the landing: the blow's far edge as strokes of the brush, pale for two ticks, then blown dust that breaks up. No fill
+      if (L.life[i] <= 0) continue; const t = (sim.tick | 0) - L.tk[i], R = L.R[i] + hurtR, h = L.half[i], x = L.x[i], y = L.y[i], f = L.face[i]; // by the sim's clock: the same through hitstop
+      if (t > SLAM_SHOW) continue;
+      if (this.fx.fault === 'wedge') { if (t <= 1) G.set('paper', t === 0 ? 7 : 6, t === 0 ? 120 : 60).sector(x, y, R, f - h, 2 * h, Math.round(R * (t === 0 ? 0.45 : 0.75))); continue; } /* the band it replaced: two outside reads called it a debug hitbox */
+      const sd = (L.tk[i] * 31 + i) | 0;
+      if (t <= 1) {
+        strokeArc(G, x, y, R, f - h, 2 * h, t === 0 ? 4 : 3, 3, t === 0 ? 0.94 : 0.86, 0, sd, 'paper', t === 0 ? 7 : 6, t === 0 ? 6 : 5, t === 0 ? 120 : 60);
+        for (let q = -1; q <= 1; q++) { const a = f + q * h * 0.62, r1 = R * (t === 0 ? 0.62 : 0.8), r0 = R * (t === 0 ? 0.36 : 0.56), w = 1.25 / r1; G.set('paper', t === 0 ? 7 : 6, t === 0 ? 120 : 60).sector(x, y, Math.round(r1), a - w, 2 * w, Math.round(r0)); } /* three spikes thrown along the blow */
+      } else strokeArc(G, x, y, R + (t - 1), f - h, 2 * h, 2, 4, 0.7 - 0.08 * (t - 2), (t - 2) / (SLAM_SHOW - 1), sd, 'loam', 6, 5, 0);
     }
     const U = this.dust;
     for (let i = 0; i < U.n; i++) {

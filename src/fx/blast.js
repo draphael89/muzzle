@@ -1,10 +1,10 @@
 // The blast: typed cels on ticks (cels-boom.js MASS), drawn to the effects language (docs/design/fx-language.md): one mass, three flat
-// tones, no hairlines. The first frame is the biggest and whitest thing on screen, it is over in thirteen ticks, and the floor keeps
+// tones, no hairlines. The first frame is the biggest and whitest thing on screen, its fire is over in nine ticks and its smoke in sixteen, and the floor keeps
 // the mark.
 //   t 0-1   the core: one white mass (glim 7) inside a rim of its own fire, so it never fuses with another white
 //   t 2-4   the body: the same mass in three flat tones, the hot inside and up-left, the shade on the edges that face down-right
-//   t 5-12  it opens from underneath into an arch, the arch parts, and the pieces go, each cel a step cooler and a little higher.
-//           Nothing flies out of it as a ball and nothing ends by getting thin
+//   t 5-8   it opens from underneath into an arch and the arch parts, each cel a step cooler and a little higher
+//   t 9-15  the pieces are smoke: dark, cool, rising, then gone. Nothing flies out of it as a ball and nothing ends by getting thin
 //   ring    a stroke of the brush on the ground, under everything that stands: five or six strokes, each thick in its middle and
 //           pointed at its ends, 3 px then 2. It ends exactly at the blast's real reach (the sim's splash radius), because it tells
 //           the player how far it hurt, and it goes by its strokes getting shorter and dropping out, never by thinning to a line
@@ -15,9 +15,9 @@
 // randomness only at spawn from the fx's own stream. Fixed pools, nothing allocated per tick.
 import { TAU, PI, dcos, dsin } from '../core/math.js';
 import { Pool } from './pool.js';
-import { MASS, STREAK, LANDED, SCORCH_BIG, heading } from './cels-boom.js';
+import { MASS, MASS_SMOKE, STREAK, LANDED, SCORCH_BIG, heading } from './cels-boom.js';
 import { SCORCH, FLECK } from './cels.js';
-import { GUARD, GLOW, guarded } from './smoke.js';
+import { GUARD, GLOW, guarded, cleared } from './smoke.js';
 
 /** stateless 0..1 from three integers (no rest arguments: no allocation) */
 export function hr(a, b, c) {
@@ -30,7 +30,9 @@ export const BOOM = { blasts: 16, embers: 96, marks: 32, keep: 24, boxes: 16 };
 /** size class of the typed cels: S up to r 27, M to 39, L from 40 */
 export const sizeOf = (r) => (r < 28 ? 0 : r < 40 ? 1 : 2);
 /** the mass's cel on each tick of a blast, how far its origin sits above the blast's ground point per size, and how far a cel has risen */
-export const MASS_CEL = [0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7], MASS_UP = [6, 10, 14], MASS_RISE = [0, 0, 0, 1, 2, 3, 5, 6];
+export const MASS_CEL = [0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7, 7], MASS_UP = [6, 10, 14], MASS_RISE = [0, 0, 0, 1, 2, 3, 5, 7];
+/** from this tick the pieces are smoke (cels 6 and 7): dark, cool, rising, and gone four ticks later than the fire was */
+export const SMOKE_FROM = 9;
 export const BLAST_LIFE = MASS_CEL.length;
 const RING_END = 11, EMBER_FLY = 26, BREAK = 60;
 /** the most a mass glows on the overlay (where emissive is only the halo; that layer is drawn unlit): too little to raise one. A mass ends at its own rim: the halo round the white core read as a soft engine glow and took the edge off it (gate 2) */
@@ -107,6 +109,8 @@ export class Boom {
       const cut = route && t >= 2 && this.bn > 0;
       for (let q = 0; q < S.ramp.length; q++) {
         if (!S.ramp[q]) continue; const px = S.cx + (q % w), py = S.cy + ((q / w) | 0);
+        /* the smoke end keeps off a damage number's plate, as all smoke does */
+        if (t >= SMOKE_FROM && cleared(px, py)) continue;
         if (route && (guarded(px, py) || (cut && this.inBox(px, py)))) G.set(S.ramp[q], S.step[q], S.em[q] > GLOW ? S.em[q] : GLOW).px(px, py);
         else F.set(S.ramp[q], S.step[q], S.em[q] > HARD ? HARD : S.em[q]).px(px, py);
       }
@@ -174,7 +178,8 @@ export function blastBody(S, x, y, r, stk, sd, t, fault) {
     return;
   }
   if (t >= BLAST_LIFE) return; const z = sizeOf(r), flip = (sd & 4) !== 0, c = fault === 'whitelong' && t >= 2 && t <= 4 ? 1 : MASS_CEL[t];
-  put(S, MASS[(sd >> 3) & 1][z][c], x, y - MASS_UP[z] - MASS_RISE[c], flip, fault);
+  const smoke = t >= SMOKE_FROM && fault !== 'hotend', up = smoke ? (t - SMOKE_FROM) >> 1 : 0;
+  put(S, smoke ? MASS_SMOKE[(sd >> 3) & 1][z][c - 5] : MASS[(sd >> 3) & 1][z][c], x, y - MASS_UP[z] - MASS_RISE[c] - up, flip, fault);
 }
 
 const SEG0 = new Float64Array(8), SEG1 = new Float64Array(8);

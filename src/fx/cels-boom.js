@@ -1963,6 +1963,11 @@ const SCORCH_ROWS = [
 
 /** MASS[mass][size][cel]: two masses, so a chain of blasts is not one picture four times; anchored on the mass's own origin (the middle of its rows) */
 export const MASS = MASS_ROWS.map((v) => v.map((s) => s.map((rows) => cel(rows, MG, 'c'))));
+// the same last three cels as smoke: what is left of a blast goes out dark and cool, so its end reads apart from any fire still burning (two
+// outside reads: it vanished while still orange). Three flat tones of the powder-smoke ramp, no glow
+const MS = { W: ['smoke', 3, 0], Y: ['smoke', 3, 0], y: ['smoke', 3, 0], o: ['smoke', 3, 0], p: ['smoke', 2, 0], r: ['smoke', 2, 0], d: ['smoke', 1, 0], e: ['smoke', 1, 0] };
+/** MASS_SMOKE[mass][size][cel - 5]: break cels 5, 6 and 7 in smoke */
+export const MASS_SMOKE = MASS_ROWS.map((v) => v.map((s) => s.slice(5).map((rows) => cel(rows, MS, 'c'))));
 
 /** heading index for (ux, uy): [cel, mirrored] with cels E 0, NE 1, N 2, SE 3, S 4 */
 export function heading(ux, uy) {

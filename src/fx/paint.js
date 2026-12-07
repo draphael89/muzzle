@@ -16,6 +16,31 @@ export function brokenRing(ov, x, y, r, th, segs, fill, seed, ramp, so, si, em) 
   }
 }
 
+const STR0 = new Float64Array(8), STR1 = new Float64Array(8);
+/**
+ * strokes of the brush along an arc (the effects language's way to draw a reach on the ground): `segs` strokes over `sweep` from a0, each
+ * thick in its middle and pointed at its ends, never 1 px along its length. The outer edge lies exactly on r. `long` (0..1) is how much
+ * of its share each stroke covers, `late` (0..1) drops strokes out one by one. so = the outer half's step, si = the inner half's
+ */
+export function strokeArc(ov, x, y, r, a0, sweep, th, segs, long, late, seed, ramp, so, si, em) {
+  if (r < 3 || segs < 1) return; const R1 = r + 0.5, n = Math.ceil(R1), cx = Math.round(x), cy = Math.round(y), full = sweep >= TAU - 1e-6; let a = a0, m = 0;
+  for (let k = 0; k < segs && m < 8; k++) {
+    const span = (sweep / segs) * (full ? 0.8 + 0.4 * rnd(seed, k, 41) : 1), on = Math.max(5 / r, span * long * (0.85 + 0.3 * rnd(seed, k, 42)));
+    if (late <= 0 || rnd(seed, k, 43) >= late * 0.75) { STR0[m] = a + (span - Math.min(span, on)) * 0.5; STR1[m] = Math.min(span, on); m++; } a += span;
+  }
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const d2 = i * i + j * j; if (d2 > R1 * R1) continue; const in0 = R1 - Math.sqrt(d2); if (in0 >= th) continue;
+    let ang = Math.atan2(j, i);
+    for (let k = 0; k < m; k++) {
+      let da = ang - STR0[k]; da -= Math.floor(da / TAU) * TAU; if (da > STR1[k]) continue;
+      /* a stroke too short to taper (under 10 px of arc) is a dab: full thickness, its last pixel alone a point */
+      const end = Math.min(da, STR1[k] - da) * r, w = STR1[k] * r < 10 ? (end < 1 ? Math.min(th, 2) : th) : end < 2 ? 1 : end < 5 ? Math.min(th, 2) : th, off = (th - w) * 0.5;
+      if (in0 >= off && in0 < off + w) ov.set(ramp, in0 < off + w * 0.5 ? so : si, em).px(cx + i, cy + j);
+      break;
+    }
+  }
+}
+
 /** a 4-point star drawn as two tapering bars (for sizes no cel covers) */
 export function bars(ov, x, y, len, ramp, step, em) {
   x = Math.round(x); y = Math.round(y); ov.set(ramp, step, em);

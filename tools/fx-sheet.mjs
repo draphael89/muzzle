@@ -8,6 +8,7 @@ import { RAMP_RGB, R, GROUNDS, oklch } from '../src/art/palette.js';
 import { Overlay } from '../src/fx/overlay.js';
 import { createFx, LIGHT_KINDS, CAP } from '../src/fx/index.js';
 import { FLASH } from '../src/fx/muzzle.js';
+import { SMOKE_FROM, BLAST_LIFE } from '../src/fx/blast.js';
 import { hitStar, HIT_LIFE } from '../src/fx/paint.js';
 import { PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, SCORCH, FLECK } from '../src/fx/cels.js';
 import { makeShot, makeZone } from '../src/game/shots.js';
@@ -170,6 +171,24 @@ function checkBoomWhite(fault) {
   if (worst >= 0.62) throw new Error(`the white core fills ${worst.toFixed(2)} of its enclosing circle (${at}); must be under 0.62`);
   return `white only on ticks 0-1, tick 0 the biggest, the core fills at most ${worst.toFixed(2)} of its enclosing circle (${at})`;
 }
+/** a blast ends as dark smoke that lifts off and is gone: from SMOKE_FROM its body holds no flame, it shrinks every tick it changes, and nothing is left at BLAST_LIFE */
+function checkBoomEnd(fault) {
+  let most = 0, least = 1e9;
+  for (let seed = 1; seed <= 20; seed++) for (const [stk, r, d] of BLASTS.concat([[1, 22, 1], [1, 46, 1]])) {
+    const sim = fakeSim(), fx = createFx({ seed, fault }); let hot9 = 0;
+    for (let t = 0; t < BLAST_LIFE + 3; t++) {
+      if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); }
+      if (t === 0) ev(sim, 'detonate', { x: 120, y: 100, n: stk, r, d, id: -1 });
+      fx.consume(sim); const O = blastPart(fx, 1), hot = boomPts(O, [GLIM, FLAME]).length, grey = boomPts(O, [R.smoke]).length;
+      if (t === SMOKE_FROM - 1) hot9 = hot;
+      if (t >= SMOKE_FROM && hot) throw new Error(`tick ${t} of a ${stk}-stack r ${r} blast still holds ${hot} px of flame (seed ${seed}); from tick ${SMOKE_FROM} it is smoke`);
+      if (t >= SMOKE_FROM && t < BLAST_LIFE) { if (!grey) throw new Error(`tick ${t} of a ${stk}-stack r ${r} blast draws no smoke (seed ${seed})`); if (t === SMOKE_FROM) { most = Math.max(most, grey / hot9); least = Math.min(least, grey / hot9); } }
+      if (t >= BLAST_LIFE && hot + grey) throw new Error(`tick ${t} of a ${stk}-stack r ${r} blast still draws ${hot + grey} px (seed ${seed}); gone at ${BLAST_LIFE}`);
+    }
+  }
+  if (most > 1) throw new Error(`the first smoke cel is ${most.toFixed(2)} of the last flame cel; the smoke is smaller than the fire it comes from`);
+  return `from tick ${SMOKE_FROM} the body is smoke only (${least.toFixed(2)}..${most.toFixed(2)} of the last flame cel), gone at tick ${BLAST_LIFE}`;
+}
 /** the ring ends at the blast's reach (the sim's splash radius), and the lamp stays inside 1.3 r and is out by tick 6 */
 function checkBoomReach(fault) {
   let worst = 0, at = '';
@@ -210,6 +229,24 @@ function checkContactStroke(fault) {
   });
   if (worst > 0.06) throw new Error(`${(worst * 100).toFixed(0)}% of a contact's pixels are 1 px thick (${at}); 6% at most`);
   return `at most ${(worst * 100).toFixed(1)}% of a contact's pixels are 1 px thick (${at})`;
+}
+/** rule 3 for rings: the parry's ring and a shove's dust ring are strokes, not drawn circles. At most a quarter of a ring's pixels are 1 px thick (the strokes' points), on every tick, for ten seeds each */
+function checkRingStroke(fault) {
+  let worst = 0, at = '';
+  for (let seed = 1; seed <= 10; seed++) for (const kind of ['parry', 'shove_hit']) {
+    const sim = fakeSim(), fx = createFx({ seed, fault });
+    for (let t = 0; t < 12; t++) {
+      sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim);
+      if (t === 0) ev(sim, kind, { x: 100, y: 90, dir: 0.4, d: kind === 'parry' ? -1 : 1, id: -1, k: 'swing' });
+      fx.consume(sim); const G = new Overlay(200, 180), F = new Overlay(200, 180); G.begin(0, 0); F.begin(0, 0); fx.drawRings(G, F);
+      const O = kind === 'parry' ? F : G, on = (x, y) => x >= 0 && y >= 0 && x < 200 && y < 180 && O.ramp[y * 200 + x] !== 0; let n = 0, thin = 0;
+      for (let y = 0; y < 180; y++) for (let x = 0; x < 200; x++) { if (!on(x, y)) continue; n++; if (!((on(x - 1, y) || on(x + 1, y)) && (on(x, y - 1) || on(x, y + 1)))) thin++; }
+      if (n < 12) continue; const sh = thin / n; if (sh > worst) { worst = sh; at = `${kind} seed ${seed} tick ${t}: ${thin} of ${n} px`; }
+    }
+  }
+  if (!at) throw new Error('no ring was drawn: the check saw nothing');
+  if (worst > 0.25) throw new Error(`${(worst * 100).toFixed(0)}% of a ring's pixels are 1 px thick (${at}); a quarter at most`);
+  return `at most ${(worst * 100).toFixed(0)}% of a ring's pixels are 1 px thick (${at})`;
 }
 /** rule 4: the white heart never touches the outside: it sits inside the burst's body and its dark steel rim */
 function checkContactRim(fault) {
@@ -738,6 +775,25 @@ function checkRankPieces(fault) {
   if (worst < 3) throw new Error(`a ${worst} px piece in ${at}; 3 px at least`);
   return `${all.length} typed cels (and every crack stage): smallest piece ${worst} px (${at})`;
 }
+/** fx-language rules 1 and 6: the slam's landing tells its reach with strokes on its far edge and is not a filled shape. Its pale pixels cover at most a fifth of the sector it struck, and the outermost of them lie within 2 px of the real reach, for eight facings */
+function checkSlamOpen(fault) {
+  let worst = 0, off = 0, at = '';
+  for (let d = 0; d < 8; d++) {
+    const sim = fakeSim(), fx = createFx({ seed: 5 + d, fault }), face = d * PI / 4 + 0.2, b = enemy(sim, 'bulwark', 110, 96, { r: 9, face, facing: d, gen: 1 }), half = 50 * DEG / 2, reach = 43 + 4;
+    for (let t = 0; t < 8; t++) {
+      sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); pose(sim, b, 'slam', 'slam', t + 1);
+      if (t === 1) ev(sim, 'slam', { x: 110 + dcos(face) * 9, y: 96 + dsin(face) * 9, dir: face, n: 0, d: half, r: 43, id: b });
+      fx.consume(sim); if (t < 1 || t > 2) continue;
+      const G = new Overlay(220, 190), F = new Overlay(220, 190); G.begin(0, 0); F.begin(0, 0); fx.ranks.drawWarn(G, sim); let n = 0, far = 0;
+      for (let i = 0; i < G.ramp.length; i++) if (G.ramp[i] === R.paper) { n++; far = Math.max(far, Math.hypot((i % 220) - 110, ((i / 220) | 0) - 96)); }
+      if (!n) throw new Error(`no pale landing drawn on tick ${t - 1} of a slam facing ${d}`);
+      const share = n / (half * reach * reach); if (share > worst) { worst = share; at = `facing ${d} tick ${t - 1}`; } off = Math.max(off, Math.abs(far - reach));
+    }
+  }
+  if (worst > 0.2) throw new Error(`the slam's landing fills ${Math.round(worst * 100)}% of its sector (${at}); a fifth at most`);
+  if (off > 2) throw new Error(`the landing's far edge is ${off.toFixed(1)} px from the real reach; 2 at most`);
+  return `the landing covers at most ${Math.round(worst * 100)}% of its sector (${at}); its far edge within ${off.toFixed(1)} px of the reach`;
+}
 /** a busy fight of the ranks only: deterministic, no growth, hero never covered, nothing left by tick 700 but the floor's marks */
 function ranksBusy(fault, onTick) {
   const sim = fakeSim(), fx = createFx({ seed: 13, fault }), rng = new Rng(4, 'ranks'), G = new Overlay(220, 170), F = new Overlay(220, 170);
@@ -783,7 +839,7 @@ function checkRanksCover(fault) {
   if (lost) throw new Error(`a hostile shot's heart was overdrawn ${lost} times`);
   return `ranks effects cover at most ${(worst * 100).toFixed(1)}% of Bram's body box (${at || 'never'}); hostile shots never overdrawn`;
 }
-const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover']];
+const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover'], ['slam is open', checkSlamOpen, 'wedge']];
 // ------------------------------------------------------------------ r5-ranks end
 // ------------------------------------------------------------------ r5-gun: the blunderbuss (round 5, src/fx/gun.js, cels-gun.js). One block; every check has a planted fault
 const GUN = (() => { // r5-gun
@@ -860,8 +916,8 @@ async function main() {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
       ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'], ['fire is open', checkFireOpen, 'wall'], ['fire under bodies', checkFireBodies, 'firecover'],
       ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog'],
-      ['blast white first', checkBoomWhite, 'whitelong'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget'],
-      ['contact is one piece', checkContactPiece, 'twinkle'], ['contact stroke', checkContactStroke, 'hair'], ['contact rim', checkContactRim, 'bare'], ['steel casts no light', checkSteelDark, 'steellamp']].concat(RANKS_TESTS); // r5-boom, r5-ranks
+      ['blast white first', checkBoomWhite, 'whitelong'], ['blast ends as smoke', checkBoomEnd, 'hotend'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget'],
+      ['contact is one piece', checkContactPiece, 'twinkle'], ['contact stroke', checkContactStroke, 'hair'], ['contact rim', checkContactRim, 'bare'], ['rings are strokes', checkRingStroke, 'hairring'], ['steel casts no light', checkSteelDark, 'steellamp']].concat(RANKS_TESTS); // r5-boom, r5-ranks
     tests.push(...GUN); // r5-gun
     const only = argv.includes('--new') ? 10 : 0;
     let fail = 0;

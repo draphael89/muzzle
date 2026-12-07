@@ -13,7 +13,7 @@ import { TAU, PI, dcos, dsin, datan2 } from '../core/math.js';
 import { Pool } from './pool.js';
 import { BURR, BURR_POP, BALL, BALL_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT, PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, WISP } from './cels.js';
 import { FLASH, dirIndex, celAt, LIFE as MUZZLE_LIFE } from './muzzle.js';
-import { brokenRing, bars, hitStar, dir16, HIT_LIFE } from './paint.js';
+import { brokenRing, strokeArc, bars, hitStar, dir16, HIT_LIFE } from './paint.js';
 import { tileAtPx, blocksShot } from '../game/grid.js';
 import { Overlay } from './overlay.js';
 import { blastBody, blastRing, hr } from './blast.js';
@@ -338,7 +338,8 @@ class Fx {
     if (this.hurtT > 0) this.hurtT--; if (this.flashT > 0) this.flashT--;
     const h = this.hurtT > 16 ? 1 : this.hurtT / 16; O.post.hurt = h; O.post.vignette = Math.round(h * 18 * 100) / 100; O.post.flash = this.flashT > 0 ? this.flashV * (this.flashT / this.flashL) : 0;
     for (let i = 0; i < this.ne; i++) { const f = this.eFlash[i]; O.flash[i] = f <= 0 ? 0 : f > 1 ? this.flashTone : 0.6; }
-    O.flashBram = this.flashB > 0 ? 1 : 0; if (this.flashB > 0) this.flashB--; // real ticks, not world steps: the freeze used to hold him white for 15
+    /* a hit on Bram: one tick flat white, then two in two tones that keep his stripes and his aim (three flat white ticks fused him with the pale blow that hit him: both blind reads) */
+    O.flashBram = this.flashB > 2 ? 1 : this.flashB > 0 ? 0.9 : 0; if (this.flashB > 0) this.flashB--; // real ticks, not world steps: the freeze used to hold him white for 15
     if (this.shatT >= 0) { if (this.shatNew) this.shatNew = 0; else if (++this.shatT > 8) this.shatT = -1; }
     if (this.bloomT >= 0) { this.ring.x = this.bloomX; this.ring.y = this.bloomY; this.ring.r = Math.min(150, this.bloomT * 2.2); O.bloomRing = this.ring; } else O.bloomRing = null;
     this.lights(sim);
@@ -554,8 +555,10 @@ class Fx {
     const P = this.rings;
     for (let i = 0; i < P.n; i++) {
       if (P.life[i] <= 0) continue; const u = P.t[i] / P.life[i], r = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - u) * (1 - u)), sd = P.seed[i] | 0;
-      if (P.kind[i] === RK.PARRY) { const v = P.t[i] / P.life[i], rr = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - v) * (1 - v)); brokenRing(F, P.x[i], P.y[i], Math.round(rr), v < 0.25 ? 3 : v < 0.6 ? 2 : 1, 8, 1.1 - v * 0.8, sd, 'glim', v < 0.5 ? 7 : 5, 6, 200); } // out of the freeze frame itself: thick, then thinning
-      else brokenRing(G, P.x[i], P.y[i], Math.round(r), 1, 9, 1.1 - u, sd, 'loam', 6, 5, 0);
+      /* a ring is strokes of the brush, never a drawn circle and never 1 px (two outside reads called the parry's thin unbroken circle a vector primitive): six strokes that thin from 3 px to 2 and drop out one by one */
+      if (P.kind[i] === RK.PARRY) { const v = P.t[i] / P.life[i], rr = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - v) * (1 - v)); if (this.fault === 'hairring') brokenRing(F, P.x[i], P.y[i], Math.round(rr), 1, 8, 1.4, sd, 'glim', 7, 6, 200); else strokeArc(F, P.x[i], P.y[i], Math.round(rr), hr(sd, 7, 7) * TAU, TAU, v < 0.3 ? 3 : 2, 6, v < 0.3 ? 0.8 : 0.62, v < 0.5 ? 0 : (v - 0.5) * 2, sd, 'glim', v < 0.5 ? 7 : 5, 6, 200); }
+      else if (this.fault === 'hairring') brokenRing(G, P.x[i], P.y[i], Math.round(r), 1, 9, 1.1 - u, sd, 'loam', 6, 5, 0);
+      else if (r >= 6) strokeArc(G, P.x[i], P.y[i], Math.round(r), hr(sd, 7, 7) * TAU, TAU, 2, 5, 0.62, u < 0.45 ? 0 : (u - 0.45) / 0.55, sd, 'loam', 6, 5, 0);
     }
   }
 
