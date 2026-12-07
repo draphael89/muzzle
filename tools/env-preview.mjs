@@ -132,6 +132,21 @@ const PLANTS = {
   'fringe-gone': (P) => { P.sprites = P.sprites.filter((s) => s.kind !== 'fringe'); },
   'wall-off-tile': each((b) => { b.set('hedge', 3, { part: PART.WALL, z: 20, n: 0, em: 0 }).rect(220, 240, 80, 30); }),
 };
+// the Timberline's planted faults: one per check of its own, plus the shared checks its coordinates differ for
+const TPLANTS = {
+  'cut-the-lane': (P, rm) => { for (let tx = 0; tx < rm.tw; tx++) rm.solid[18 * rm.tw + tx] = SOLID.WALL; }, // a wall across the room north of the spawn
+  'crew-on-stump': (P, rm) => { const st = rm.stumps[0]; rm.crew[0].at = [st.x, st.y]; },
+  'crew-at-spawn': (P, rm) => { rm.crew[4].at = [rm.spawn.x + 20, rm.spawn.y - 60]; },
+  'landmarks-away': (P) => { for (const s of P.sprites) if (/^(felled|oak-stump|stump|stack|sawpit|tree|tent|lantern|table|kettle|stake)/.test(s.id)) s.gy -= 400; },
+  'speckle-floor': each((b, P) => { for (let y = 40; y < 320; y += 3) for (let x = 20; x < 620; x += 3) { const i = y * P.w + x; if (b.part[i] === PART.FLOOR && !P.dress[i]) { b.step[i] = b.step[i] === 5 ? 4 : 5; } } }),
+  'red-ribbon': (P) => { for (const s of P.sprites) if (/^stake/.test(s.id)) s.anim = { ...s.anim, cels: s.anim.cels.map((c) => { const b = c.clone(); for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i] === R.patina) b.ramp[i] = R.leather; return b; }) }; },
+  'white-chalk': (P) => { const s = P.sprites.find((q) => q.id === 'tree'); const b = s.buf.clone(); for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i] === R.mist) b.step[i] = 7; s.buf = b; void 0; },
+  'flora-on-lane': each((b) => { b.set('heather', 4, { part: PART.FLORA, n: 0, z: 0, em: 0 }).px(402, 330).px(403, 330); }),
+  'straight-mud': each((b) => { for (let x = 120; x < 160; x++) b.set('mire', 4, { part: PART.DIRT, n: 0, z: 0, em: 0 }).px(x, 200); }),
+  'gold': each((b) => { b.set('gold', 5, { part: PART.FLORA, n: 0, z: 0, em: 0 }).px(100, 100); }),
+  'speckle-prop': (P) => { const s = P.sprites.find((q) => q.id === 'table'); const b = s.buf.clone(); for (let k = 0; k < 14; k++) b.set('petal', 7, { part: PART.PROP }).px(4 + (k % 7) * 4, 7 + Math.floor(k / 7) * 2); s.buf = b; },
+};
+if (roomId === 'timberline') { for (const k of Object.keys(PLANTS)) delete PLANTS[k]; Object.assign(PLANTS, TPLANTS); }
 if (flag('check') || opt('plant', null)) {
   const seeds = (opt('seeds', String(seed))).split(',').map(Number), plant = opt('plant', null);
   if (plant && !PLANTS[plant]) throw new Error('unknown plant ' + plant + '; one of ' + Object.keys(PLANTS).join(' '));

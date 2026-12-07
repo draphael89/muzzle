@@ -42,6 +42,7 @@ export function stump(seed, st) {
     if (st.big) { // the felling cut: the face steps down along a hinge line toward the viewer, a dark strip of the back cut
       for (let x = cx - R0 + 3; x <= cx + R0 - 3; x++) { const y = fcy + Math.round(ry * 0.35) + ((x * 7) % 11 === 0 ? 1 : 0); b.set('wood', 3, { n: N_SOUTH, z: top, em: 0, part: PART.PROP }).px(x, y); }
     } else if (R0 >= 8) for (let k = 1; k < R0 - 2; k++) b.set('wood', 4, { n: N_UP, z: top, em: 0, part: PART.PROP }).px(cx + Math.round(k * 0.7), fcy + Math.round(k * 0.3)); // a radial check
+    despeckle(b); // lone ring and bark pixels go to their neighbours' tone before the chalk goes on
     // the chalk number on the side, a little off centre, mist 6 on the dark bark
     if (st.n) {
       const ds = String(st.n).split('').map((c) => DIGITS[c]), wds = ds.map((d) => d[0].length), tw = wds.reduce((a, v) => a + v, 0) + ds.length - 1;
@@ -60,7 +61,7 @@ export function stake(seed, k) {
     const cels = [0, 1, 2].map((c) => {
       const b = new Buf(16, 26, 4, 24);
       for (let z = 0; z <= 18; z++) for (let q = 0; q < 2; q++) { if (z === 18 && q === 1) continue; b.set('wood', q === 0 ? (z > 15 ? 6 : 5) : 3, { n: q === 0 ? nid(-0.8, 0.4, 0.3) : N_SOUTH, z, em: 0, part: PART.PROP }).px(3 + q, 24 - z); }
-      b.set('wood', 4, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(2, 24); b.set('wood', 2, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(5, 24); // driven in: the earth heaved round the foot
+      b.set('wood', 4, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(1, 24).px(2, 24); b.set('wood', 2, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(5, 24).px(6, 24); // driven in: the earth heaved round the foot
       b.set('wood', 3, { n: N_SOUTH, z: 12, em: 0, part: PART.PROP }).px(3, 12); // the knot the ribbon is tied over
       const tails = [[[5, 9], [6, 9], [7, 10], [8, 10], [9, 11], [10, 11], [11, 12]], [[5, 9], [6, 9], [7, 9], [8, 8], [9, 8], [10, 9], [11, 9]], [[5, 9], [6, 10], [7, 11], [8, 11], [9, 12], [10, 13], [11, 13]]][(c + k) % 3];
       for (const [x, y] of tails) { b.set('patina', 6, { n: N_BILL, z: 24 - y, em: 0, part: PART.PROP }).px(x, y); b.set('patina', 4, { n: N_BILL, z: 23 - y, em: 0, part: PART.PROP }).px(x, y + 1); }
@@ -75,14 +76,15 @@ export function stake(seed, k) {
 export function sawpitFloor(floor, K, dress, m, w) {
   const x0 = K.x - (K.w >> 1), y0 = K.y - (K.h >> 1), o = (part, n = N_UP, z = 0) => ({ n, z, em: 0, part });
   // spoil: a low ridge of dug mud along the north lip, two values
-  for (let y = y0 - 9; y < y0; y++) for (let x = x0 - 4; x < x0 + K.w + 5; x++) {
-    const u = (x - (K.x)) / (K.w / 2 + 5), v = (y - (y0 - 4)) / 4.5, d = u * u * 0.7 + v * v; if (d > 1 + (vnoise(x / 5, y / 4, 31) - 0.5) * 0.5) continue;
+  for (let y = y0 - 12; y < y0; y++) for (let x = x0 - 4; x < x0 + K.w + 5; x++) {
+    const u = (x - (K.x)) / (K.w / 2 + 5), v = (y - (y0 - 4) + (vnoise(x / 6, 0.5, 33) - 0.5) * 6) / 4.5, d = u * u * 0.7 + v * v; // the heap's crest rises and dips along its length
+    if (d > 1 + (vnoise(x / 5, y / 4, 31) - 0.5) * 0.5) continue;
     floor.set('mire', d < 0.35 && u < 0.2 ? 5 : 4, o(PART.DIRT, d < 0.4 ? nid(-0.2, -0.3, 0.9) : N_UP, 2)).px(x, y); dress.mark(x, y);
   }
   for (let y = y0; y < y0 + K.h; y++) for (let x = x0; x < x0 + K.w; x++) {
     const i = y * w + x; if (!m.pit[i]) continue; const dy = y - y0;
     if (dy < 8) { const plank = dy % 3 === 2; floor.set('wood', plank ? 1 : dy < 3 ? 3 : 2, o(PART.PROP, N_SOUTH, 8 - dy)).px(x, y); } // the far wall's planks, facing the viewer
-    else floor.set('mire', dy > K.h - 4 || (x * 3 + dy * 5) % 17 < 3 ? 3 : 2, o(PART.DIRT)).px(x, y); // the pit floor in its own shade, sawdust trodden into it // the floor of the pit, in its own shade
+    else floor.set('mire', dy > K.h - 4 ? 3 : 2, o(PART.DIRT)).px(x, y); // the pit floor in its own shade, a lit lip at the near edge
     dress.mark(x, y);
   }
   // the near lip: a bright crumb edge where the cut ground breaks
@@ -179,7 +181,7 @@ export function tentFlap(seed) {
 export function lanternAnim() {
   return once('lantern-anim', () => {
     const base = ['..a..', '.aaa.', 'abbba', '.cdc.', '.cec.', '.cdc.', 'abbba', '.aba.'];
-    const flames = [['.cdc.', '.cec.', '.cdc.'], ['.ccc.', '.cec.', '.cdc.'], ['.cdc.', '.cdc.', '.cec.']];
+    const flames = [['.cec.', '.cec.', '.cec.'], ['.ccc.', '.cec.', '.cec.'], ['.cec.', '.cec.', '.ccc.']]; // the wick's flame, a column that dips
     const lg = { a: ['iron', 2, { n: N_BILL, z: -1, em: 0, part: PART.METAL }], b: ['iron', 4, { n: N_BILL, z: -1, em: 0, part: PART.METAL }], c: ['petal', 6, { n: N_BILL, z: -1, em: 200, part: PART.GLOW }], d: ['petal', 7, { n: N_BILL, z: -1, em: 235, part: PART.GLOW }], e: ['flame', 6, { n: N_BILL, z: -1, em: 255, part: PART.FLAME }] };
     const cels = flames.map((f) => fromMap([...base.slice(0, 3), ...f, ...base.slice(6)], lg, 2, 7));
     return { cels, hold: [9, 7, 11] };
@@ -233,7 +235,7 @@ export function kettle(seed) {
     // the tripod: two legs seen, a third behind, meeting at the top
     for (const [x0, x1] of [[2, 13], [26, 15], [18, 14]]) { const n = 30; for (let q = 0; q <= n; q++) { const x = Math.round(x0 + ((x1 - x0) * q) / n), y = 31 - q; b.set('wood', x0 === 18 ? 2 : 4, o(PART.PROP, N_SOUTH)).px(x, y); if (x0 !== 18 && q < n - 2) b.set('wood', 2, o(PART.PROP, N_SOUTH)).px(x + (x0 < x1 ? 1 : -1), y); } }
     b.set('wood', 5, o(PART.PROP, N_UP)).rect(12, 0, 4, 2);
-    for (let y = 2; y <= 13; y++) b.set('iron', y % 2 ? 3 : 5, o(PART.METAL)).px(14, y); // the chain
+    for (let y = 2; y <= 13; y++) b.set('iron', (y >> 1) % 2 ? 3 : 5, o(PART.METAL)).px(14, y); // the chain, two pixels a link
     stampAt(b, ['..aaaa...', '.a....a..', '..bccb...', '.bccccb..', 'bccdcccbe', 'bcccccbbe', 'bbcccbbb.', '.bbbbbb..'], leg({ a: 'iron 4', b: 'iron 2', c: 'iron 3', d: 'iron 5', e: 'iron 4' }, o(PART.METAL)), 10, 13);
     return despeckle(b, (i) => b.part[i] === PART.METAL);
   });

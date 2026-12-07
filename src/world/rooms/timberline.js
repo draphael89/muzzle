@@ -47,7 +47,7 @@ export const FEATURES = Object.freeze({
   kettle: { x: 302, y: 291 },
   sawpit: { x: 486, y: 134, w: 50, h: 22 },
   stack: { x: 560, y: 118, w: 72, d: 26 },
-  lane: { line: P([[400, 384], [401, 352], [404, 324], [408, 302]]), widths: [52, 48, 52, 64] },
+  lane: { line: P([[398, 384], [403, 368], [400, 352], [404, 324], [408, 302]]), widths: [52, 50, 48, 52, 64] }, // a kink at the hedge mouth: no ruled edge
   landing: P([[368, 320], [380, 296], [414, 282], [446, 286], [452, 306], [430, 324], [400, 330]]),
   ruts: { line: P([[404, 304], [428, 276], [462, 248], [506, 222], [556, 198], [600, 181], [652, 172]]), widths: [44, 38, 34, 32, 32, 34, 40], gauge: 7 },
   paths: [ // trodden footpaths between the work spots: tent to landing, landing up to the sawpit
@@ -61,8 +61,8 @@ export const FEATURES = Object.freeze({
     P([[372, 82], [400, 72], [434, 80], [446, 102], [430, 120], [396, 124], [370, 110]]), // the north field
     P([[56, 176], [92, 168], [124, 180], [132, 204], [114, 222], [80, 226], [54, 210]]), // at the foot of the dead crown
   ],
-  yard: P([[300, 212], [372, 196], [470, 198], [560, 214], [590, 280], [560, 322], [450, 326], [360, 324], [296, 300], [286, 250]]), // the open working ground: nothing is dressed on it
-  crew: [{ kind: 'surveyor', at: [354, 228] }, { kind: 'surveyor', at: [502, 268] }, { kind: 'bailiff', at: [278, 306] }, { kind: 'bulwark', at: [538, 160] }, { kind: 'intern', at: [318, 258] }],
+  yard: P([[300, 212], [372, 196], [470, 198], [560, 214], [590, 280], [560, 322], [450, 326], [360, 324], [322, 300], [314, 250]]), // the open working ground: nothing is dressed on it
+  crew: [{ kind: 'surveyor', at: [354, 228] }, { kind: 'surveyor', at: [502, 268] }, { kind: 'bailiff', at: [214, 318] }, { kind: 'bulwark', at: [538, 160] }, { kind: 'intern', at: [318, 258] }],
 });
 
 /** the survey stakes, a toward b, evenly spaced (b is the last) */

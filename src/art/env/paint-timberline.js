@@ -14,7 +14,7 @@ import { stakes } from '../../world/rooms/timberline.js';
 export function paintTimberline(room, seed = 1) {
   const w = room.w, h = room.h, m = masks(room), fld = field(room, seed);
   const floor = new Buf(w, h, 0, 0);
-  const ctx = { room, seed, w, h, m, fld, floor, dress: dressTracker(w, h), sprites: [], canopy: [], lights: [], occluders: [], emitters: [], sway: [] };
+  const ctx = { room, seed, w, h, m, fld, floor, dress: dressTracker(w, h), foot: dressTracker(w, h), sprites: [], canopy: [], lights: [], occluders: [], emitters: [], sway: [] };
   paintCutover(ctx);
   paintBeyond(ctx);
   paintGrass(ctx);
@@ -30,7 +30,7 @@ export function paintTimberline(room, seed = 1) {
   const floorAlt = grassAlts(ctx);
   ctx.sprites.sort((a, b) => a.gy - b.gy || a.gx - b.gx || (a.id < b.id ? -1 : 1));
   return { w, h, floor, floorAlt, sprites: ctx.sprites, canopy: ctx.canopy, lights: ctx.lights, occluders: ctx.occluders, occluderField: ctx.occluderField, dapple: dapple(seed), dappleCover: dappleCover(room),
-    emitters: ctx.emitters, sway: ctx.sway, dress: ctx.dress.m, mood: room.mood };
+    emitters: ctx.emitters, sway: ctx.sway, dress: ctx.dress.m, propFoot: ctx.foot.m, mood: room.mood };
 }
 
 function placeProps(ctx) {
@@ -50,7 +50,7 @@ function placeProps(ctx) {
   S.push({ id: 'stack', kind: 'stack', buf: T.logStack(seed, F.stack), gx: F.stack.x, gy: F.stack.y });
   for (const p of T.fence(seed, room)) S.push(p);
   S.push({ id: 'tree', kind: 'tree', buf: standingTree(seed), gx: F.tree.x, gy: F.tree.y });
-  for (const s of S) if (s.kind === 'stump' || s.kind === 'stake' || s.kind === 'table' || s.kind === 'kettle') { const b = s.buf || s.anim.cels[0]; dress.markBuf(b, s.gx, s.gy - (s.z || 0)); }
+  for (const s of S) if (s.kind === 'stump' || s.kind === 'stake' || s.kind === 'table' || s.kind === 'kettle') { const b = s.buf || s.anim.cels[0]; dress.markBuf(b, s.gx, s.gy - (s.z || 0)); ctx.foot.markBuf(b, s.gx, s.gy - (s.z || 0)); } // a prop's foot is not dressing: the checks tell the two apart
 }
 
 /** the wood's edge: boughs of the last trees leaning out over the hedge, the room's only leaf shade */
@@ -64,8 +64,8 @@ function paintCanopy(ctx) {
 
 function lightData(ctx) {
   const { room, m, w, h } = ctx, F = room.features, T0 = F.tent;
-  ctx.lights.push({ kind: 'lantern', x: T0.x + (T0.w >> 1) - 9, y: T0.y + 2, z: 22, r: 74, color: ['flame', 6], power: 1.05, flicker: 0.1, shadow: true });
-  ctx.lights.push({ kind: 'fire', x: F.kettle.x, y: F.kettle.y, z: 6, r: 62, color: ['flame', 5], power: 0.95, flicker: 0.35, shadow: true });
+  ctx.lights.push({ kind: 'lantern', x: T0.x + (T0.w >> 1) - 9, y: T0.y + 2, z: 22, r: 60, color: ['flame', 6], power: 0.8, flicker: 0.1, shadow: true });
+  ctx.lights.push({ kind: 'fire', x: F.kettle.x, y: F.kettle.y, z: 6, r: 50, color: ['flame', 5], power: 0.75, flicker: 0.35, shadow: true });
   // shade from the sculpted masses as a height field; props as boxes
   const fh = new Uint8Array(w * h), fid = new Uint8Array(w * h), HH = ctx.hedgeH, SH = ctx.slashH, OH = ctx.felledH;
   for (let i = 0; i < w * h; i++) {

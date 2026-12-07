@@ -132,6 +132,11 @@ export function dressCutover(ctx) {
   for (let y = 16; y < h; y += 56) for (let x = 12; x < w; x += 78) { const jx = x + r.int(-14, 14) + (((y / 42) | 0) % 2) * 26, jy = y + r.int(-10, 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h) continue; tuft(jx, jy, TUFTS[[3, 1, 5][r.int(0, 2)]], floor.step[jy * w + jx], r() < 0.5); }
   const tilt = [nid(-0.35, 0, 0.94), nid(0, -0.35, 0.94), nid(0.3, 0.2, 0.93), nid(-0.2, 0.3, 0.93)];
   for (let i = 0; i < w * h; i++) if ((floor.part[i] === PART.FLOOR || floor.part[i] === PART.DIRT) && floor.n[i] === N_UP && hash(i, 77, s) < 1 / 165) floor.n[i] = tilt[Math.floor(hash(i, 78, s) * 4)];
+  // last, the shade and lifts above can line up into a ruled edge: jog the floor's own values once more (only sedge against sedge changes)
+  { const sedge = R.sedge, t = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) t[i] = floor.part[i] === PART.FLOOR && floor.ramp[i] === sedge && !dress.m[i] ? floor.step[i] : 0;
+    const t0 = t.slice(); jogRuns(t, w, h, 16);
+    for (let i = 0; i < w * h; i++) if (t[i] !== t0[i] && t[i] && t0[i]) floor.step[i] = t[i]; }
   void clamp;
 }
 
