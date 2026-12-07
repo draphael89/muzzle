@@ -111,8 +111,8 @@ export function checks(room, P) {
       const x = i % w, y = Math.min(h - 1, ((i / w) | 0) + F.z[i]); if (!(isW(x - 6, y - 6) || isW(x + 6, y - 6) || isW(x - 6, y + 6) || isW(x + 6, y + 6))) bad++; }
     const pct = (100 * bad) / (n || 1); add('wall pixels (z >= 4) stand within 6 px of a WALL tile (>= 97%)', pct <= 3, `${pct.toFixed(2)}% of ${n} off`); }
   if (tl) { timberChecks(room, P, m, add); return out; }
-  // 11. fringe hides the lowest 4-6 px of a body standing in the patch
-  { const res = []; for (const [ax, ay] of [[372, 270], [392, 286], [412, 298], [384, 302], [402, 264]]) res.push(hiddenRows(P, ax, ay)); const lo = Math.min(...res), hi = Math.max(...res);
+  // 11. fringe hides the lowest 4-6 px of a body standing in the patch (every sample stands 8 px or more inside the outline in hollow.js: at the frayed rim less is hidden, and that is meant)
+  { const res = []; for (const [ax, ay] of [[372, 270], [392, 286], [412, 298], [384, 302], [398, 276]]) res.push(hiddenRows(P, ax, ay)); const lo = Math.min(...res), hi = Math.max(...res);
     add('fringe hides 4-6 px of a body in the patch', lo >= 3 && hi <= 7 && res.filter((v) => v >= 4 && v <= 6).length >= 3, `hidden rows ${res.join(', ')}`); }
   hollowThreatChecks(room, P, m, add);
   return out;

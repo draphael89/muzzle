@@ -50,7 +50,9 @@ export const FEATURES = Object.freeze({
     widths: [52, 50, 46, 40, 36, 30, 18],
   },
   hearth: { outline: P([[150, 136], [176, 132], [202, 148], [234, 152], [254, 168], [250, 192], [226, 204], [194, 212], [162, 206], [147, 189], [138, 176], [147, 164], [142, 150]]) },
-  grass: [{ outline: P([[354, 262], [364, 251], [378, 257], [390, 250], [404, 259], [418, 252], [432, 260], [436, 274], [429, 288], [436, 304], [424, 314], [404, 308], [386, 316], [366, 309], [350, 314], [345, 298], [353, 284], [346, 270]]) }],
+  // the dry-grass patch: a bean with a bay in its north-east side (toward the yard) and a lobe running south-east under the barrel
+  // (it was a rounded box, 90 by 65: readers called it a rectangle of dashes)
+  grass: [{ outline: P([[344, 286], [347, 272], [356, 261], [369, 254], [383, 252], [396, 256], [405, 264], [410, 273], [419, 272], [429, 275], [436, 283], [438, 294], [433, 303], [436, 311], [430, 319], [419, 321], [409, 316], [399, 311], [389, 313], [378, 318], [366, 316], [356, 309], [348, 299]]) }],
   yard: P([[376, 126], [412, 119], [450, 129], [490, 120], [524, 126], [530, 192], [536, 262], [494, 256], [452, 263], [440, 246], [376, 214], [369, 170]]), // the working ground: nothing is dressed on it
   fire: { x: 208, y: 176, r: 11 },
   stump: { x: 160, y: 150, r: 13 },
@@ -129,10 +131,12 @@ export function hollow() {
   low(F.log.x - 10, F.log.y); low(F.log.x + 10, F.log.y);
   for (const [x, y] of surveyLine(F)) low(x, y); // a body walks round a stake
   low(F.woodpile.x, F.woodpile.y);
-  // floor material per 4 px cell, read at the cell centre
+  // floor material per 4 px cell, read at the cell centre; a cell with any tall grass in it is GRASS, so the painted patch keeps the
+  // outline's own edge (read at the centre, the cells cut it in 4 px steps)
   for (let cy = 0; cy < r.ch; cy++) for (let cx = 0; cx < r.cw; cx++) {
-    const i = (cy * CELL + 2) * w + cx * CELL + 2;
-    r.mat[cy * r.cw + cx] = m.stones[i] ? MAT.STONE : m.water[i] ? MAT.WATER : m.grass[i] ? MAT.GRASS : m.path[i] || m.hearth[i] ? MAT.DIRT : MAT.TURF;
+    const i = (cy * CELL + 2) * w + cx * CELL + 2; let g = 0;
+    for (let q = 0; q < CELL * CELL && !g; q++) g = m.grass[(cy * CELL + (q >> 2)) * w + cx * CELL + (q & 3)];
+    r.mat[cy * r.cw + cx] = m.stones[i] ? MAT.STONE : m.water[i] ? MAT.WATER : g ? MAT.GRASS : m.path[i] || m.hearth[i] ? MAT.DIRT : MAT.TURF;
   }
   r.spawn = { x: 232, y: 212 };
   // the way north: the lane through the barricade. The rect reaches 10 px south of the planks' foot line, where his feet can stand

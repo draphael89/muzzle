@@ -7,7 +7,7 @@ import { paintGround, dressGround } from './ground.js';
 import { paintWater } from './water.js';
 import { paintHedges } from './hedge.js';
 import { paintOak, paintCanopy } from './trees.js';
-import { paintGrass, grassAlts, paintDrifts } from './flora.js';
+import { paintGrass, grassFringe, grassAlts, paintDrifts } from './flora.js';
 import { flame, fireRing, firePit, runStump, sitLog, pitchBarrel, lantern, barricadeStates } from './props.js';
 import { paintThreat } from './hollow-threat.js';
 import { inPoly } from '../../world/rooms/shapes.js';
@@ -36,6 +36,7 @@ export function paintRoom(room, seed = 1) {
   paintThreat(ctx);
   paintCanopy(ctx);
   lightData(ctx);
+  grassFringe(ctx); // after everything that paints the floor: the fringe is a copy of it
   const floorAlt = grassAlts(ctx);
   ctx.sprites.sort((a, b) => a.gy - b.gy || a.gx - b.gx || (a.id < b.id ? -1 : 1));
   return { w, h, floor, floorAlt, sprites: ctx.sprites, canopy: ctx.canopy, lights: ctx.lights, occluders: ctx.occluders, occluderField: ctx.occluderField, dapple: dapple(seed), dappleCover: dappleCover(room),
