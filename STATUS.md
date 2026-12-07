@@ -201,6 +201,24 @@ Counts in the concept are ceilings. Nothing ships standing in.
   vault was checked only on the sheet. The merge had left the Surveyor's fire puff inside a line comment: repaired.
   **Ruling: the Bailiff does not vault the Hollow's hedges.** The vault is for a fight room's low props; the Hollow
   is the safe yard.
+- 2026-12-06 (night's end): **the gun, blasts and kills, and audio round 2 merged; half A is whole.** The gun
+  (`30e39a3`, 11 passes, `src/fx/gun.js`, `cels-gun.js`): a white flash typed at 0, 22.5 and 45 degrees (116 px of
+  near-white on tick 0, gone by tick 6), pellets with a 2x2 white head and a tail, hit stars capped per shot, a casing
+  that bounces and stays (newest 96), two small muzzle puffs, and the powder cloud as 6-10 separate puffs. Its miss:
+  the seven pellets spawn under 2 px apart, so they read as one bar until t+5 (the sim's spread; not touched). Blasts
+  and kills (`2493f16`, 10 passes, `src/fx/blast.js`, `kill.js`, `cels-boom.js`): a blast opens on a white core for
+  two ticks (glim, held to those ticks by a check), then typed fireballs, a ring that ends at the sim's reach, ember
+  streaks, small puffs and a scorch that stays (newest 24); a kill is a 16 px pop and 6-10 scraps in the body's own
+  materials that stay (newest 128), no blood. Its weak spots: the pop is held through the hit-stop, scraps are small
+  at 1x and vanish under bushes, the bloom softens the core. Audio round 2 (`ea6c0f1`, `33e22f3`): ten sounds for
+  the ranks, the low end of gun, kill and blast routed round the main compressor (gun peak -4.6 -> -2.0 dB), and a
+  check that every one of the sim's 52 event types has a sound or a reason for silence. **Every gunshot now touches
+  the soft ceiling, and pile-ups pass full scale before it catches them (+1.1 dB in a real fight): nobody has
+  listened, and that needs ears.** WAVs: `~/Outbox/2026-12-06-muzzle/juice/audio/`. Camera (lead, `256a213`,
+  `2059b45`): gun 4 px, light blow 1, third 3, kill 3.5, strike-back 3.5, hurt 4, blast 3.4-6; shake is
+  trauma^1.5 x 7 (under trauma^2 x 5 nothing below a shove moved the screen). In the reference fight the camera is
+  off centre on 360 of 1,200 ticks (was 236), 2.4 px on average (was 1.7). These numbers are set by the standard, not
+  felt: they need hands.
 
 ## Contracts added at the browser integration (lead)
 
@@ -234,8 +252,7 @@ Counts in the concept are ceilings. Nothing ships standing in.
 - Effects: the smoke and the scorch are computed blobs (a density field against noise) where FARSICK's are typed cels;
   three rounds of tuning swung between stones and white cotton. Round 4 retypes them. The blast's first tick still
   reads as a sticker star; a blast costs 0.14-0.35 ms; the blast's light whitens Bram for 2-4 ticks.
-- The animal enemies are in the room and fight by their rules, and their blows and warnings are drawn; their sounds
-  are still being made. The hound and the rat scored 38 and 48 blind; round 2 of both is merged and has not been read
+- The animal enemies are in the room and fight by their rules; their blows and warnings are drawn and sounded. The hound and the rat scored 38 and 48 blind; round 2 of both is merged and has not been read
   from outside. The boar's shield notice is noise and his NE view is close to N. The sim worker's balance notes are not applied (Bulwark 140 -> 240 hp, Bailiff
   band 110-140, Bailiff stun 16 -> 48).
 - Audio has been checked by rule and never heard by anyone.
