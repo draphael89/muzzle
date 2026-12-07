@@ -103,7 +103,10 @@ try {
     await p.eval(`__game.scene.mood=null`);
     // the sun's shadow of the stand-in falls down and to the right of its feet (sun from the upper left)
     const st = await p.eval('__game.state()'), hx = st.hero.x, hy = st.hero.y;
+    // measured with the dapple off: the stand-in stands at the edge of the lab's leaf cover, and this is about the sun's shadow alone
+    await p.eval(`__game.R.setParam('dapple',0)`);
     const lit = await region(p, [hx - 22, hy + 3, hx - 12, hy + 9]), cast = await region(p, [hx + 10, hy + 10, hx + 16, hy + 16]);
+    await p.eval(`__game.R.setParam('dapple',1)`);
     ok('the stand-in casts down-right, long: shadow at (+10..16, +10..16) of its feet, none up-left', cast.p50 < lit.p50 - 0.08, `cast ${cast.p50} lit ${lit.p50}`);
     // shadows are crisp: across the north hedge's shadow edge the step is 1-2 px wide, not a ramp
     const col = await p.eval(`(()=>{const z=__game.R.readPixels(),cam=__game.scene.cam,x=460-Math.floor(cam.x),o=[];for(let y=36;y<62;y++){const i=((y-Math.floor(cam.y))*z.w+x)*4;o.push(z.data[i+1])}return o})()`);
@@ -126,9 +129,15 @@ try {
     const at = (t) => p.eval(`(()=>{const f=__game.R; __game.scene.t=${t}; __game.app.draw(1); f.setView('shadow'); __game.app.draw(1); const d=f.readPixels().data; f.setView('final'); let h=0; for(let i=1;i<d.length/3;i+=4) h=Math.imul(h^d[i],16777619); return h>>>0;})()`);
     ok('dapple holds still inside a step (t 800 and 803)', (await at(800)) === (await at(803))); ok('control: and moves between steps (t 800 and 840)', (await at(800)) !== (await at(840)));
     // emissive pixels are not darkened: the campfire's flame keeps its brightest value with and without dapple
-    const flame = `(()=>{__game.app.draw(1);const z=__game.R.readPixels(),cam=__game.scene.cam;let m=0;for(let y=62;y<80;y++)for(let x=324;x<336;x++){const i=((y-Math.floor(cam.y))*z.w+x-Math.floor(cam.x))*4;m=Math.max(m,z.data[i]+z.data[i+1]+z.data[i+2]);}return m})()`;
-    const withD = await p.eval(flame); await p.eval(`__game.R.setParam('dapple',0)`); const noD = await p.eval(flame); await p.eval(`__game.R.setParam('dapple',1)`);
-    ok('dapple does not darken emissive pixels (flame max equal with and without)', withD === noD, `${withD} vs ${noD}`);
+    // the flame's own pixels are the ones the sun does not touch: equal with the sun out and at noon (dapple off). The brightest of
+    // those must be bright (a flame, not ash) and must not change when the dapple comes on. A plain max over the box compared two
+    // different pixels whenever a fire-ring stone in sun outshone the flame.
+    const grab = `(()=>{__game.app.draw(1);const z=__game.R.readPixels(),cam=__game.scene.cam,o=[];for(let y=62;y<80;y++)for(let x=324;x<336;x++){const i=((y-Math.floor(cam.y))*z.w+x-Math.floor(cam.x))*4;o.push(z.data[i]+z.data[i+1]+z.data[i+2])}return o})()`;
+    await p.eval(`__game.R.setParam('dapple',0)`); const noon = await p.eval(grab);
+    await p.eval(`import('/src/render/moods.js').then(m=>{ __game.scene.mood={...m.MOODS.noon,key:[0,0,0]}; return 1; })`); const dark = await p.eval(grab); await p.eval(`__game.scene.mood=null`);
+    let core = -1; noon.forEach((v, k) => { if (v === dark[k] && (core < 0 || v > noon[core])) core = k; });
+    const noD = core < 0 ? 0 : noon[core]; await p.eval(`__game.R.setParam('dapple',1)`); const withD = core < 0 ? -1 : (await p.eval(grab))[core];
+    ok('dapple does not darken emissive pixels (the brightest sun-independent flame pixel is bright and equal with and without)', noD > 450 && withD === noD, `${withD} vs ${noD}`);
     await clean(p, 'dapple'); await p.close();
   });
 

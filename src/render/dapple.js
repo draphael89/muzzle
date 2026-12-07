@@ -41,7 +41,10 @@ export function dappleMask(seed = 1, size = 256) {
     for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++) {
       const h = hash32(seed, cell, gx, gy); if ((h >>> 24) / 256 > keep) continue;
       const q = (k) => hash32(seed, 'lobe', cell, gx, gy, k) / 4294967296, cx = gx * cell + q(0) * cell, cy = gy * cell + q(1) * cell;
-      const jit = (q(2) - 0.5) * 0.16, f = Math.min(1, Math.max(0, (field(cx, cy) - 0.22) / 0.56 + jit)), id = 1 + Math.round(f * 250);
+      const jit = (q(2) - 0.5) * 0.16, f = Math.min(1, Math.max(0, (field(cx, cy) - 0.22) / 0.56 + jit)); let id = 1 + Math.round(f * 250);
+      // flutter set (odd or even) by bough, a coarse field, not by cluster: the two sets drift apart by whole pixels, and per-cluster
+      // parity cracked the full shade open along every odd/even seam; by bough it moves together and only bough edges shimmer
+      const par = tnoise(S + 9, size, 64, cx, cy) * 0.7 + tnoise(S + 10, size, 32, cx, cy) * 0.3 > 0.5 ? 1 : 0; if ((id & 1) !== par) id += id < 251 ? 1 : -1;
       const lobes = 2 + Math.floor(q(3) * 3);
       for (let L = 0; L < lobes; L++) {
         const r = rad[0] + q(10 + L) * (rad[1] - rad[0]), lx = cx + (L ? (q(20 + L) - 0.5) * rad[1] * 1.8 : 0), ly = cy + (L ? (q(30 + L) - 0.5) * rad[1] * 1.4 : 0);

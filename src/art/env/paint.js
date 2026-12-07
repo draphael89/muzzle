@@ -70,7 +70,7 @@ function lightData(ctx) {
     else if (m.hedge[i]) { fh[i] = Math.max(6, Math.min(120, Math.round(HH[i]))); fid[i] = 1 + m.hedgeId[i]; }
   }
   ctx.occluderField = { w, h, height: fh, id: fid };
-  O.push({ x: F.stump.x - 13, y: F.stump.y - 8, w: 26, h: 14, height: 10 }, { x: F.log.x - 17, y: F.log.y - 5, w: 34, h: 7, height: 5 }, { x: F.barrel.x - 7, y: F.barrel.y - 4, w: 14, h: 6, height: 17 });
+  O.push({ x: F.stump.x - 13, y: F.stump.y - 8, w: 26, h: 14, height: 10 }, { x: F.log.x - 17, y: F.log.y - 5, w: 34, h: 7, height: 8 }, { x: F.barrel.x - 7, y: F.barrel.y - 4, w: 14, h: 6, height: 17 });
   O.push({ x: F.barricade.x, y: F.barricade.y - 6, w: F.barricade.w, h: 6, height: 30 });
   ctx.emitters.push({ kind: 'embers', x: F.fire.x - 6, y: F.fire.y - 4, w: 12, h: 8, rate: 6 });
   ctx.emitters.push({ kind: 'pollen', x: 352, y: 110, w: 190, h: 200, rate: 3 });

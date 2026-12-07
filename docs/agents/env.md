@@ -201,6 +201,7 @@ An outside art director read twelve gate frames blind. Their complaint about the
 - `render/dapple.js` `dappleMask`: a new mask, default 256 px (was 128), same contract (0 = gap, id = threshold, odd/even = flutter sets).
   - Clusters are 2-4 round lobes, so their edges curve.
   - It is 93% leaf at full cover, so the shade is a dark field.
+  - Flutter set (odd or even id) is chosen by bough from a coarse field, not per cluster. With per-cluster parity, the two sets drifting up to 4 px apart cracked the full shade open along every odd/even seam (92.5% leaf fell to 77% at offsets (2,1)/(-2,-1)). By bough it holds at 90-91%, and only bough edges shimmer.
   - Ids follow a slow warped tileable field plus a little jitter, so as cover thins the shade opens in drifts, and pools grow and join.
   - Where stamps overlap the lower id wins, so a cluster that stays is never bitten by one that dropped.
   - Slivers between stamps under 24 px close. Sun flecks (3-6 px, rounded) are cut in drifts where the field is high.
@@ -214,8 +215,10 @@ An outside art director read twelve gate frames blind. Their complaint about the
   - A clump that would set 3 beside 5 is not painted, so the .06 L rule still holds.
   - Because this is material, not dressing, check 1 (no dressing on the yard) still measures the right thing and is unchanged.
 - `hedge.js`: hedge chunk sprites are `cast: false`. The hedges still shade the ground through the occluder height field, as before.
-- `paint.js`: the log's box occluder is 5 high (was 8). The fire threw a long stepped box shadow from it across the turf.
 - `tools/test-render.mjs`: two dapple asserts encoded the old look (mask 35-65% leaf; lab north third 25-75%). They are now "80-96% leaf at full cover", "the lab's full-cover third is 60-95% shade", and a new one: at half cover the mask is 25-75% leaf with under .12 edges per pixel (it opens in drifts, not a scatter).
+- Two more render tests sampled spots under the lab's leaf cover and had passed only because the old mask left those spots in sun:
+  - "the stand-in casts down-right" now measures with the dapple off (it is about the sun's shadow alone).
+  - "dapple does not darken emissive pixels" compared a plain max over a box, which was a sunlit fire-ring stone with the dapple off and the flame with it on. It now takes the brightest pixel the sun does not touch (equal with the sun out and at noon), requires it to be bright, and compares that one pixel with the dapple on and off (603 vs 603).
 
 ### Passes
 
@@ -224,12 +227,13 @@ An outside art director read twelve gate frames blind. Their complaint about the
 3. Flecks read as evenly spaced dots: tied them to the field (cubic) so they drift. Lowered the dapple depth to .72.
 4. Grain added, but nothing showed: the loop started at a fractional x, so every index was invalid. Fixed.
 5. Grain visible, but evenly spread along band edges: tied edge tongues and clumps to the drift field. Fixed the yard scuffs, which were invisible because they matched the yard's step.
-6. Found the fire's stepped shadow of the log box: lowered it. Checked the seams by eye and with a column-dip scan: the 48 px dips on seeds 1, 5 and 9 are gone.
-7. Final look at all four seeds at 3x and 1x, then the env check (seeds 1-8) and verify.
+6. Found a stepped dark shadow under the log. Removing the log's box occluder did not change it: it is the log sprite's own cast shadow from the campfire, drawn by the renderer, so I left it alone. Checked the seams by eye and with a column-dip scan: the 48 px dips on seeds 1, 5 and 9 are gone.
+7. Review pass: flutter check on the mask (it cracked the shade, fixed by bough parity, as above). Re-rendered the after frames from the final code, confirmed each seed in its truth.json, and looked at all four at 1x and at 3x crops. Bram reads clearly under the crown in a separate frame. Env check (seeds 1-8) and verify.
 
 ### Still weak (honest)
 
-- One faint vertical mark remains on seed 1 at x≈191, where hedge chunks 3 and 4 meet and their sort lines differ by 10 px. The sprite data has no gap there. It is a single mark and has no period. I did not find its cause in the time I gave it.
+- The p5 frame of seed 1 showed one faint vertical mark at x≈191, where hedge chunks 3 and 4 meet. The sprite data has no gap there, and a fresh frame of the same spot (with and without shadows and dapple) does not show it. It is a single mark with no period, and I have not explained it.
+- The campfire throws a hard stepped shadow from the log sprite onto the turf (renderer sprite casting, outside this round's files).
 - The flat near-black band under the south hedge's leaves (the hedge's foot face) is still one tone along the bottom of the frame. It no longer repeats, but it is plain.
 - The turf value bands are still big smooth shapes at frame scale. Their edges are now grass, but the worn lane from the fire to the yard still reads as a band.
 - The grain is nine blade shapes. At 3x a patient eye could find repeats, though they are mirrored and scattered in drifts.
