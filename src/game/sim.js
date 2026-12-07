@@ -170,7 +170,7 @@ export function hashSim(sim) {
   if (p.swing) { num(p.swing.angle); num(p.swing.t); }
   for (let i = 0; i < sim.enemies.length; i++) {
     const e = sim.enemies[i]; if (!e.alive) continue;
-    num(i); num(e.id); num(e.x); num(e.y); num(e.hp); num(e.powder); str(e.state); num(e.t); num(e.stop); num(e.stopAt); num(e.aimX); num(e.aimY); num(e.kbT); num(e.kbPx); num(e.burnT); num(e.side); num(e.flash); num(e.crowd); num(e.volT);
+    num(i); num(e.id); num(e.x); num(e.y); num(e.hp); num(e.powder); str(e.state); num(e.t); num(e.stop); num(e.stopAt); num(e.aimX); num(e.aimY); num(e.aimA); num(e.locked ? 1 : 0); num(e.kbT); num(e.kbPx); num(e.burnT); num(e.side); num(e.flash); num(e.crowd); num(e.volT);
     num(e.face); num(e.oil); num(e.vx0); num(e.vy0); num(e.vx1); num(e.vy1); num(e.vaultCd); num(e.teleSeen); num(e.stunT); num(e.kbN); str(e.token);
   }
   for (let i = 0; i < sim.shots.length; i++) { const s = sim.shots[i]; if (!s.alive) continue; num(i); num(s.id); str(s.kind); num(s.friendly ? 1 : 0); num(s.owner); num(s.x); num(s.y); num(s.vx); num(s.vy); num(s.life); num(s.stop); } // kind, side and owner: a gold ball struck back is a different game from a hard one

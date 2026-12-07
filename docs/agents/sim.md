@@ -61,7 +61,8 @@ are. Bodies are drawn from the feet.
   - Identity and body: `alive, kind` (`surveyor` | `dummy`), `x, y, lift, r, hp, maxHp, powder`.
   - State: `state` (`move | plant | aim | fire | rest | stun | die`, or `idle` for the dummy), `t`, `facing`, `anim`.
   - Feel: `flash, stop`.
-  - Telegraph: `aimX, aimY` (the telegraph's far end, Bram's hurt centre, frozen at the lock), `aimA`, `locked`, `lockTick`.
+  - Telegraph: `aimX, aimY` (the telegraph's far end, Bram's hurt centre, frozen at the lock), `aimA`, `locked`, `lockTick`. The
+    Bailiff (P3) uses the same fields for each shot's lock.
   - `id, gen`: serial and reuse count, for keying effects.
 - **`sim.shots`** (pool of 400): `alive, kind` (`hard | gold | pellet | slug | mote`), `x, y, vx, vy, r, friendly, owner`, `id`.
 - **`sim.zones`** (24 smoke clouds): `alive, x, y, r, life, src`.
@@ -128,7 +129,7 @@ emitted.
 | `slam` | (round 4) the Bulwark's shield struck the ground. id, x,y = the rim on the ground, dir = facing, r = reach from his feet, d = half angle (radians), n = 1 if it hurt Bram |
 | `vault` | (round 4) a Bailiff took off over a low obstacle (`SOLID.LOW`). id, x,y = take-off feet, dir = heading, n,d = landing x,y, r = distance |
 | `enemy_tell` | an aim telegraph starts. id, x,y = lens, dir, n = aim ticks, d = absolute tick the aim locks |
-| `enemy_lock` | the aim locked (the line flashes pale). id, x,y = locked point, dir |
+| `enemy_lock` | the aim locked (the line flashes pale). id, x,y = locked point, dir. Surveyor: once a volley, on aim tick `lockAt`. Bailiff (P3): before each of his three shots, `lock` (6) ticks before it leaves |
 | `enemy_fire` | an enemy fired. id, x,y = lens, dir, n = shots. (round 4) Bailiff: one per pistol shot, n = 1, d = shot 1..3 (3 is the gold), k = muzzleL/muzzleR/both |
 | `enemy_hurt` | an enemy lost health. id, n = damage, d = health left, k = feel, x,y |
 | `enemy_stun` | an enemy was stunned. id, n = ticks |
@@ -908,3 +909,10 @@ Each contract is a commit with its own test group and planted faults.
 - **The boar's feet hold** (`bulwark.feet`: `plant`, `slam`, `rest`). `separate()` treats a body as anchored when it is `fixed` (the
   dummy) or its kind's `feet` lists its state: the other body (Bram, walking or rolling, or another enemy) takes the whole overlap.
   Only separation reads it; `e.fixed` is not set, so a shove's and a blast's knockback move him as before. Group `feet`.
+- **The hound's lock** (`bailiff.lock`, 6). Whistle and fire run on one aim clock (`c` = whistle tick, or whistle length + fire tick).
+  Shot j leaves on `c = W + shots.at[j]`; from `c = W + at[j] - lock` to the shot the aim holds (`aimA`, `aimX/aimY`, `face`), and
+  the first held tick emits `enemy_lock` and sets `locked`, `lockTick`. So he aims where Bram was on whistle tick 12 and fire ticks 8
+  and 22. `aimA` and `locked` are now hashed (they carry across ticks). `lock: 0` tracks to the shot, as before. Group `lock`; the
+  `bailiff` group's aim check now reads Bram's position on the last tick before each lock. The `roster determinism` control that
+  turned a Bulwark 1 degree at tick 300 now does it in his first plant, slam or rest after tick 200: under P3's fight flow he is
+  walking at tick 300 in all three seeds, and in his walk he turns 3 degrees a tick and closes the nudge on the next tick.

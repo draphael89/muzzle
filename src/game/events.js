@@ -55,7 +55,7 @@ export const EVENTS = {
   slam: 'the Bulwark\'s shield struck the ground. id, x,y = the rim on the ground, dir = facing, r = reach from his feet, d = half angle (radians), n = 1 if it hurt Bram',
   vault: 'a Bailiff took off over a low obstacle (SOLID.LOW). id, x,y = take-off feet, dir = heading, n,d = landing x,y, r = distance',
   enemy_tell: 'an aim telegraph starts. id, x,y = lens, dir, n = aim ticks, d = absolute tick the aim locks',
-  enemy_lock: 'the aim locked (the line flashes pale). id, x,y = locked point, dir',
+  enemy_lock: 'the aim locked (the line flashes pale). id, x,y = locked point, dir. Surveyor: once per volley, on aim tick lockAt. Bailiff (P3): before each of his three shots, lock ticks before it leaves',
   enemy_fire: 'an enemy fired. id, x,y = lens, dir, n = shots. Bailiff: one per pistol shot, n = 1, d = shot 1..3 (3 is the gold), k = muzzleL|muzzleR|both (the socket)',
   enemy_hurt: 'an enemy lost health. id, n = damage, d = health left, k = feel, x,y',
   enemy_stun: 'an enemy was stunned. id, n = ticks',

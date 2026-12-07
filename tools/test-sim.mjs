@@ -1065,19 +1065,20 @@ group('intern', internCheck, [
 function bailiffCheck(fault0) {
   const tokenLeak = !!(fault0 && fault0.tokenLeak), fault = tokenLeak ? null : fault0;
   const K = ref.bailiff, S = K.shots, LIFT_ = ref.bram.hurtLift;
-  { // the volley: whistle (the tell) then three shots on fire ticks at[], each aimed where Bram is at that moment, hard hard gold, 2.2 a tick
-    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bailiff', p.x + 105, p.y), e = sim.enemies[ei]; let wAt = -1, fireAt = -1; const shots = [];
+  { // the volley: whistle (the tell) then three shots on fire ticks at[], each aimed where Bram was on the last tick before its lock (P3), hard hard gold, 2.2 a tick
+    const sim = mk(fault, { room: openRoom(), loadout: { hp: 999 } }), p = sim.player, ei = sim.spawn('bailiff', p.x + 105, p.y), e = sim.enemies[ei]; let wAt = -1, fireAt = -1; const shots = [], at = {};
     for (let k = 0; k < 200 && shots.length < 3; k++) {
       const mv = wAt > 0 ? (k % 40 < 20 ? 1 : -1) : 0; // Bram walks up and down once the whistle starts
-      for (const q of sim.step(I(sim, { ax: 0, ay: 0, my: mv }))) {
+      const ev = sim.step(I(sim, { ax: 0, ay: 0, my: mv })); at[sim.tick] = { x: p.x, y: p.y };
+      for (const q of ev) {
         if (q.type === 'enemy_warn' && q.id === ei) { wAt = q.tick; eq(q.k, 'whistle', 'tell'); eq(q.n, clipSum(K, 'whistle'), 'tell ticks'); eq(q.d, q.tick + clipSum(K, 'whistle') + S.at[0], 'the tell says when the first shot leaves'); }
         if (q.type === 'enemy_state' && q.id === ei && q.k === 'fire') fireAt = q.tick;
-        if (q.type === 'shot') { const s = sim.shots[q.id]; const want = Math.atan2(p.y - LIFT_ - (s.y - s.vy), p.x - (s.x - s.vx)); shots.push({ tick: q.tick, k: q.k, dir: q.dir, want, sp: Math.hypot(s.vx, s.vy), r: q.r }); }
+        if (q.type === 'shot') { const s = sim.shots[q.id], b = at[q.tick - K.lock - 1]; const want = Math.atan2(b.y - LIFT_ - (s.y - s.vy), b.x - (s.x - s.vx)); shots.push({ tick: q.tick, k: q.k, dir: q.dir, want, sp: Math.hypot(s.vx, s.vy), r: q.r }); }
       }
     }
     eq(shots.length, 3, 'three shots'); eq(fireAt - wAt, clipSum(K, 'whistle'), 'whistle ticks');
     eq(shots.map((s) => s.tick - fireAt).join(), S.at.join(), 'shots on fire ticks'); eq(shots.map((s) => s.k).join(), 'hard,hard,gold', 'the third is the ball to strike');
-    for (const s of shots) { near(s.sp, S.speed, 1e-9, 'shot speed'); near(Math.abs(angDiff(s.dir, s.want)), 0, 0.02, 'aimed at Bram at that shot'); }
+    for (const s of shots) { near(s.sp, S.speed, 1e-9, 'shot speed'); near(Math.abs(angDiff(s.dir, s.want)), 0, 0.02, 'aimed where Bram was on the last tick before the lock'); }
     need(Math.abs(angDiff(shots[0].dir, shots[1].dir)) > 0.02, 'the second shot follows Bram');
   }
   { // range: every whistle with Bram standing starts inside keepMin..keepMax; with the token never free he circles in the band
@@ -1147,7 +1148,7 @@ function rosterDetmCheck(fault) {
 }
 group('roster determinism', rosterDetmCheck, [
   { name: 'the oil trail nudged once at tick 400', fault: { tamper: (sim) => { if (sim.tick === 400) { const g = sim.grid; for (let i = 0; i < g.state.length; i++) if (g.state[i] === CS.OIL) { g.state[i] = CS.NONE; g.oiled--; break; } } } } },
-  { name: 'a Bulwark turned 1 degree at tick 300', fault: { tamper: (sim) => { if (sim.tick === 300) { const e = sim.enemies.find((q) => q.alive && q.kind === 'bulwark'); if (e) e.face += DEG; } } } },
+  { name: 'a Bulwark turned 1 degree once, in his first plant, slam or rest after tick 200', fault: { tamper: (sim) => { if (sim.tick > 200 && !sim.turned) { const e = sim.enemies.find((q) => q.alive && q.kind === 'bulwark' && q.state !== 'move'); if (e) { e.face += DEG; sim.turned = true; } } } } }, // (P3) in his walk he turns 3 degrees a tick and closes a 1-degree nudge on the next tick
   { name: 'ai stream disturbed once', fault: { tamper: (sim) => { if (sim.tick === 500) sim.rng.ai.next(); } } },
 ]);
 
@@ -1478,6 +1479,45 @@ group('feet', feetCheck, [
   { name: 'feet hold only in the plant', fault: { over: { bulwark: { feet: ['plant'] } } } },
   { name: 'feet hold while he walks too', fault: { over: { bulwark: { feet: ['move', 'plant', 'slam', 'rest'] } } } },
   { name: 'a shove no longer moves him when planted', fault: { patch: (sim) => wrapStep(sim, (s) => { for (const e of s.enemies) if (e.alive && e.kind === 'bulwark' && e.state === 'plant') e.kbT = e.kbN; }) } },
+]);
+
+// 20e. the hound's lock (P3): his aim stops following Bram `lock` ticks before each shot; each lock emits enemy_lock. A Bram who moves after the
+// lock is missed; one who stands still is hit
+function lockRun(f, moveFor) {
+  const K = ref.bailiff, W = sum(K.clips.whistle.holds), sim = mk(f.over, { room: openRoom(), loadout: { hp: 999 } }); if (f.patch) f.patch(sim);
+  const p = sim.player, ei = sim.spawn('bailiff', p.x + 105, p.y), e = sim.enemies[ei]; sim.C.feel.playerHit.knock = 0; // a hit does not shove him off the next shot's line
+  let T0 = -1; const locks = [], shots = [], aims = {}, hit = new Set();
+  for (let k = 0; k < 220 && !(shots.length === 3 && sim.tick > shots[2].tick + 80); k++) {
+    let my = 0; if (T0 > 0 && moveFor >= 0) { const L = T0 + W + K.shots.at[moveFor] - K.lock; if (sim.tick + 1 > L && sim.tick + 1 <= L + 8) my = 1; } // walk 8 ticks from the tick after the contract's lock
+    if (T0 > 0 && moveFor === -2) { if (sim.tick + 1 <= T0 + 8) my = 1; } // walk early in the whistle, then stand
+    p.immune = 0;
+    for (const q of sim.step(I(sim, { ax: 0, ay: 0, my }))) {
+      if (q.type === 'enemy_warn' && q.id === ei && T0 < 0) T0 = q.tick;
+      if (q.type === 'enemy_lock' && q.id === ei) locks.push(q.tick);
+      if (q.type === 'shot' && T0 > 0) shots.push({ tick: q.tick, id: sim.shots[q.id].id, k: q.k });
+      if (q.type === 'shot_end' && q.n === 2) hit.add(sim.shots[q.id].id);
+    }
+    if (T0 > 0) aims[sim.tick] = e.aimA;
+  }
+  return { T0, W, locks, shots: shots.slice(0, 3).map((s) => ({ ...s, hit: hit.has(s.id) })), aims };
+}
+function lockCheck(fault) {
+  const f = fault || {}, K = ref.bailiff, out = [];
+  const st = lockRun(f, -1); need(st.T0 > 0, 'the hound never whistled'); eq(st.shots.length, 3, 'shots');
+  for (let j = 0; j < 3; j++) { const m = lockRun(f, j); eq(m.shots[j].hit, false, `a Bram who moves after lock ${j + 1} is missed by shot ${j + 1}`); } // first: the rule itself, before its events
+  const want = K.shots.at.map((a) => st.T0 + st.W + a - K.lock);
+  eq(st.locks.slice(0, 3).join(), want.join(), `enemy_lock ticks (the whistle began on ${st.T0})`);
+  for (let j = 0; j < 3; j++) { const s = st.shots[j]; eq(s.tick, st.T0 + st.W + K.shots.at[j], `shot ${j + 1} tick`); for (let t = want[j]; t <= s.tick; t++) eq(st.aims[t], st.aims[want[j] - 1], `shot ${j + 1}: the aim on tick ${t} (locked from ${want[j]})`); }
+  eq(st.shots.map((s) => s.hit).join(), 'true,true,true', 'a Bram who stands still is hit by each shot');
+  const early = lockRun(f, -2); eq(early.shots[0].hit, true, 'a Bram who moves before the lock and then stands is hit (the aim followed him)');
+  out.push(`locks at whistle ${st.W - K.lock + 1}, fire ${K.shots.at[1] - K.lock} and ${K.shots.at[2] - K.lock}; stand still: hit 3 of 3; move after each lock: missed`);
+  return out.join('; ');
+}
+group('lock', lockCheck, [
+  { name: 'no lock (eb6a6c9: he tracks to the shot)', fault: { over: { bailiff: { lock: 0 } } } },
+  { name: 'lock 3', fault: { over: { bailiff: { lock: 3 } } } },
+  { name: 'lock 8', fault: { over: { bailiff: { lock: 8 } } } },
+  { name: 'no enemy_lock event', fault: { patch: (sim) => wrapStep(sim, (s, ev) => { for (let i = ev.length - 1; i >= 0; i--) if (ev[i].type === 'enemy_lock') ev.splice(i, 1); }) } },
 ]);
 
 // =====================================================================================================================

@@ -12,7 +12,7 @@ export default {
   keepMin: 90, keepMax: 120, strafe: 0.8, // he circles at this share of his speed while in the band
   crowd: 45, // Bram inside keepMin for this many move ticks in a row: he whistles where he stands (as the Surveyor plants)
   lens: 8, lensNear: 32, // shots start this far along the aim from his chest, and never nearer than lensNear to Bram's chest. [decision] 32, not the Surveyor's 24: his whistle is only 18 ticks, and a Bram rushing him closes 3.8 px a tick on the first shot, so 24 left it 1 tick short of the 24-tick fairness bound
-  lock: 6, // his aim stops following Bram this many ticks before each shot leaves. Not read by the sim until the duel pass wires it
+  lock: 6, // [P3] his aim stops following Bram this many ticks before each shot leaves (the last 6 whistle ticks, fire ticks 9-14 and 23-28); each lock emits enemy_lock. 0 = he tracks to the shot
   shots: { at: [1, 15, 29], speed: 2.2, gold: [2], r: 3, goldR: 4, muzzle: ['muzzleL', 'muzzleR', 'both'] }, // fire ticks of the three shots (the first tick of cels 0, 2, 4); gold: indices of the ball to strike
   vault: { reach: 48, from: 5, to: 15, cd: 30 }, // lands at most reach px away; flies over fire ticks from..to (the spring and clear cels); waits cd move ticks before another
   hurtMin: 12, // [decision] a hit of at least this much while he walks folds him over (hurt)

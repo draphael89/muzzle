@@ -231,7 +231,11 @@ function bailiff(sim, i, e) {
   }
   if (e.state === 'whistle' || e.state === 'fire') {
     if (onScreen(sim, ex, ey)) e.teleSeen++;
-    e.aimA = datan2(py - ey, px - ex); e.face = e.aimA; e.facing = facing8(e.face);
+    // his aim follows Bram, except from `lock` ticks before each shot to the shot: whistle and fire run on one clock c (fire tick t is c = whistle + t)
+    const W = clipLen(K, 'whistle'), c = e.state === 'whistle' ? e.t : W + e.t; let lockAt = -1;
+    if (K.lock > 0) for (let j = 0; j < K.shots.at.length; j++) { const at = W + K.shots.at[j]; if (c >= at - K.lock && c <= at) { lockAt = at - K.lock; break; } }
+    if (lockAt < 0) { e.aimA = datan2(py - ey, px - ex); e.aimX = px; e.aimY = py; e.face = e.aimA; e.facing = facing8(e.face); e.locked = false; }
+    else if (c === lockAt) { e.locked = true; e.lockTick = sim.tick; emit(sim, 'enemy_lock', e.aimX, e.aimY, e.aimA, 0, 0, 0, i); }
     if (e.state === 'whistle') { setAnim(e.anim, 'whistle', e.t); if (e.t >= clipLen(K, 'whistle')) setState(sim, i, e, 'fire'); return; }
     const S = K.shots;
     for (let j = 0; j < S.at.length; j++) if (e.t === S.at[j]) { // aimed where Bram is now; never started nearer than lensNear to his chest
