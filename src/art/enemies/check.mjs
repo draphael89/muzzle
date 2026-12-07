@@ -27,7 +27,7 @@
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { lint } from '../buf.js';
+import { Buf, lint } from '../buf.js';
 import { R, RAMP_LCH, rgb, toOklab } from '../palette.js';
 import { flatten, groundLoss } from '../tools/sheet.mjs';
 
@@ -285,14 +285,16 @@ function internGates(M) {
   function internLowest(b) { let lo = -99; ipx(b, (x, y, p) => { if (p !== 1) lo = Math.max(lo, y); }); return lo; }
   /** the death's last cel (or the named clip's, for the planted fault): '' when it holds */
   function internDeath(M, f, clip = 'die') {
-    const box = (b, keep) => { const q = [1e9, -1e9, 1e9, -1e9]; ipx(b, (x, y, p) => { if (!keep(p)) return; q[0] = Math.min(q[0], x); q[1] = Math.max(q[1], x); q[2] = Math.min(q[2], y); q[3] = Math.max(q[3], y); }); return { w: q[1] - q[0] + 1, h: q[3] - q[2] + 1 }; };
+    const box = (b, keep) => { const q = [1e9, -1e9, 1e9, -1e9]; ipx(b, (x, y, p) => { if (!keep(p)) return; q[0] = Math.min(q[0], x); q[1] = Math.max(q[1], x); q[2] = Math.min(q[2], y); q[3] = Math.max(q[3], y); }); return { w: q[1] - q[0] + 1, h: q[3] - q[2] + 1, q }; };
     const last = flatten(M.frame(clip, M.clips[clip].cels.length - 1, f)), stand = flatten(M.frame('idle', 0, f));
     const body = (p) => p !== 1 && !itank(p) && p !== 11, d = box(last, body), s = box(stand, (p) => p !== 1);
     if (d.w < 14) return `the body is ${d.w} px long`;
     if (d.h >= s.h || d.h >= d.w) return `not lower and flatter (${d.w}x${d.h}, stood ${s.h} high)`;
     const half = [[0, 0, 0], [0, 0, 0]]; ipx(last, (x, y, p) => { if (itank(p)) { const h = half[x < 0 ? 0 : 1]; h[0] += x; h[1] += y; h[2]++; } });
     if (half.some((h) => !h[2])) return 'a half of the tin is missing';
-    const far = half.map((h) => Math.hypot(h[0] / h[2], h[1] / h[2])); if (far.some((r) => r > 12)) return `a half lies ${far.map((r) => r.toFixed(1)).join(' / ')} px from the anchor`;
+    // beside him: each half's centre within 9 px of the ends of his body, and within 6 px of the ground he lies on (not flung away)
+    const off = half.map((h) => { const x = h[0] / h[2], y = h[1] / h[2]; return Math.max(d.q[0] - x, x - d.q[1], 0) + Math.max(Math.abs(y - d.q[3]) - 6, 0); });
+    if (off.some((r) => r > 9)) return `a half lies ${off.map((r) => r.toFixed(1)).join(' / ')} px past the reach beside him`;
     return '';
   }
   /** a pose change of exactly 1 px in a resting clip: a part whose pixels keep their shape from one cel to the next but slide by 1 px
@@ -328,8 +330,8 @@ function internGates(M) {
   for (let f = 0; f < 8; f++) { const s = M.sockets('whistle', 2, f); if (!s.valve || !s.drip || !s.head || !s.feet.length) fail(`intern facing ${f}: a socket is missing`); }
   // round 2 (the outside read: tank as a hat from the front, a pot from behind, the death a smear). Part ids from intern/kit.js P.
   //   gap: in S and SE no tank pixel touches the head (a 1 px dark seam between them); back: in N the tin is no wider than his back + 2;
-  //   death: the last cel is a body at least 14 px long, lower and flatter than he stood, with both halves of the tin within 12 px of the
-  //   anchor; run: in S, SE and E a cel has his lowest pixel (tail aside) 2+ px off the ground; rest: idle and stun change no part's
+  //   death: the last cel is a body at least 14 px long, lower and flatter than he stood, with both halves of the tin beside him (each
+  //   centre within 9 px of his body's ends, and within 6 px of the ground he lies on; a half flung 16 px out is planted); run: in S, SE and E a cel has his lowest pixel (tail aside) 2+ px off the ground; rest: idle and stun change no part's
   //   place by exactly 1 px.
   for (const f of [0, 1]) if (internGap(flatten(M.frame('idle', 0, f)))) fail(`intern idle facing ${f}: the tank touches the head`);
   { const w = internBack(flatten(M.frame('idle', 0, 4))).tank, back = internBack(flatten(M.frame('idle', 0, 0))).torso; /* the S torso under its apron (parts 6 and 7) */ if (w > back + 2) fail(`intern N: the tin is ${w} px wide, his back (the S torso) ${back}`); }
@@ -342,6 +344,12 @@ function internGates(M) {
   { const b = flatten(M.frame('idle', 0, 2)).clone(), i = b.ramp.findIndex((r) => r); b.ramp[i] = R.danger; b.step[i] = 4; if (!colourGates(b).out.length) fail('intern: planted danger pixel not caught'); }
   { const b = flatten(M.frame('idle', 0, 0)).clone(); for (let i = 0; i < b.part.length; i++) if (b.part[i] === 11) b.part[i] = 8; if (!internGap(b)) fail('intern: planted tank touching the head not caught'); }
   if (internDeath(M, 0, 'idle')) {} else fail('intern: planted standing death not caught');
+  { // planted: the half on his right flung 16 px further out along the ground
+    const n = M.clips.die.cels.length - 1, fling = { ...M, frame: (c, i, f) => { const b = flatten(M.frame(c, i, f)); if (c !== 'die' || i !== n) return [b];
+      const o = new Buf(b.w + 32, b.h, b.ox + 16, b.oy); o.blit(b, o.ox, o.oy); for (let y = 0; y < b.h; y++) for (let x = b.w - 1; x >= 0; x--) { const k = y * b.w + x;
+        if (!b.ramp[k] || !itank(b.part[k]) || x - b.ox < 0) continue; const s = y * o.w + x + 16, d = s + 16; for (const q of ['ramp', 'step', 'n', 'z', 'em', 'part']) { o[q][d] = o[q][s]; } o.ramp[s] = 0; }
+      return [o]; } };
+    if (!internDeath(fling, 0)) fail('intern: planted flung half not caught'); }
   if (internLowest(flatten(M.frame('idle', 0, 0))) <= -3) fail('intern: planted grounded run not caught');
   console.log(`intern: worst colours ${worst.cols}; lone px: standing idle ${idleOrphan} %, posed cels ${worst.orphanStand} %, die ${worst.orphan} %; spurs ${worst.spur} %;`
     + ` brass ${(100 * worst.brass).toFixed(1)} %; fade-into-ground worst ${worst.loss} % (${worst.lossAt}); danger only in: ${[...dangerCels].join(' ')}; tank px per whistle cel (S) ${px[0].join('/')}`);
