@@ -239,3 +239,62 @@ An outside art director read twelve gate frames blind. Their complaint about the
 - The grain is nine blade shapes. At 3x a patient eye could find repeats, though they are mirrored and scattered in drifts.
 - The mask tiles at 256 px. Under the uniform full cover near the trunk a period could in principle be found. I could not find it in the four frames, but I am the only one who has looked.
 - The farsick floor painters were skimmed only (`src/art/hither/lot.js` tufts), not studied.
+
+## Round 4: the Timberline's ground and the Hollow under threat (2026-12-07)
+
+### Part 1: the Timberline (commits e988f01, 08ef9d7, e59bf2b)
+
+- The stump faces are now each their own: fresh, weathered, split and rotten, each with a lumpy outline. Old stumps were added, and fewer of them carry chalk marks.
+- Grass clumps are green or straw, each with its own ramp, lean, spikes and raggedness. Tussocks and felling litter cover the open ground; the pale drifts were removed.
+- Ground:
+  - The trodden earth has its own plan code.
+  - Logs leave scrapes with a ragged half-width.
+  - The rut beds are painted as continuous strokes.
+- Puddles: each has its own shape (blunt or drawn-out ends, necks, lying to one bank). The water is brown, with sky only near the far bank.
+- Stakes are paced by hand with a slack string. Each has its own height, lean, tie and ribbon length. Some ribbons are faded and some are lost.
+- Reads: 0 passes of 4. Every reader named the landmarks, told the story and found the way on, and every reader named something as machine-made. Read 4 named puddles like stamped dashes, stumps like stamped rings, generated shrubs and flat ground.
+
+### Part 2: the Hollow (commits 8baf92f, 85297c4)
+
+- **Barricade.** `barricadeStates(seed, w)` in `props.js` returns `{ shut, torn, open }`. All three are 72x38, anchored at 36,35. The Hollow's barricade sprite carries them as `states`; its `buf` is `states.shut`. To switch, set `sprite.buf = sprite.states.torn` (or `.open`).
+- **Scrap.** `noticeScrap()` in `props.js` is 12x14 and anchored at its centre (6,7), with a ragged bottom edge. It is made for Bram to hold or drop.
+- **Survey and marks.** In `hollow-threat.js`:
+  - `features.survey` holds six stakes on a dead-straight line from the barricade to the oak's roots, joined by a slack cord. `surveyLine(f)` in `hollow.js` gives the stake points.
+  - A hand-drawn chalk X and a weathered notice are on the trunk.
+  - A cut sapling lies on the survey line.
+- **Home.** In `hollow-threat.js`: a round door, a woodpile, a washing line and a kettle. Each stake and the woodpile is a LOW tile.
+- **Reads.** 0 passes in 2. Both readers said unprompted that the tree had been surveyed and marked, read 2 adding "for felling". Both named the tall-grass patch (a box of identical dashes), the turf tufts (one stamp) and the hard shade shapes. The third read was not spent: after a failed read 2, it could not close the room.
+
+### Checks added (each with its plant)
+
+| Check | What it tests | Plant |
+|---|---|---|
+| 18 | no staircase of 16 px or more on a floor-tone edge (the old floor measured 26-38 px) | `stair-edge` |
+| 19 | no alike stumps within 80 px | `alike-stumps` |
+| 20 | lane width p90/p10 at least 1.4 | `even-lane` |
+| 21 | the barricade's states share anchor and size, and each pair differs by at least 60 px | `torn-is-shut` |
+| 22 | notices and chalk under Bram's white | `white-notice` |
+| 23 | stakes within 1.5 px of the survey line, and the last stake within 6 px of the roots | `stake-off-line` |
+| 24 | the new props stay off the lane mouth, the dummy, the pitcher and the hearth | `stake-in-lane-mouth` |
+| 25 | the states and the scrap: no reserved ramp, lone pixels under 4% | `gold-on-open` |
+
+### Lessons
+
+- A reader asked "does anything look machine-made" will find the most regular thing in the frame, whatever it is. Fixing the thing they named moves the eye to the next one.
+- Both rooms failed on inherited surfaces more than on new pieces:
+  - the tall-grass patch's 1-px dash hatching;
+  - the single tuft stamp;
+  - the soft noise-threshold value bands;
+  - the renderer's hard sprite shadows from the campfire.
+- Most of those need a new technique, not tuning:
+  - clumped blades with a dark core;
+  - a family of tuft shapes;
+  - value bands that follow a cause, such as wear, water or shade.
+- Keep story marks out from under the title card: it covers world x 212-345, y 88-115 of the Hollow's first frame, and the X sits just above it, small.
+
+### Still weak (honest)
+
+- The Hollow's tall-grass patch still reads as a box of dashes. Its outline is set by 8 px GRASS cells, and those are gameplay.
+- The shade wedges from the campfire are the renderer's sprite shadows, outside env.
+- The light and dark turf bands have no visible cause.
+- The X and the notice are small, and the title sits right below them.
