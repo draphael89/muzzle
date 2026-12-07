@@ -32,23 +32,35 @@ export function stump(seed, st) {
     }
     // the face: fresh-sawn, pale, rings round a darker heart, a bark rim lit on its far (north-west) edge
     const fcy = fy - top;
+    // each tree grew its own way: the heart off centre, its own count of rings, some faces weathered grey, some torn where the hinge broke
+    const cu = (r() - 0.5) * 0.45, cv = (r() - 0.5) * 0.45, rings = st.big ? 9 : 3.2 + r() * 2.8, kind = st.big ? 'clean' : r() < 0.28 ? 'torn' : r() < 0.35 ? 'old' : 'clean';
+    const [lo, hi] = kind === 'old' ? [4, 5] : [5, 6];
     for (let y = fcy - ry; y <= fcy + ry; y++) for (let x = cx - R0; x <= cx + R0; x++) {
       const u = (x + 0.5 - cx) / R0, v = (y + 0.5 - fcy) / (ry + 0.3), d = Math.sqrt(u * u + v * v); if (d > 1) continue;
       let rp = 'wood', s;
       if (d > 0.84) { rp = 'bark'; s = u + v < -0.5 ? 5 : 3; }
-      else { const ring = Math.floor(d * (st.big ? 9 : 4.5) + (hash(Math.round(u * 6), Math.round(v * 6), st.n) < 0.12 ? 1 : 0)); s = ring % 2 ? 5 : 6; if (d < 0.14) s = 4; }
+      else { const dh = Math.sqrt((u - cu) ** 2 + (v - cv) ** 2); const ring = Math.floor(dh * rings + (hash(Math.round(u * 6), Math.round(v * 6), st.n) < 0.12 ? 1 : 0)); s = ring % 2 ? lo : hi; if (dh < 0.14) s = lo - 1; }
       b.set(rp, s, { n: N_UP, z: top, em: 0, part: PART.PROP }).px(x, y);
     }
     if (st.big) { // the felling cut: the face steps down along a hinge line toward the viewer, a dark strip of the back cut
       for (let x = cx - R0 + 3; x <= cx + R0 - 3; x++) { const y = fcy + Math.round(ry * 0.35) + ((x * 7) % 11 === 0 ? 1 : 0); b.set('wood', 3, { n: N_SOUTH, z: top, em: 0, part: PART.PROP }).px(x, y); }
-    } else if (R0 >= 8) for (let k = 1; k < R0 - 2; k++) b.set('wood', 4, { n: N_UP, z: top, em: 0, part: PART.PROP }).px(cx + Math.round(k * 0.7), fcy + Math.round(k * 0.3)); // a radial check
+    } else if (R0 >= 7 && r() < 0.5) { const a = r() * 6.283; for (let k = 1; k < R0 - 2; k++) b.set('wood', 3, { n: N_UP, z: top, em: 0, part: PART.PROP }).px(cx + Math.round(dcos(a) * k), fcy + Math.round(dsin(a) * k * 0.55)).px(cx + Math.round(dcos(a) * k) + 1, fcy + Math.round(dsin(a) * k * 0.55)); } // a drying check across the face
+    if (kind === 'torn') { // the holdback: splinters left standing along the hinge where the tree tore away
+      const x0 = cx - Math.round(R0 * (0.3 + r() * 0.3)), x1 = cx + Math.round(R0 * (0.2 + r() * 0.3));
+      for (let x = x0; x <= x1; x++) { const hh = 2 + Math.floor(hash(x, st.x, st.y) * 3); for (let k = 1; k <= hh; k++) b.set('wood', k === hh ? 6 : x < cx ? 5 : 3, { n: k === hh ? N_UP : N_SOUTH, z: top + k, em: 0, part: PART.PROP }).px(x, fcy - k); }
+    }
     despeckle(b); // lone ring and bark pixels go to their neighbours' tone before the chalk goes on
     // the chalk number on the side, a little off centre, mist 6 on the dark bark
-    if (st.n) {
+    //   written by a hand in a hurry: the digits climb to the right, the second one a pixel off its line, some underscored; the
+    //   smallest stumps get only a tick (the tally counts them, the number is in the book)
+    if (st.n && R0 >= 7) {
       const ds = String(st.n).split('').map((c) => DIGITS[c]), wds = ds.map((d) => d[0].length), tw = wds.reduce((a, v) => a + v, 0) + ds.length - 1;
-      let x0 = cx - (tw >> 1) - 1 + (st.n % 3) - 1; const y0 = fy - top + ry + 1 + Math.max(0, ((top - 5) >> 1));
-      for (let k = 0; k < ds.length; k++) { const d = ds[k]; for (let j = 0; j < d.length; j++) for (let q = 0; q < d[j].length; q++) if (d[j][q] === '#') b.set('mist', 6, { n: N_SOUTH, z: top - (y0 + j - (fy - top + ry)), em: 0, part: PART.PAPER }).px(x0 + q, y0 + j + (k % 2 && st.n % 2 ? 0 : 0)); x0 += wds[k] + 1; }
-    }
+      let x0 = cx - (tw >> 1) - 2 + r.int(0, 3); const y0 = fy - top + ry + 1 + Math.max(0, ((top - 5) >> 1)), climb = r() < 0.6 ? -1 : 0, under = r() < 0.4;
+      const ch = (x, y) => b.set('mist', 6, { n: N_SOUTH, z: Math.max(1, fy + ry - y - ry), em: 0, part: PART.PAPER }).px(x, y);
+      const xs = x0;
+      for (let k = 0; k < ds.length; k++) { const d = ds[k], oy = k * climb + (k === 1 && st.n % 3 === 0 ? 1 : 0); for (let j = 0; j < d.length; j++) for (let q = 0; q < d[j].length; q++) if (d[j][q] === '#') ch(x0 + q, y0 + j + oy); x0 += wds[k] + 1; }
+      if (under) for (let x = xs - 1; x < x0; x++) ch(x, y0 + 6 + (ds.length - 1) * climb + (x > (xs + x0) / 2 ? climb : 0));
+    } else if (st.n) { const tx = cx - 1 + r.int(-1, 1), ty = fy - top + ry + 2 + ((top - 3) >> 1); for (let k = 0; k < 3; k++) b.set('mist', 6, { n: N_SOUTH, z: 2, em: 0, part: PART.PAPER }).px(tx + k, ty + (k < 1 ? 0 : 1 - k + 1)).px(tx + k, ty + 1 + (k < 1 ? 0 : 1 - k + 1)); }
     return b;
   });
 }

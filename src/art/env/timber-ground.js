@@ -48,9 +48,11 @@ export function paintCutover(ctx) {
       const onTrack = segPolyDist(crownLine, x, y) < 22, onLane = segPolyDist(laneLine, x, y) < 30;
       const crown = onTrack ? segPolyDist(crownLine, x, y) : onLane ? segPolyDist(laneLine, x, y) : 99;
       if (crown < 3 + vnoise(x / 10, y / 10, sm + 3) * 4) st = 5;
-      if (onTrack && rutD(x, y) < 2.6 + vnoise(x / 8, y / 8, sm + 4) * 0.8) st = 3; // the wheels' cut
-      if (e < 2.2 || wet[i] < 2.5) st = Math.min(st, 3);
+      const rd = onTrack ? rutD(x, y) : 99;
+      if (rd < 2.6 + vnoise(x / 8, y / 8, sm + 4) * 0.8) st = rd < 1.3 + vnoise(x / 5, y / 5, sm + 6) * 0.9 ? 2 : 3; // the wheels' cut, darkest in its bed
+      if ((e < 1.6 && vnoise(x / 7, y / 7, sm + 8) < 0.62) || wet[i] < 2.5) st = Math.min(st, 3); // the wet edge, broken where grass was trodden in
       if (m.paths[i] && !m.lane[i] && !m.ruts[i]) st = e < 2.2 ? 5 : 6; // a footpath is trodden grass worn to the earth, paler than the cart track
+      if (edgeD[i] < 4 && (m.lane[i] || m.ruts[i]) && !m.paths[i] && !m.pit[i] && wet[i] > 3 && vnoise(x / 9, y / 6, sm + 9) > 0.64) { floor.set('sedge', plan[i] === 6 ? 5 : plan[i], FL()).px(x, y); continue; } // dead grass creeping in over the verge in tongues
       floor.set('mire', st, FL(PART.DIRT));
     } else floor.set('sedge', plan[i], FL());
     floor.px(x, y);
@@ -61,9 +63,15 @@ export function paintCutover(ctx) {
     floor.set(d < 1.5 ? 'mire' : 'mist', d < 1.5 ? 2 : d < 3.5 ? 5 : 4, FL(PART.WATER)).px(x, y);
   }
   // glints: one short pale streak per puddle, along its length
-  for (const [px, py, rx] of F.puddles) { const l = Math.max(2, Math.round(rx * 0.5)), x0 = Math.round(px - rx * 0.4); for (let q = 0; q < l; q++) if (m.water[(py - 1) * w + x0 + q] && distIn(m.water, w, h, x0 + q, py - 1) >= 2) floor.set('mist', 6, FL(PART.WATER)).px(x0 + q, py - 1); }
+  for (const [px, py, rx] of F.puddles) { const l = Math.max(2, Math.round(rx * 0.35)), x0 = Math.round(px - rx * 0.3 + (px % 5) - 2); for (let q = 0; q < l; q++) if (m.water[(py - 1) * w + x0 + q] && distIn(m.water, w, h, x0 + q, py - 1) >= 2) floor.set('mist', 6, FL(PART.WATER)).px(x0 + q, py - 1); }
   // the wet rim on the land: one px of dark mud round every puddle
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (m.water[i] || m.wall[i]) continue; if (m.water[i - 1] || m.water[i + 1] || m.water[i - w] || m.water[i + w]) floor.set('mire', 3, FL(PART.SHORE)).px(x, y); }
+  // stones the wheels turned up: a few, in pairs of pixels, lit on top, a dark crumb under; never in water or the pit
+  for (let gy = 6; gy < h - 4; gy += 11) for (let gx = 4; gx < w - 4; gx += 13) {
+    const x = gx + Math.floor(hash(gx, gy, sm + 20) * 9), y = gy + Math.floor(hash(gy, gx, sm + 21) * 7), i = y * w + x;
+    if (!(m.lane[i] || m.ruts[i]) || hash(x, y, sm + 22) > 0.2 || wet[i] < 3 || edgeD[i] < 3 || m.pit[i]) continue; const wd = hash(x, y, sm + 23) < 0.4 ? 3 : 2;
+    for (let q = 0; q < wd; q++) { floor.set('stone', 5, FL(PART.STONE)).px(x + q, y); floor.set('stone', 3, FL(PART.STONE)).px(x + q, y + 1); floor.set('mire', 2, FL(PART.DIRT)).px(x + q + 1, y + 2); }
+  }
   lyingGrain(ctx);
 }
 

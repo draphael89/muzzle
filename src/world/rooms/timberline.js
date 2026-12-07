@@ -21,6 +21,9 @@ import { makeRoom, fillTiles, SOLID, MAT, TILE, CELL } from '../room.js';
 import { curve, wander, band, fillPoly, fillDisc, inPoly, coverage } from './shapes.js';
 import { rnd } from '../../core/rng.js';
 
+/** smooth value noise from the room's hash, for ragged shores */
+const vn = (x, y, s) => { const X = Math.floor(x), Y = Math.floor(y), f = (t) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), a = rnd(s, X, Y), b = rnd(s, X + 1, Y), c = rnd(s, X, Y + 1), d = rnd(s, X + 1, Y + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+
 const P = (pts) => pts.map(([x, y]) => [x, y]);
 
 export const FEATURES = Object.freeze({
@@ -54,7 +57,7 @@ export const FEATURES = Object.freeze({
     { line: P([[306, 292], [340, 300], [378, 304]]), widths: [12, 10, 14] },
     { line: P([[430, 282], [448, 230], [468, 176], [480, 152]]), widths: [12, 9, 9, 12] },
   ],
-  puddles: [[422, 282, 15, 5], [487, 230, 11, 4], [551, 202, 15, 4], [394, 314, 9, 3], [604, 184, 10, 3]], // x, y, rx, ry: rain standing in the ruts
+  puddles: [[424, 283, 17, 6, 2.5, 0.45], [489, 231, 7, 3, 0.6], [548, 203, 14, 4, 2.2], [395, 315, 6, 4, 3.2], [606, 185, 9, 3, 1.2]], // x, y, rx, ry, spill: rain in the ruts, one broad pool across both, one sliver, each its own
   grass: [
     P([[252, 168], [282, 160], [302, 170], [306, 186], [292, 198], [270, 206], [250, 198], [244, 182]]), // round the standing tree's west foot
     P([[504, 252], [530, 244], [562, 250], [580, 266], [572, 288], [546, 294], [518, 288], [500, 272]]), // among the stumps, south of the ruts
@@ -139,10 +142,10 @@ export function masks(room) {
   const lane = fillPoly(M(), w, h, o.lane); fillPoly(lane, w, h, o.landing);
   const ruts = fillPoly(M(), w, h, o.ruts), paths = M(); for (const p of o.paths) fillPoly(paths, w, h, p);
   const water = M(), [tA, tB] = rutTracks(f), tr = [...tA, ...tB];
-  for (const [px, py, rx, ry] of f.puddles) for (let y = Math.floor(py - ry - 6); y <= py + ry + 6; y++) for (let x = Math.floor(px - rx - 6); x <= px + rx + 6; x++) {
+  for (const [px, py, rx, ry, spill = 1.5, core = 0] of f.puddles) for (let y = Math.floor(py - ry - 6); y <= py + ry + 6; y++) for (let x = Math.floor(px - rx - 6); x <= px + rx + 6; x++) {
     if (x < 0 || y < 0 || x >= w || y >= h) continue; const e = ((x - px) / (rx + 4)) ** 2 + ((y - py) / (ry + 5)) ** 2; if (e > 1) continue;
     let d = 1e9; for (const [tx, ty] of tr) { const q = (tx - x - 0.5) ** 2 + (ty - y - 0.5) ** 2; if (q < d) d = q; }
-    if (Math.sqrt(d) < 1.2 + 2.6 * (1 - e)) water[y * w + x] = 1; // rain lies in the wheel cuts, wider where the ground dips
+    if (Math.sqrt(d) < 1 + (1.8 + spill) * (1 - e) + (vn(x / 3, y / 3, px) - 0.5) * 1.8 || e + (vn(x / 4, y / 3, py) - 0.5) * 0.3 < core) water[y * w + x] = 1; // rain lies in the wheel cuts, wider where the ground dips, its shore ragged
   }
   const grass = M(); for (const g of o.grass) fillPoly(grass, w, h, g);
   const yard = fillPoly(M(), w, h, f.yard);
