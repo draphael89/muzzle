@@ -47,7 +47,7 @@ export const vault = [
 // rest: 0 the right pistol raised to his muzzle, blowing the smoke off it; 1 the head turned to his left, glancing for the next hedge,
 // the pistol dropped back to his hip, the ears swinging.
 export const rest = [
-  { head2: 'puff', armsFront: true, arms: [{ el: [-8, -25], wr: [-3, -27], gun: [0, -1] }, null], ear: [[0, 0, -1, 1]], tail: 1 },
+  { head2: 'puff', armsFront: true, arms: [{ el: [-9, -23], wr: [-7, -25], gun: [1, -2] }, null], ear: [[0, 0, -1, 1]], tail: 1 },
   { head2: 'SE', ear: [[1, 0, 2, 1]], hem: [[1, 0], [1, 0]], tail: -2 },
 ];
 // hurt (from the front): 0 the flash, thrown 2 px back off the blow, the arms flung up; 1 folded over the hit, head down, the ears flung

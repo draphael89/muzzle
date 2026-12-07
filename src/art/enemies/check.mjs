@@ -57,7 +57,7 @@ export function bailiffGates(M) {
     let gold = 0; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.gold) gold++;
     if (gold) cg.out.push(`gold ${gold} px`);
     if (cg.out.length) fails.push(`bailiff ${c}:${i}:${f}: ${cg.out.join(', ')}`);
-    if (cg.danger) danger.add(`${c}:${i}:${f}`);
+    if (cg.danger) { danger.add(`${c}:${i}:${f}`); let off = 0; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.danger && b.part[j] !== 34) off++; if (off) fails.push(`bailiff ${c}:${i}:${f}: ${off} danger px off the whistle`); }
     if (L.colours > 16) fails.push(`bailiff ${c}:${i}:${f}: ${L.colours} colours`);
     const o = bodyOrphan(b), standing = c === 'idle' || c === 'walk';
     if (standing) st.orphanStand = Math.max(st.orphanStand, o); else if (c !== 'die') st.orphanPosed = Math.max(st.orphanPosed, o);
@@ -110,6 +110,7 @@ export function bailiffGates(M) {
   trips(wrap(paint((b, c) => { if (c === 'stun') { b.ramp[firstPx(b)] = R.fawn; b.step[firstPx(b)] = 7; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.fawn && b.step[j] === 6) b.step[j] = 7; b.ramp[firstPx(b)] = R.blaze; } })), 'white / too light');
   trips(wrap(paint((b, c) => { if (c === 'walk') for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j]) b.ramp[j] = R.brass; })), 'brass flood');
   trips(wrap((c, i, f) => (c === 'whistle' ? B.frame('idle', 0, f) : B.frame(c, i, f))), 'whistle with no hot whistle');
+  trips(wrap(paint((b, c, i) => { if (c === 'whistle' && i === 2) { const j = firstPx(b); b.ramp[j] = R.danger; b.step[j] = 5; b.part[j] = 9; } })), 'danger on the coat in a whistle cel');
   trips(wrap((c, i, f) => (c === 'hurt' && i === 0 ? B.frame('idle', 0, f) : B.frame(c, i, f))), 'hurt with no flash');
   trips(wrap((c, i, f) => (c === 'die' ? B.frame('idle', 0, f) : B.frame(c, i, f))), 'death that ends standing');
   trips({ ...B, shadow: (c, i, f) => { const s = B.shadow(c, i, f); if (c !== 'vault' || i !== 2) return s; const o = s.clone(); o.ramp.fill(0); o.rect(o.ox - 6, o.oy - 12, 12, 3); return o; } }, 'shadow lifted with him');

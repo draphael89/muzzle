@@ -17,7 +17,7 @@ export const K = makeKit({
     B: ['brass', 5, 'u'], b: ['brass', 3, 'f'], W: ['brass', 5, 'u'], w: ['brass', 3, 'f'],
     // patina: the armband and the back-belt tab
     A: ['patina', 6, 'u'], a: ['patina', 4, 'f'],
-    // iron: the pistols' barrels and locks (the grip is hide 2)
+    // iron: the pistols' barrels and locks (the grip is the ear shade, hide 1)
     I: ['iron', 7, 'u'], i: ['iron', 5, 'r'],
     // the hot whistle (the tell), reached only by swap: one tone, so the tell stays inside 16 colours
     X: ['danger', 5, 'f'],

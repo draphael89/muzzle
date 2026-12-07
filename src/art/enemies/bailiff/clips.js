@@ -67,9 +67,9 @@ export function moved(view, b, o = {}) {
 // ---- idle: weight on one hip, the ears lift and drop, a pistol twirls once. c0 easy; c1 the ears lift (head up 1) and the pistol
 // starts to turn; c2 the chest sinks 1, the ears drop past rest, the pistol is upside down; c3 the pistol back level, the ears settle a
 // cel late, the tail swings the other way. The hem sways on the slouching hip a cel behind the chest.
-const IDLE = { body: [0, 0, 1, 0], head: [0, -1, 0, 0], ear: [[0, 0, 0, 0], [0, -1, 0, -2], [0, 1, 0, 2], [0, 1, 0, 1]], tail: [0, 2, 0, -2], hem: [0, 0, 1, 1] };
+const IDLE = { body: [0, 0, 1, 0], head: [0, -1, 0, 0], ear: [[0, 0, 0, 0], [0, -1, 0, -2], [0, 1, 0, 2], [0, 1, 0, 1]], tail: [0, 2, 0, -2], hem: [0, 2, 2, 0] };
 const idle = (v, b) => IDLE.body.map((y, i) => {
-  const p = moved(v, b, { body: [0, y], head: [0, IDLE.head[i]], ear: [IDLE.ear[i]], tail: IDLE.tail[i], hem: [[IDLE.hem[i], 0], [IDLE.hem[i] * 2, 0]] });
+  const p = moved(v, b, { body: [0, y], head: [0, IDLE.head[i]], ear: [IDLE.ear[i]], tail: IDLE.tail[i], hem: [[IDLE.hem[i], 0], [IDLE.hem[i], 0]] });
   const tw = V[v].TWIRL && V[v].TWIRL[i]; if (tw) { const k = p.arms.findIndex((a) => a.side === 'L'); p.arms[k] = { ...p.arms[k], ...tw, sh: p.arms[k].sh }; }
   return p;
 });
@@ -95,8 +95,8 @@ const walk = (v, b) => BOB.map((y, i) => {
 
 // ---- stun: swaying 2 px side to side, the head lolling the other way, the pistols hanging muzzle-down, the ears swinging late.
 const stun = (v, b) => [1, -1].map((sx, i) => {
-  const ax = v === 'E' ? [1, 0] : [2, 0], p = moved(v, b, { body: [sx * ax[0] / 2 * 2, 1], head: [-sx, 1], ear: [[sx * 2, 1, sx * 3, 2]], tail: sx * 2, hem: [[-sx * 2, 0], [-sx * 2, 0]] });
-  p.arms = p.arms.map((a) => ({ ...a, el: [a.el[0], a.el[1] + 1], wr: [a.wr[0] + (a.wr[0] > a.sh[0] ? -1 : 1) * (a.far ? 0 : 0), a.wr[1] + 2], gun: [0, 1] }));
+  const p = moved(v, b, { body: [sx * 2, 1], head: [-sx, 1], ear: [[sx * 2, 1, sx * 3, 2]], tail: sx * 2, hem: [[-sx * 2, 0], [-sx * 2, 0]] });
+  p.arms = p.arms.map((a) => ({ ...a, el: [a.el[0], a.el[1] + 1], wr: [a.wr[0], a.wr[1] + 2], gun: [0, 1] }));
   return p;
 });
 

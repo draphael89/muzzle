@@ -1,6 +1,8 @@
 // The Cinder Bailiff: module interface (id, clips, frame, sockets, shadow, kit). Facings 0..7 = S SE E NE N NW W SW; 5..7 mirror 3..1.
-// hold is in sim TICKS. The west side is the east side mirrored: the pistols change paws on screen, so the socket names swap with it
-// (muzzleL is always the pistol in his left paw).
+// hold is in sim TICKS. The west side is the east side mirrored, pistols and all. The socket names do NOT swap on facings 5..7: muzzleL is
+// the pistol drawn in the east-side frame's left paw, mirrored with the drawing, so on fire 0 muzzleL is the pistol that is drawn
+// extended in all eight facings (in the mirror it sits in what would be his right paw: accepted, as the armband changing arms is).
+// While he lies dead (die 2..5) there are no pistols: muzzleL and muzzleR are null and tip falls back to the head.
 import { K } from './kit.js';
 import { Buf } from '../../buf.js';
 import { drawBody } from './figure.js';
@@ -28,7 +30,7 @@ function get(clip, cel, facing) {
   const firing = clip === 'fire' && cel < 2 ? mL : mR;
   const sockets = {
     muzzleL: mL, muzzleR: mR, whistle: p.whistle ? fx(p.whistle.at) : fx([p.head[0], p.head[1] - 2]),
-    head: fx(hd), feet: p.legs.map((l) => fx(l.foot)), tip: firing || mL,
+    head: fx(hd), feet: p.legs.map((l) => fx(l.foot)), tip: firing || mL || fx(hd),
   };
   const out = { layers: [mirror ? b.mirror() : b], sockets, p };
   cache.set(key, out); return out;

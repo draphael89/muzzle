@@ -40,7 +40,7 @@ export const vault = [
   { body: [1, 4], feet: [[1, 0], [0, 0]], ear: [[1, 2, 1, 4]], arms: [{ el: [8, -18], wr: [9, -15], gun: [2, 1] }, { el: [-7, -18], wr: [-7, -14], gun: [-1, 2] }], hem: [[-2, -2], [2, -2]], tail: -1 },
 ];
 export const rest = [
-  { head2: 'puff', armsFront: true, arms: [null, { el: [-7, -25], wr: [-1, -27], gun: [0, -1] }], ear: [[0, 0, -1, 1]], tail: 1 },
+  { head2: 'puff', armsFront: true, arms: [null, { el: [-8, -23], wr: [-5, -25], gun: [1, -2] }], ear: [[0, 0, -1, 1]], tail: 1 },
   { head2: 'S', ear: [[1, 0, 2, 1]], hem: [[1, 0], [1, 0]], tail: -2 },
 ];
 export const hurt = [
