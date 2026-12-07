@@ -75,3 +75,20 @@ was the method, not the drawing. The second pass types a whole pose per cel per 
 - The game scene (`src/play/game.js`) is not registered with the shell: `src/shell/app.js` still boots the lab.
 - `src/render/pack.js` does not read `buf.cls` yet; `src/shell/draw.js` does not forward the canopy or call the effects.
 - `src/fx` and `src/audio` are not connected.
+
+## The juice pass (2026-12-06): rulings
+
+- **`danger` is hostile shots and attack warnings, nothing else.** The hurt ring and shards are Bram's scarf red; the amendment that
+  let the hurt shatter wear danger is withdrawn (two blind reads called it a collision with the shots).
+- **White is the tick of a blow.** While Bram cannot be hurt he blinks by a lift of 0.6 that keeps his colours, three ticks on and
+  three off. At 0.85 the blink was the white of a hit, and a blind read lost his aim on half the ticks.
+- **A dead body is dark from its first tick**, dying or lying: its own colours, half way down to step 1 (`tint: ['own', 1, 0.5]`).
+- **Draw-only tricks stay out of the sim:** the struck enemy's 1 px shudder, the hound's shot leaving his muzzle, the blink and the
+  dark body live in `src/play/game.js` and `src/fx`. The feel numbers live in `src/content/rules/feel.js`; changing one moves every
+  recorded fight, so the moments in `tools/feel-moments*.json` have to be found again by event type.
+- **A warning never goes out.** The slam's ground outline pulses, and between pulses a thin outline stays.
+- **One judge's absolute grade moves about 14 points between calls** (the same build: 70, 70, then 56 on other moments). Compare
+  two builds inside one call, blind, and swap the order when the fights are on the same ticks.
+- **Scripted edits:** a `//` comment appended in the middle of a line swallows the rest of it. It happened four times in this pass
+  (an effect's puff, a `break`, a sheet row's fields, the heap probe's roll and shove). Comments go on their own line; `node --check`
+  after every scripted edit.

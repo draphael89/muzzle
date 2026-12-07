@@ -62,7 +62,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     h.aim = aim; h.kick = kickT < KICK.length && clip !== 'roll' ? KICK[kickT] : 0;
     // white for three real ticks (the freeze used to hold it for fifteen), then he blinks three ticks on, three off, for as long as he
     // cannot be hurt. The blink is a lift of 0.6, which keeps his colours and his pose: at 0.85 it is the white of a hit, and a blind
-    // read saw him "hit ten times in a row" with his aim gone. (At 0.6 on every second tick the strips sampled one phase only.)
+    // read saw him "hit ten times in a row" with his aim gone. (At 0.6 on every second tick two reads saw no blink; a third saw it.)
     h.flash = hurtT < 3 ? 1 : p.immune > 0 && !p.dead && (((sim.tick / 3) | 0) & 1) ? 0.6 : 0;
   }
 

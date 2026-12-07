@@ -219,6 +219,48 @@ Counts in the concept are ceilings. Nothing ships standing in.
   trauma^1.5 x 7 (under trauma^2 x 5 nothing below a shove moved the screen). In the reference fight the camera is
   off centre on 360 of 1,200 ticks (was 236), 2.4 px on average (was 1.7). These numbers are set by the standard, not
   felt: they need hands.
+- 2026-12-06 (after the merges): **the blind before and after: half A passed in both orders.** The same fight,
+  seed and six moments, baseline `fd203b5` against `2059b45`, files a and b with no word on which is newer. Order 1
+  (a = before): b wins all eight parts (gun, melee, enemy hit reaction, kills, explosions, the hero's hurt, enemy
+  attacks, clarity); before 35, after 70. Order 2 (a = after): a wins all eight; before 38, after 70. Pairs, briefs
+  and reads: `~/Outbox/2026-12-06-muzzle/juice/ab/`.
+  After those reads (`53f858b`, `f552ba7`): the hurt ring and shards in Bram's scarf red (both reads called the
+  danger-coloured ring a collision with hostile shots; the amendment that allowed it is withdrawn, and `danger` is
+  hostile shots and attack warnings only); the slam lands as a band that runs outward (the filled wedge swallowed
+  Bram's flash); scraps and shards at rest two steps darker; camera tails shorter (gun 4 px over 5 ticks, kill 3.5
+  over 5, blast up to 6 over 8); a struck enemy shudders 1 px through its hit-stop; the audio's open filter clamped
+  to the device's ceiling (a 24 kHz device logged a warning on every hurt); the burnt ground tried darker and put
+  back.
+  B merged (`407c345`). The merge showed two things in the tests, both repaired (`1c355fa`): the heap probe's roll
+  and shove had been swallowed by a line comment, and its planted-garbage control was missed two runs in five (a
+  scavenge inside the 500-tick chunk took the garbage out of the reading; the probe now runs with a 16 MB young
+  generation and held seven runs in seven); the smoke test's animal fight depended on a script that stands in the
+  open surviving on 6 hp (it died at tick 654, was 1,045), so that fight now keeps its hero alive.
+  A body on the ground is drawn half way down to step 1 in its own colours (`dc8a3dc`; a sprite's tint may now be
+  `['own', step, amount]`).
+- 2026-12-06 (later): **the third blind read: the final build against the one graded 70.** `dc8a3dc` against
+  `2059b45`, six pairs of the same kind of moment (the fights are no longer on the same ticks), order drawn at
+  random. The final build wins the gun, melee, enemy hit reaction and kills; it LOSES the hero's hurt and the second
+  after it (48 against 55), enemy attacks and warnings (53 against 59) and clarity (51 against 63). Overall 59
+  against 56. The cause of all three losses was the lead's own fix after read 2: the blink at 0.85, three ticks on
+  and three off, is the white of a hit ("hit ten times in a row", aim and facing gone on half the ticks). Reads 1 and 2 had
+  seen no blink in the old flicker (0.6 on every second tick); read 3 saw it and could read him through it.
+  **The same judge gave `2059b45` 70 twice and 56 here, on other moments: its absolute grade moves 14 points between
+  calls. Only the order inside one call carries weight.** Pairs, brief and read:
+  `~/Outbox/2026-12-06-muzzle/juice/ab-final/`.
+  After it (`ee59e37`, read by nobody outside): the blink is a lift of 0.6 that keeps his colours, three on and
+  three off; a dying body is drawn dark from its first tick (it stood 8 ticks and more in live colours); the slam's
+  ground warning keeps a thin outline between pulses (it went out for 40 % of the wind-up).
+  The reference fight on the final build: camera off centre on 468 of 1,200 ticks, 2.3 px on average, in a busier
+  fight than before (30 blows, 15 blasts, 5 hurts against 21, 12 and 3). Strips, two whole frames and the fight
+  before and after as video: `~/Outbox/2026-12-06-muzzle/juice/final/`.
+  What the three reads still fault, not done: the slam's warning and the aim line share the shots' magenta (kept:
+  the palette rule; all three reads wanted another hue); the dying hound stands upright 8 ticks before he falls (the
+  clip's holds, frozen in combat.md); the slam's landing is a flat two-tick shape with little dust; a kill is not far
+  enough from a hit (no ground mark under a body); sparks sit on the body where they should leave by its far side; no
+  enemy squash or lean; the seven pellets read as one bar until t+5; the hurt freeze of 4 ticks was called light by
+  one read (7 with no knockback was called a hitch by the same read). Feel numbers are set by the standard and by
+  bots: nobody has played them.
 
 ## Contracts added at the browser integration (lead)
 
