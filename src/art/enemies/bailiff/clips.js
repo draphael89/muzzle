@@ -149,18 +149,20 @@ const DEAD = [
     legs: [{ far: true, hip: [-6, -6], k: [-10, -9], foot: [-14, -9], mirror: true }, { hip: [-7, -5], k: [-11, -6], foot: [-16, -5], mirror: true }],
     arms: [{ far: true, sh: [4, -4], el: [6, -1], wr: [8, 0], side: 'L' }, { sh: [6, -4], el: [9, -1], wr: [11, 0], band: true, side: 'R' }],
     ears: [{ p: [[11, -10], [8, -13], [5, -14]] }], tail: [[-11, -7], [-15, -9], [-18, -11], [-21, -11]],
-    drop: [{ lie: -1, at: [-2, 6] }, { lie: 1, at: [24, 5] }],
-    shade: [[-12, -2, 35, 2], [-6, 0, 20, 3], [-12, 7, 10, 1], [25, 6, 10, 1]] }),
-  // c5 settled: a hound on his side. The head lies clear of the coat, past the collar, the long muzzle along the ground with the eye shut;
-  // the ear dropped back onto the ground behind the skull; the forelegs out stiff together in front under the muzzle, the hind legs together
-  // behind, the tail out; the coat one dark shape spread under and behind him with one fold. The pistols lie flat as Ls, apart from each
-  // other and from his paws. The brass he keeps is the belt's buckle (round 4 dropped the loose badge: a read called it a stray pixel).
-  dead({ head: [8, -6, 'E.dead'], headAt: [10, -11], coat: [-13, -9, 'lie'],
-    legs: [{ far: true, hip: [-9, -5], k: [-15, -3], foot: [-21, -2], mirror: true }, { hip: [-10, -4], k: [-16, 0], foot: [-22, 2], mirror: true },
-      { far: true, hip: [2, -3], k: [7, 0], foot: [12, 2] }, { hip: [4, -3], k: [9, 1], foot: [14, 4] }],
-    arms: [], ears: [{ p: [[10, -9], [7, -11], [3, -11]] }], tail: [[-12, -8], [-17, -10], [-22, -10], [-27, -9]],
-    drop: [{ lie: -1, at: [-2, 6] }, { lie: 1, at: [24, 5] }],
-    shade: [[-22, -2, 41, 2], [-14, 0, 30, 2], [-12, 7, 10, 1], [25, 6, 10, 1]] }),
+    drop: [{ lie: -1, at: [-2, 11] }, { lie: 1, at: [22, 5] }],
+    shade: [[-12, -2, 35, 2], [-6, 0, 20, 3], [-11, 12, 9, 1], [23, 6, 9, 1]] }),
+  // c5 settled: a hound on his side, flat on the ground. The head lies on the floor clear of the coat, past the collar, the long muzzle
+  // along the ground with the eye shut; the ear dropped back onto the ground behind the skull; the four legs stiff, straight out from his
+  // belly towards the camera (round 4: legs fore and aft read as a gallop, hovering), the forelegs together under the chest and the hind
+  // legs together under the hips; the tail curled down to the ground; the coat one dark shape spread under and behind him with one fold.
+  // The pistols lie flat as Ls, apart from each other and from his paws. The brass he keeps is the belt's buckle (round 4 dropped the
+  // loose badge: a read called it a stray pixel).
+  dead({ head: [8, -4, 'E.dead'], headAt: [10, -9], coat: [-13, -7, 'lie'],
+    legs: [{ far: true, hip: [-9, -2], k: [-10, 1], foot: [-11, 3], mirror: true }, { hip: [-11, -1], k: [-12, 2], foot: [-14, 4], mirror: true },
+      { far: true, hip: [2, -2], k: [3, 1], foot: [5, 3] }, { hip: [4, -1], k: [6, 2], foot: [8, 4] }],
+    arms: [], ears: [{ p: [[10, -7], [7, -9], [3, -9]] }], tail: [[-13, -4], [-17, -5], [-20, -4], [-21, -1]],
+    drop: [{ lie: -1, at: [-2, 11] }, { lie: 1, at: [22, 5] }],
+    shade: [[-22, -1, 41, 2], [-16, 1, 28, 4], [-11, 12, 9, 1], [23, 6, 9, 1]] }),
 ];
 const die = (v, b) => {
   const [a, c] = SPIN[v], fa = moved(a, V[a].STAND, { body: [0, 0], ear: [[2, -1, 4, -2]], hem: [[-2, 0], [2, 0]] });

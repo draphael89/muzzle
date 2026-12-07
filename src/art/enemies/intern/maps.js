@@ -78,26 +78,27 @@ export const DOWN = {
     'fFFFFFFFFFf......ff..',
     'fFFFFFfFFFFf....fpPf.',
     'fFFFFFFfFFFFf...fpPPf',
-    'fFFFFFFFffFFFf.fFfpf.',
-    'kFFFFFFFffFFFFfFFFFf.',
-    'kfFFFFFFffFFFFFFFeeFf',
-    'kfffffffffAAAAffFFFfP',
+    'ffFFFFFFkkfFff.fFfpf.',
+    'kffFFFFfkkffffFFFFFf.',
+    'kfffFFffkkfffffFFeeFf',
+    'kfffffffkkAAAAffFFFfP',
     '.kfffffAAAAaAAffffpPP',
     '..kkkpPPppaaakpPpkk..',
   ] },
   // at rest on his side (cels 3 and 4): 11 px high at the haunch, 20 long. Round 5 (a blind read called round 4's body "loaf-like"): the
   // back slopes from the high haunch to the shoulder, the thigh is a crease (f) on the haunch with the hind foot under the knee, a notch
-  // at the neck parts the shoulder from the head, the head a wedge under its ear with the shut eye and the nose at the ground
+  // at the neck parts the shoulder from the head, the head a wedge under its ear with the shut eye and the nose at the
+  // ground; the lit fur on the back and round the thigh, the flank in the body tone so he holds on bright grass (a read: 'a smudge' there)
   side: { a: [10, 10], m: [
     '...fFFFf............',
     '.fFFFFFFFf..........',
     'fFFFFFFFFf......ff..',
     'fFFFFFfFFFf....fpPf.',
     'fFFFFFFfFFFf...fpPPf',
-    'fFFFFFFFfFFFf.fFfpf.',
-    'kFFFFFFFfFFFFfFFFFf.',
-    'kfFFFFFFfFFFFFFFeeFf',
-    'kffffffffAAAAffFFFfP',
+    'ffFFFFFFkfFff.fFfpf.',
+    'kffFFFFfkffffFFFFFf.',
+    'kfffFFffkfffffFFeeFf',
+    'kfffffffkAAAAffFFFfP',
     '.kfffffAAAaAAffffpPP',
     '..kkkpPPpaaakpPpkk..',
   ] },
