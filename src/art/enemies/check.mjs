@@ -88,6 +88,27 @@ export function bailiffGates(M) {
     if (s2.top < -3 || s2.bot > 1 || s0.top < -3) fails.push(`bailiff vault facing ${f}: the shadow leaves the ground`);
     if (!(s2.w < s0.w)) fails.push(`bailiff vault facing ${f}: the shadow does not shrink at the apex`);
   }
+  // round 2: the whistle's danger is a block of at least 3x3 and touches no coat (indigo) pixel; the death ends at least 26 px long with a
+  // pistol (gun part) and the badge (brass part) on the ground beside him; NE is its own drawing, not N's; each standing view shows two
+  // pistols' worth of brass barrel (2 px thick, 7 or more long: 14 px a pistol, 20 for the pair since the far one may be cut)
+  for (const i of [1, 2]) for (let f = 0; f < 5; f++) {
+    const b = flatten(M.frame('whistle', i, f)), W = b.w, D = (j) => b.ramp[j] === R.danger; let sq = false, coat = 0;
+    for (let j = 0; j < b.ramp.length; j++) { if (!D(j)) continue; if ([1, 2, W, W + 1, W + 2, 2 * W, 2 * W + 1, 2 * W + 2].every((d) => D(j + d))) sq = true;
+      for (const d of [1, -1, W, -W]) if (b.ramp[j + d] === R.indigo) coat++; }
+    if (!sq) fails.push(`bailiff whistle:${i}:${f}: the danger is not a 3x3 block`);
+    if (coat) fails.push(`bailiff whistle:${i}:${f}: the danger touches the coat (${coat} edges)`);
+  }
+  const sil = (b) => { const m = new Set(); for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j]) m.add(`${(j % b.w) - b.ox},${((j / b.w) | 0) - b.oy}`); return m; };
+  for (let f = 0; f < 5; f++) {
+    const last = flatten(M.frame('die', M.clips.die.cels.length - 1, f)), z = last.bounds(); let gun = 0, badge = 0;
+    for (let j = 0; j < last.ramp.length; j++) { if (last.part[j] === 16) gun++; if (last.part[j] === 32) badge++; }
+    if (z.w < 26) fails.push(`bailiff die facing ${f}: lies only ${z.w} px long`);
+    if (gun < 10 || !badge) fails.push(`bailiff die facing ${f}: no pistol (${gun} px) or no badge (${badge} px) beside him`);
+    const st0 = flatten(M.frame('idle', 0, f)); let barrel = 0; for (let j = 0; j < st0.ramp.length; j++) if (st0.part[j] === 16 && st0.ramp[j] === R.brass) barrel++;
+    if (barrel < 20) fails.push(`bailiff idle:0:${f}: only ${barrel} px of brass barrel`);
+  }
+  { const a = sil(flatten(M.frame('idle', 0, 3))), n = sil(flatten(M.frame('idle', 0, 4))); let x = 0; for (const q of a) if (!n.has(q)) x++; for (const q of n) if (!a.has(q)) x++;
+    const u = new Set([...a, ...n]).size; if (x / u < 0.2) fails.push(`bailiff: NE is N's silhouette (${(100 * x / u).toFixed(0)} % differs)`); }
   return { fails, st, danger: [...new Set([...danger].map((s) => s.split(':').slice(0, 2).join(':')))] };
 }
 
@@ -121,6 +142,12 @@ export function bailiffGates(M) {
   trips({ ...B, shadow: (c, i, f) => { const s = B.shadow(c, i, f); if (c !== 'vault' || i !== 2) return s; const o = s.clone(); o.ramp.fill(0); o.rect(o.ox - 6, o.oy - 12, 12, 3); return o; } }, 'shadow lifted with him');
   trips({ ...B, sockets: (c, i, f) => (c === 'vault' ? B.sockets('idle', 0, f) : B.sockets(c, i, f)) }, 'vault that never leaves the ground');
   trips({ ...B, sockets: (c, i, f) => { const s = B.sockets(c, i, f); return c === 'idle' && i === 2 ? { ...s, feet: s.feet.map((q) => [q[0] + 1, q[1]]) } : s; } }, 'idle feet that move');
+  trips(wrap(paint((b, c, i) => { if (c === 'whistle') { let n = 0; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.danger && n++ % 2) { b.ramp[j] = R.brass; b.step[j] = 5; } } })), 'a danger speck, not a block');
+  trips(wrap(paint((b, c, i) => { if (c === 'whistle' && i === 1) for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.danger) { b.ramp[j + 3] = R.indigo; b.step[j + 3] = 3; } })), 'danger against the coat');
+  trips(wrap(paint((b, c, i) => { if (c === 'die' && i === 5) for (let j = 0; j < b.ramp.length; j++) if (Math.abs((j % b.w) - b.ox) > 10) b.ramp[j] = 0; })), 'a death that lies short');
+  trips(wrap(paint((b, c, i) => { if (c === 'die' && i === 5) for (let j = 0; j < b.ramp.length; j++) if (b.part[j] === 16 || b.part[j] === 32) b.ramp[j] = 0; })), 'a death with no pistol or badge');
+  trips(wrap((c, i, f) => B.frame(c, i, f === 3 ? 4 : f)), 'NE drawn as N');
+  trips(wrap(paint((b, c) => { if (c === 'idle') for (let j = 0; j < b.ramp.length; j++) if (b.part[j] === 16) b.ramp[j] = 0; })), 'pistols with no barrel');
   { // the hold table is checked at load: doctor one hold in the shared clip table and a fresh load must throw
     const { CLIPS } = await import('./bailiff/clips.js'), keep = CLIPS.fire.cels[1].hold; CLIPS.fire.cels[1].hold = 6;
     let threw = false; try { await fresh(MODS.bailiff, 'doctored'); } catch { threw = true; }

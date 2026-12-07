@@ -510,24 +510,22 @@ export const DIE = {
     '.fftt.................',
     'HHh...................',
   ] },
-  // he lies on his side, head to screen right resting on the ground, the near ear spilled out flat in front of the face, the two near legs
-  // stuck out stiff towards us, the tail out behind; in front of him on the ground the pistol he dropped and the armband's brass badge
-  lie: { ax: 15, m: [
-    '.......ccCCCCCcc...............',
-    '.....cCCCCCCCCCCCc.....fFFf....',
-    '....cCCCcccccccCCcJJ.fFFFFFf...',
-    '...pcCcccccccccccJJjfFFeFFFFFf.',
-    '..ppccccccccccccccJjfffffffFFFn',
-    'tpppccccccccccccccjfffffffffFnn',
-    'tpppppccccpppcccccjtffttttttt..',
-    '.ppppppppfftppfffftHHHHHHh.....',
-    'pppppp...tff..tfftHHHHHHHHh....',
-    '..........tff..tffthhhhHHHh....',
-    '...........tff..tff....hhh.....',
-    '............hh...hh............',
-    '...............................',
-    '...hhGGGGGGGGG.........Bb......',
-    '...h.gggggggggg........bb......',
+  // he lies on his side, long and low, head to screen right resting on the ground, the near ear spilled out flat under the face, the two
+  // near legs (dark, tan paws, as he stood) stretched out flat along the ground in front of him (legs that point down the screen
+  // read as a short animal standing), the tail out behind; in front of him on the ground the pistol he dropped and the armband's brass badge
+  lie: { ax: 16, m: [
+    '..........ccCCCCCCCcc.....fFFf....',
+    '......cccCCCCCCCCCCCCcJ..fFFFFFf..',
+    '....pccCCcccccccccccccJJfFFeFFFFf.',
+    'ttt.pccccccccccccccccJJjffffffFFFn',
+    '..tttpppccccccccccccpJjtfffffffnnn',
+    '.ccpppppppcccccpppppppjHHHHtttt...',
+    'cpppppppppppppppppppppHHHHHHHh....',
+    'pp.ppppHHHHHHHHff..HHHHHHHHff.....',
+    '.......hhhhhhhhft..hhhhhhhhft.....',
+    '..................................',
+    '....hhGGGGGGGGG.........Bb........',
+    '....h.ggggggggg.........bb........',
   ] },
 };
 

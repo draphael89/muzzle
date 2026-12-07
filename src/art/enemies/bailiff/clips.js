@@ -101,14 +101,14 @@ const stun = (v, b) => [1, -1].map((sx, i) => {
 });
 
 // ---- die: c0 hit, he spins on one heel (drawn as the view a quarter round); c1 half round, the coat flaring; c2 the coat wraps him, a
-// narrow plum column, knees going; c3 he topples to screen right; c4 down in a heap, bounced 1 px; c5 the heap flat, one ear out, a
-// pistol fallen in front. No cel drops the body more than 7 px; the heap is 8 rows tall where he stood 38.
+// narrow indigo column, knees going; c3 he topples to screen right; c4 down on his side, bounced 1 px; c5 lying still: a hound on his
+// side 34 px long, legs out stiff, the ear spilled, the pistol and the badge on the ground in front of him (maps.js DIE.lie).
 const SPIN = { S: ['E', 'N'], SE: ['NE', 'S'], E: ['N', 'SE'], NE: ['S', 'E'], N: ['SE', 'NE'] };
 const ball = (m, lift, extra = {}) => ({ view: 'S', ball: { m: m.m, at: [-m.ax, -m.m.length - lift] }, head: [m.ax, -m.m.length - lift + 2], legs: [{ foot: [-3, -1] }, { foot: [3, -1] }], arms: [], ears: [{ p: [[0, -m.m.length - lift]] }], ...extra });
 const die = (v, b) => {
   const [a, c] = SPIN[v], fa = moved(a, V[a].STAND, { body: [0, 0], ear: [[2, -1, 4, -2]], hem: [[-2, 0], [2, 0]] });
   const fc = moved(c, V[c].STAND, { body: [0, 1], ear: [[3, -2, 5, -3]], skirt2: 'flare' });
-  return [fa, fc, ball(DIE.wrap, 0), ball(DIE.topple, 0), ball(DIE.lie, 1, { lying: [-15, 12] }), ball(DIE.lie, 0, { lying: [-15, 12] })];
+  return [fa, fc, ball(DIE.wrap, 0), ball(DIE.topple, 0), ball(DIE.lie, 1, { lying: [-16, 14] }), ball(DIE.lie, 0, { lying: [-16, 14] })];
 };
 
 const GEN = { idle, walk, stun, die };

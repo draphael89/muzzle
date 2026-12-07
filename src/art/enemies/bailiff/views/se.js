@@ -19,9 +19,9 @@ export const TWIRL = [null, { gun: [1, 1] }, { gun: [0, -1], wr: [8, -20] }, { g
 // the coat), both pistols up, the ears out; 2 blowing on his toes, the ears flung up.
 export const whistle = [
   { body: [0, 1], head: [0, 1], ear: [[0, 1, 0, 2]], arms: [{ el: [7, -21], wr: [8, -17], gun: [0, 1] }, { el: [-7, -21], wr: [-8, -17], gun: [0, 1] }], hem: [[1, 0], [-1, 0]], tail: 2 },
-  { head2: 'puff', ears: [{ m: 'out', at: [3, -36], mirror: true }, { m: 'out', at: [-4, -36] }], whistleFront: true, hot: true, whistle: { at: [6, -31] }, coat2: 'lift',
+  { head2: 'puff', ears: [{ m: 'out', at: [3, -36], mirror: true }, { m: 'out', at: [-4, -36] }], whistleFront: true, hot: true, whistle: { at: [7, -31] }, coat2: 'lift',
     arms: [{ el: [9, -23], wr: [11, -25], gun: [1, -1] }, { el: [-9, -23], wr: [-12, -24], gun: [-1, -1] }], tail: 0 },
-  { body: [0, -1], head2: 'puff', ears: [{ m: 'up', at: [3, -36], mirror: true }, { m: 'up', at: [-4, -36] }], whistleFront: true, hot: true, whistle: { at: [6, -32] }, coat2: 'lift',
+  { body: [0, -1], head2: 'puff', ears: [{ m: 'up', at: [3, -36], mirror: true }, { m: 'up', at: [-4, -36] }], whistleFront: true, hot: true, whistle: { at: [7, -32] }, coat2: 'lift',
     arms: [{ el: [9, -25], wr: [11, -27], gun: [1, -2] }, { el: [-9, -25], wr: [-12, -27], gun: [-1, -2] }], hem: [[0, -1], [0, -1]], tail: -2 },
 ];
 // fire, down-right, each arm straight along the aim: 0 the far pistol out; 1 its kick (arm up, the barrel level), ears not yet; 2 the near
