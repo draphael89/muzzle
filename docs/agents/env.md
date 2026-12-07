@@ -409,3 +409,51 @@ the Timberline on 48 (one lone pixel). The seeds the row runs, and 41-51 otherwi
 - The tent's planes and its lantern's wedge of light.
 - The bear's back and Bram's shadow were named from outside and not touched.
 
+## Round 7: the meadow laid by rule (2026-12-07, lead). Tried, read, not kept
+
+The open ground is the one fault every single-frame reader has named, and a new tone has never answered it. This
+round tried a different method on one region and wrote its mark before any frame existed.
+
+**The trial.** The Hollow's lower-right meadow (room x from 250, y from 140, behind a wandering border) took its turf
+values from where things are instead of from thresholded noise: one plain tone; the deeper lee only within 12 px of a
+hedge; the worn tone only on the practice yard and the lane to it from the fire; every value edge drawn in grass
+teeth (the lower side's blades standing 1-3 px into the upper); blade clumps in a steadier scatter. The rest of the
+room was left as it was, in the same frames, as the control.
+
+**The mark.** A fresh reader, one frame each on two new seeds (61, 62), the opening-view brief: the lower-right
+ground is not named in the least-finished list or in the programmer-art answer.
+
+**The result: missed, in both frames.** Both readers named the laid ground, and both rated it below the old ground
+under the tree:
+
+- 'The light-lime field on the right and the dark and mid greens on the left meet at hard, stair-stepped contours
+  ... like a low-resolution noise field thresholded into three tones.' 'The lime field looks generated: it is one
+  flat value with tufts scattered over it.'
+- 'Big flat fills with the same small tuft sprite scattered evenly over them.' 'They read as lighting or zone masks,
+  not as ground.'
+- Of the untouched upper left, under the oak: 'the most convincing region and could pass as hand-placed. The clumps
+  vary in size and the tone sits naturally in the tree's shade'; 'a dense, multi-tone mottled texture that looks
+  worked or painted'. One of the two still called it 'semi-hand, semi-generated'.
+
+The trial is not in the tree. `tools/edges.mjs` on six seeded fights, for the record: laid with a plain yard, enemies
+on green lost an eighth of their edge (0.141 to 0.124); laid with the yard whole and worn, they gained (0.151), and
+Bram held (0.229, 0.221, 0.232).
+
+### What this says
+
+- A flat tone with an even scatter of one clump reads as a fill and a stamp, whatever rule placed them. An authored
+  reason for a shape (this is the yard, this is the lane) does not show in a still.
+- What both readers took for a hand was density: several tones, clusters of different sizes, close together, in
+  shade. That is the opposite of the quiet combat floor the turf's three steps were reserved for.
+- So the ground is a choice between two rulings, not another pass: keep the floor quiet for the fight and accept the
+  remark, or paint it dense and re-prove the fight's readability on it. That choice is the user's.
+- Teeth on a horizontal edge do not hide a contour that still steps in blocks along its length.
+
+### Also named in these two reads (not touched)
+
+The cast shadows of Bram, the dummy post and the wood rack ('chunky, flat dark-green polygons with ragged, noisy
+outlines', 'bigger and blobbier than the figure'); leaf shade on the lawn read as 'shadows with nothing to cast
+them'; the dry grass ('a sticker laid on the grass'); the lantern's pool ('a flat, pale, see-through ellipse'); the
+dummy post ('parts stacked together'); the barricade at the top of the path ('unreadable where the exit should be
+clearest'); fireflies as 'evenly spaced single pixels'; the HUD's paw ('its job is unclear').
+
