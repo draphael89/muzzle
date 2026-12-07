@@ -162,7 +162,12 @@ The renderer's residual 50 B/frame comes from the three `performance.now()` call
 - **Shadows are binary.**
   - One ray and one tap per pixel. Occluders use a 1 px fine grid under an 8 px coarse grid.
   - Actor casters use their atlas silhouettes, up to 24 of them.
-  - Shadows are crisp and long because the sun is low (`keyDir.z` .43, a shadow about 1.7x the height). No soft taps, so no banding.
+  - Shadows are crisp (no soft taps, so no banding) and short: a mood's `shadowLen` is how long a body's shadow lies, in its own heights
+    (noon .7). The shadow ray keeps `keyDir`'s bearing and takes that length; shading still uses `keyDir` itself, so the low sun stays on
+    upright faces. At the sun's own angle (1.73) three blind readers named the shadows the least finished thing on screen; .7 was
+    preferred to 1.73 and to 1.0 in blind pairs, and a strength of .8 against 1 was not seen at all.
+  - A body's contact blob is part of its shadow: the sun pass reads the blob (the G-buffer's AO channel) as shadow, one tone with the
+    cast silhouette, so the shadow starts at the feet. Where the sun is already off, the blob takes .72 of the sky light instead.
 - **Bodies are lit at their feet.**
   - An actor's sun ray starts at height 8 above its ground row, and it takes the mean dapple × coverage instead of the speckle.
   - So no stripe of shadow crosses a body, and nothing blinks while it walks.

@@ -51,7 +51,7 @@ export function buildGpu(gl, A) {
     },
     ghost(F, at, n) { T.fGhost.bind(); clear(); if (!n) return; spriteUniforms(P.ghost.use(), at, F).tex('uG0', T.g0); I.ghost.upload(n); I.ghost.draw(n); F.draws++; },
     sun(room, F, at, A, casters, L, M, D) {
-      T.fSun.bind(); lit(P.key.use(), room, F, at, A, casters, L).v3('uDir', M, MF.keyDir).mm('uKeyShadow', M, MF.keyShadow, L.v, L.i.shadows).i1('uKeyBits', casters ? 0xffffff : 0)
+      T.fSun.bind(); lit(P.key.use(), room, F, at, A, casters, L).v3('uDir', M, MF.shadowDir).mm('uKeyShadow', M, MF.keyShadow, L.v, L.i.shadows).i1('uKeyBits', casters ? 0xffffff : 0)
         .tex('uDMask', room.dmask).tex('uDCov', room.dcov).i1('uDappleOn', room.hasDapple && L.dapple > 0 ? 1 : 0).mm('uDapple', M, MF.dapple, L.v, L.i.dapple).f1('uDMean', room.dappleMean).i4('uDOff', D[0], D[1], D[2], D[3]); quad(); F.draws++;
     },
     lights(room, F, at, A, n, casters, L) {

@@ -98,13 +98,14 @@ void main(){ ivec2 p=ivec2(gl_FragCoord.xy), q=p-vR.xy; if(tap0(q).a==0) discard
   if(g.a==vObj||g.a==O_PART||g.a==O_FLOOR||(g.a<O_PROP)||(g.g&15)==C_ACTOR) discard;
   bool e=tap0(q+ivec2(1,0)).a==0||tap0(q-ivec2(1,0)).a==0||tap0(q+ivec2(0,1)).a==0||tap0(q-ivec2(0,1)).a==0; o=vec4(e?1.:.5,vObj==O_HERO?1.:0.,0.,1.); }`;
 
-// contact blobs: two flat tones written to the AO channel only. instance: a = cx, cy, rx, ry
+// contact blobs: one flat mark in the AO channel only. The sun pass makes it shadow (light.js KEY_FS): the same tone as the body's cast
+// shadow, so the two are one shape that starts at the feet. instance: a = cx, cy, rx, ry
 export const BLOB_VS = HEAD + `
 layout(location=0) in vec4 a; uniform vec2 uView; flat out vec4 vA;
 void main(){ vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vA=a; gl_Position=vec4((a.xy+c*(a.zw+1.))/uView*2.-1.,0.,1.); }`;
 export const BLOB_FS = HEAD + `
 flat in vec4 vA; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
-void main(){ vec2 d=(gl_FragCoord.xy-vA.xy)/vA.zw; float r=dot(d,d); if(r>1.) discard; o0=vec4(0.); o1=vec4(0.,0.,0.,r<.45?.4:.66); }`;
+void main(){ vec2 d=(gl_FragCoord.xy-vA.xy)/vA.zw; float r=dot(d,d); if(r>1.) discard; o0=vec4(0.); o1=vec4(0.,0.,0.,.5); }`;
 
 // particles: opaque squares, own class (GLOW or PARTICLE). instance: a = x,y,size,z (view px)   b = ramp,step,em
 export const PARTICLE_VS = HEAD + CLASSES + `

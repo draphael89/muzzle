@@ -77,13 +77,17 @@ void main(){
 
 /**
  * The sun, full screen, into its own RGBA8 target (never into the lamp light, which gets the warm wash):
- *   r = what reaches the pixel (shadow and dapple), g = shadow only (occluders and actors), b = dapple only, a = 1.
+ *   r = what reaches the pixel (shadow and dapple), g = shadow only (occluders and actors), b = dapple only, a = the contact mark.
+ * The ground under a body's feet (its contact blob, the G-buffer's AO channel) is in shadow: one tone with the cast shadow, which
+ * therefore starts at the feet. Where the sun was already off there (under the oak, in another shadow) a = BLOB_SHADE and the resolve
+ * takes that much of the sky light instead, so a body still stands on something in the shade.
  * Crisp on purpose: one ray, one tap, a pixel is lit or not. Bodies are lit at their feet: their ray starts 8 px up from the ground
  * row under each column, and they take the dapple as its mean over the cover, one value, so no leaf speckle crosses a body and
  * nothing blinks as it walks. Dapple on everything else is the mask projected along the sun to the pixel's height.
  */
 export const KEY_FS = HEAD + GBUF + COLOR + SHADOW + `
 uniform vec3 uDir; uniform float uKeyShadow,uDapple,uDMean; uniform int uKeyBits,uDappleOn; uniform sampler2D uDMask,uDCov; uniform ivec4 uDOff; layout(location=0) out vec4 o;
+const float BLOB_SHADE=.72;
 bool leaf(ivec2 g,float cov){ ivec2 sz=textureSize(uDMask,0); ivec2 a=((g+uDOff.xy)%sz+sz)%sz, b=((g+uDOff.zw)%sz+sz)%sz;
   int m1=int(texelFetch(uDMask,a,0).r*255.+.5), m2=int(texelFetch(uDMask,b,0).r*255.+.5);
   return ((m1&1)==1&&float(m1)<cov*256.)||(m2>0&&(m2&1)==0&&float(m2)<cov*256.); }
@@ -96,10 +100,11 @@ void main(){
     int hit=g0>0.&&uKeyBits!=0?spriteHits(A,vec4(uDir,0.),vec2(0.),s.obj,uKeyBits):0;
     vis=hit!=0?0.:g0;
   }
+  float mark=1.; if((s.obj==O_FLOOR||s.obj==O_PROP)&&s.z<=4.&&s.ao<.9){ if(vis>0.) vis=0.; else mark=BLOB_SHADE; }
   float dap=1.; // blades take the leaf pattern where they show: per-blade heights would scatter it into noise
   if(uDappleOn==1&&s.cls!=C_PART){
     vec2 g=vec2(w2.x+.5,gy+.5); if(s.cls==C_FOLIAGE) g=w2+.5; else if(!actor) g-=uDir.xy*(s.z/max(uDir.z,.1)); float cov=texture(uDCov,g/(8.*vec2(textureSize(uDCov,0)))).r;
     if(cov>.004) dap=actor?1.-cov*uDMean*uDapple:leaf(ivec2(floor(g)),cov)?1.-uDapple:1.;
   }
-  float v=mix(1.,vis,uKeyShadow); o=vec4(v*dap,v,dap,1.);
+  float v=mix(1.,vis,uKeyShadow); o=vec4(v*dap,v,dap,mark);
 }`;

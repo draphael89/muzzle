@@ -62,7 +62,8 @@ function placeProps(ctx) {
 
 function lightData(ctx) {
   const { room, m, w, h } = ctx, F = room.features;
-  ctx.lights.push({ kind: 'fire', x: F.fire.x, y: F.fire.y, z: 8, r: 92, color: ['flame', 5], power: 1.25, flicker: 0.35, shadow: true });
+  /* no shadows from the campfire: its own ring of stones cut the pool into spokes, and the stump and the bench threw wedges across the dirt (three blind readers: "hard, straight-edged wedges ... a renderer artefact, not firelight") */
+  ctx.lights.push({ kind: 'fire', x: F.fire.x, y: F.fire.y, z: 8, r: 92, color: ['flame', 5], power: 1.25, flicker: 0.35, shadow: false });
   ctx.lights.push({ kind: 'lantern', x: F.oak.lantern.x, y: F.oak.lantern.y, z: F.oak.lantern.z, r: 48, color: ['petal', 6], power: 0.7, flicker: 0.08, shadow: false });
   // occluders: props as boxes; trunk, roots and hedges as a height field. Never the fire ring or the lantern (a light is not shadowed by its own stand).
   const O = ctx.occluders;

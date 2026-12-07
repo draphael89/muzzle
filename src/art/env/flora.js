@@ -6,29 +6,28 @@ import { MAT, CELL } from '../../world/room.js';
 const FRINGE_W = 16, FRINGE_R = 4;
 
 // ---------------------------------------------------------------- the tall dry grass
-// Standing tufts over the dark between them, never hatching. Each tuft is typed: a solid fan of blades from one root, toned by height
-// (the dark at the root, the body, the blades in the light, a tip or a seed head), so a tuft is a thing with a top and a foot. They stand
-// in ragged rows 4 px apart, each row over the feet of the one behind; between them the eye goes down into shade. The whole patch
-// takes one light in three bands (its north-west in full sun, its south-east in its own shade). Its north and west edges are tips against
-// the lawn, its south edge a row of whole tufts on their dark feet.
+// Standing tufts in ranks, in three flat tones two steps apart (the light, the body, the shade), every blade two pixels wide. A tuft is
+// typed: three or four blades fanning from one body, a notch of shade where they part, and a skirt that shows behind the tips of the rank
+// in front. The ranks follow the patch's own north edge 6 px apart, so the first stands with its tips out over the lawn; the south edge
+// is the stalks seen from the side, on a dark foot. The patch takes one light in three bands: the north-west's bodies in the light, the
+// south-east's skirts in shade (so its tips stand on dark).
 // (First: 3 to 6 one-pixel blades per cell, each toned by itself over dark thatch: three blind readers called it TV static and a box of
-// dashes. Second: a light mass with faint fans on it: a blind reader called it a haystack or a stain, "not grass you could wade through".)
-// Rows top to bottom, the last at the root. e = a seed head, d = a tip, c = a blade in the light, m = the body, b = its foot, a = the dark in it.
+// dashes. Second: a light mass with faint fans on it: "a haystack or a stain". Third: twelve small fans of one-pixel blades in six tones a
+// step apart: "a soft yellow sponge ... you can't see any blades". One-pixel marks a step apart average to texture at 1x.)
+// Rows top to bottom. T = a blade, U = where the blades meet, D = the shade where they part, B = the body (its last row is the root),
+// S = the skirt under the root.
 const TUFTS = [
-  ['..d...d..', '.dc..dc.d', '.ccd.cc.c', '.cmccmccc', '..mmmmmm.', '..bmmbmb.', '...bab...'],
-  ['.d..d..', '.c.dc.d', '.cccccc', '.mcmmcm', '..mmmm.', '..bmab.'],
-  ['d..d.', 'cc.cd', 'cmccm', '.mmm.', '.bab.'],
-  ['..e....', '..e..d.', 'd.c.dc.', 'c.ccc.c', 'cmcmccm', '.mmmmm.', '.mmmmm.', '..bmb..', '..bab..'],
-  ['....d..d', '.d.dc.dc', '.ccc.cc.', '.cmccmc.', '..mmmmm.', '..bmmbb.', '...bab..'],
-  ['.d.d..', 'dc.c.d', 'ccccmc', '.mmmm.', '.bmab.'],
-  ['...d....d..', '.d.c..d.c.d', '.c.cc.c.c.c', '.cmccmcmcc.', '..mmmmmmmm.', '..mmmmmmm..', '...bmbmbb..', '....bab....'],
-  ['d.d.', 'ccm.', 'mmm.', '.ab.'],
-  ['...e.', '.d.e.', '.c.cd', 'ccmcc', 'mmmmm', '.mmm.', '.bab.'],
-  ['d....d.', 'c.d..c.', 'cc.c.cc', 'cmcmmcm', '.mmmmm.', '.bmmbb.', '..bab..'],
-  ['..d..', 'd.c.d', 'c.c.c', 'cmcmc', '.mmm.', '.bab.'],
-  ['d..d...', 'c.dc..d', '.cc.c.c', '.mccmcm', '..mmmm.', '..bmab.'],
+  ['.T......T....', '.TT....TT..T.', '..TT...TT.TT.', '..TTD.TTTDTT.', '..TTUTTUTTT..', '.BBUBBUBBUBB.', '.BBBBBBBBBBB.', '.SSSSSSSSSSS.', '.SSSSSSSSSSS.'],
+  ['T....T.....', 'TT..TT...T.', '.TT.TT..TT.', '.TTDTTDDTT.', '.TTUTTUTT..', '.BUBBUBBUB.', '.BBBBBBBBB.', '.SSSSSSSSS.', '.SSSSSSSSS.'],
+  ['....T.......', '.T..TT....T.', '.TT..TT..TT.', '..TT.TT..TT.', '..TTDTTDTT..', '..TTUTTUTT..', '.BBUBBUBBUB.', '.BBBBBBBBBB.', '.SSSSSSSSSS.', '.SSSSSSSSSS.'],
+  ['T....T...', 'TT..TT.T.', '.TTDTTTT.', '.TTUTTU..', '.BUBBUBB.', '.BBBBBBB.', '.SSSSSSS.', '.SSSSSSS.'],
+  ['...T.....T', 'T..TT...TT', 'TT.TT..TT.', '.TTDTTDTT.', '.TTUTTUTT.', '.BBUBUBBB.', '.BBBBBBBB.', '.SSSSSSSS.', '.SSSSSSSS.'],
 ];
-const SMALL = [2, 7, 10], TALL = [3, 6, 8]; // by where a tuft may stand: at the rim, and only deep in the patch
+/* what seeds itself out onto the lawn: two or three blades and a foot */
+const SPRIGS = [['T...T', 'TT.TT', '.TTT.', '..B..'], ['T..T', 'TT.T', '.TTT', '.BB.'], ['.T...T', '.TT.TT', '..TTT.', '..TTT.', '...B..']];
+const G_LIGHT = 6, G_BODY = 4, G_SHADE = 2, RANK = 6, SKIRT = 2;
+/* band -> tone of each letter: 1 the north-west in the sun, 0 between, -1 the south-east in the patch's own shade */
+const TONES = { 1: { T: G_LIGHT, U: G_LIGHT, D: G_SHADE, B: G_BODY, S: G_BODY }, 0: { T: G_LIGHT, U: G_BODY, D: G_SHADE, B: G_BODY, S: G_BODY }, [-1]: { T: G_LIGHT, U: G_BODY, D: G_SHADE, B: G_BODY, S: G_SHADE } };
 
 /** the patch: its pixels, how far each is from the patch's edge (0 outside, capped at 12), and its box */
 function patchOf(ctx) {
@@ -41,65 +40,66 @@ function patchOf(ctx) {
   for (let i = 0; i < w * h; i++) if (inP[i] && !dist[i]) dist[i] = 12;
   return (ctx.grassPatch = { inP, dist, x0, x1, y0, y1 });
 }
-/** the light on the mass at a pixel: +1 the sunlit north-west, -1 its own shade to the south-east, 0 between (one light, three bands with a wandering edge) */
+/** the light on the mass at a place: +1 the sunlit north-west, -1 its own shade to the south-east, 0 between (one light, three bands with a wandering edge) */
 function band(P, x, y, s) {
-  const u = (x - P.x0) / Math.max(1, P.x1 - P.x0), v = (y - P.y0) / Math.max(1, P.y1 - P.y0), t = 1 - (u * 0.45 + v * 0.55) + (vnoise(x / 17, y / 12, s) - 0.5) * 0.5;
-  return t > 0.8 ? 1 : t < 0.38 ? -1 : 0;
+  const u = (x - P.x0) / Math.max(1, P.x1 - P.x0), v = (y - P.y0) / Math.max(1, P.y1 - P.y0), t = 1 - (u * 0.45 + v * 0.55) + (vnoise(x / 23, y / 17, s) - 0.5) * 0.3;
+  return t > 0.66 ? 1 : t < 0.37 ? -1 : 0;
 }
-const TONE = { a: -2, b: -1, m: 0, c: 1, d: 2, e: 3 };
-/** the tufts: where each is rooted (its root row's left end), which, mirrored or not -> [{ x, y, k, flip, cell }] by root y. Rows 4 px apart, each
- *  tuft a pixel or two off its row and its column; one place in four stays empty, and whole hollows of the mass stand open */
+/** the tufts: where each is rooted (its root row's left end), which, mirrored or not, and its band of light -> [{ x, y, k, flip, band, cell }] by
+ *  root y. Rank j stands 2 + 6 j px under the patch's north edge at its own column, a pixel off either way; neighbours' bodies touch. At
+ *  the rim one in five is missing, and the lawn shows there. */
 export function grassTufts(ctx) {
-  const { room, seed, w } = ctx, s = seedOf(seed, 'tufts'), P = patchOf(ctx), out = [];
-  for (let y = P.y0 + 3, j = 0; y <= P.y1 + 1; y += FRINGE_R, j++) {
-    for (let x = P.x0 - 3 + ((j * 5) % 8); x <= P.x1; ) {
-      const hx = hash(x, y, s), jy = Math.floor(hash(y, x, s + 6) * 3) - 1, cx = Math.min(w - 1, Math.max(0, x + 3)), cyy = Math.min(room.h - 1, Math.max(0, y + jy)), d = P.dist[cyy * w + cx];
-      if (!d) { x += 3; continue; }
-      const hollow = vnoise(x / 15, y / 10, s + 5) < 0.13 && d > 3; // a gap in the stand: the shade between shows
-      const k = d <= 3 ? SMALL[Math.floor(hx * SMALL.length)] : d >= 7 && hash(x, y, s + 1) < 0.34 ? TALL[Math.floor(hx * TALL.length)] : Math.floor(hx * TUFTS.length);
-      const tw = TUFTS[k][0].length;
-      if (!hollow && hash(x, y, s + 2) < (d <= 3 ? 0.7 : 0.88)) out.push({ x, y: y + jy, k, flip: hash(y, x, s + 3) < 0.5, cell: Math.floor((y + jy) / CELL) * room.cw + Math.floor((x + (tw >> 1)) / CELL) });
-      x += tw - 1 + Math.floor(hash(x, y, s + 4) * 2.4);
+  const { room, seed, w } = ctx, s = seedOf(seed, 'tufts'), sm = seedOf(seed, 'mass'), P = patchOf(ctx), h = room.h, out = [];
+  const top = new Int16Array(w).fill(-1); for (let x = P.x0; x <= P.x1; x++) for (let y = P.y0; y <= P.y1; y++) if (P.inP[y * w + x]) { top[x] = y; break; }
+  for (let j = 0; j * RANK <= P.y1 - P.y0 + RANK; j++) {
+    for (let x = P.x0 - 5 + Math.floor(hash(j, 7, s) * 6); x <= P.x1; ) {
+      const hx = hash(x, j, s), k = Math.floor(hx * TUFTS.length), tw = TUFTS[k][0].length, cx = Math.min(w - 1, Math.max(0, x + (tw >> 1)));
+      if (top[cx] < 0) { x += 3; continue; }
+      const y = top[cx] + 2 + j * RANK + Math.floor(hash(j, x, s + 6) * 3) - 1, d = y >= 0 && y < h ? P.dist[y * w + cx] : 0;
+      if (d && (d > 3 || j === 0 || hash(x, j, s + 2) < 0.8)) out.push({ x, y, k, flip: hash(j, x, s + 3) < 0.5, band: band(P, cx, y, sm), cell: Math.floor(y / CELL) * room.cw + Math.floor(cx / CELL) });
+      x += tw - 2 + Math.floor(hash(x, j, s + 4) * 2);
     }
   }
   out.sort((a, b) => a.y - b.y || a.x - b.x);
   return out;
 }
-/** one tuft's pixels: put(x, y, tone letter, rows above the root) */
-function tuftPx(t, put) {
-  const T = TUFTS[t.k], n = T.length, tw = T[0].length;
-  for (let r = 0; r < n; r++) for (let c = 0; c < tw; c++) { const ch = T[r][t.flip ? tw - 1 - c : c]; if (ch !== '.' && ch !== undefined) put(t.x + c, t.y - (n - 1 - r), ch, n - 1 - r); }
+/** one tuft's pixels: put(x, y, letter, rows above the root: under 0 in the skirt) */
+function tuftPx(t, put, T = TUFTS[t.k], skirt = SKIRT) {
+  const n = T.length, tw = T[0].length, root = n - 1 - skirt;
+  for (let r = 0; r < n; r++) for (let c = 0; c < tw; c++) { const ch = T[r][t.flip ? tw - 1 - c : c]; if (ch !== '.' && ch !== undefined) put(t.x + c, t.y - (root - r), ch, root - r); }
 }
-const grassStep = (o, ch) => Math.max(2, Math.min(7, 4 + o + (ch ? TONE[ch] : 0)));
 
 export function paintGrass(ctx) {
   const { room, floor, w } = ctx, P = patchOf(ctx), s = seedOf(ctx.seed, 'mass'), tufts = grassTufts(ctx), h = room.h, inP = P.inP;
   const o = { n: N_UP, em: 0, part: PART.GRASS };
-  // the shade between the tufts, in the patch's three bands of light
-  for (let y = P.y0; y <= P.y1; y++) for (let x = P.x0; x <= P.x1; x++) if (inP[y * w + x] && (P.dist[y * w + x] > 3 || hash(x >> 1, y >> 1, s + 11) < (P.dist[y * w + x] - 1) * 0.3)) floor.set('grass', grassStep(band(P, x, y, s), 'a'), { ...o, z: 0 }).px(x, y); /* none at the very rim: the lawn shows between the outermost tufts, so the edge is theirs */
-  // the tufts, back row first; only what stands inside the patch goes in the floor (the tips over its north edge are the fringe's)
-  for (const t of tufts) tuftPx(t, (x, y, ch, up) => { if (x >= 0 && y >= 0 && x < w && y < h && inP[y * w + x]) floor.set('grass', grassStep(band(P, x, t.y, s), ch), { ...o, z: up }).px(x, y); });
-  // the foot: the south and east edges stand in their own shade (two rows at the south, one column at the east)
+  // the shade under it all. None in the outermost two pixels: the lawn shows between the rim's tufts, so the edge is theirs
+  for (let y = P.y0; y <= P.y1; y++) for (let x = P.x0; x <= P.x1; x++) if (inP[y * w + x] && P.dist[y * w + x] > 2) floor.set('grass', G_SHADE, { ...o, z: 0 }).px(x, y);
+  // the tufts, back rank first; only what stands inside the patch goes in the floor (the tips over its edge are the fringe's)
+  for (const t of tufts) { const tone = TONES[t.band]; tuftPx(t, (x, y, ch, up) => { if (x >= 0 && y >= 0 && x < w && y < h && inP[y * w + x]) floor.set('grass', tone[ch], { ...o, z: Math.max(0, up) }).px(x, y); }); }
+  // the south face: the last four rows over the south edge are the stalks seen from the side, two pixels each, body or shade, on a dark foot;
+  // and the east edge keeps one column of shade
   for (let y = P.y0; y <= P.y1; y++) for (let x = P.x0; x <= P.x1; x++) {
     const i = y * w + x; if (!inP[i]) continue;
-    const s1 = y + 1 >= h || !inP[i + w], s2 = y + 2 >= h || !inP[i + 2 * w], e1 = x + 1 >= w || !inP[i + 1];
-    if (floor.part[i] !== PART.GRASS) continue;
-    if (s1 || s2 || e1) floor.set('grass', Math.min(s1 ? 2 : 3, floor.step[i]), { ...o, z: 0 }).px(x, y);
+    let below = 0; while (below < 4 && y + below + 1 < h && inP[i + (below + 1) * w]) below++;
+    if (below < 4) floor.set('grass', below === 0 || hash(x >> 1, 3, s + 13) > 0.56 ? G_SHADE : G_BODY, { ...o, z: 0 }).px(x, y);
+    else if (x + 1 >= w || !inP[i + 1]) floor.set('grass', G_SHADE, { ...o, z: 0 }).px(x, y);
   }
-  // the rim: the patch seeds itself out onto the turf in small tufts, thick by the patch and thinning a few px out, so it has no edge cut by
-  // a rule (flat in the floor and outside the grass cells: nothing to hide in, nothing to mow)
+  // the rim: the patch seeds itself out onto the turf in sprigs, thick by the patch and thinning to nothing ten px out, more of them to the
+  // north and west where the wind takes the seed (flat in the floor and outside the grass cells: nothing to hide in, nothing to mow)
   const turf = (x, y) => { const i = y * w + x, cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); return x >= 0 && y >= 0 && x < w && y < h && !ctx.m.grass[i] && !inP[i] && room.mat[cy * room.cw + cx] === MAT.TURF && !ctx.m.path[i] && !ctx.m.hearth[i] && !ctx.m.water[i] && !ctx.m.yard[i]; };
-  const sr = seedOf(ctx.seed, 'grass-rim');
-  for (let y = P.y0 - 6; y <= P.y1 + 5; y += 4) for (let x = P.x0 - 8; x <= P.x1 + 8; x += 7) {
-    const rx = x + Math.floor(hash(x, y, sr) * 6), ry = y + Math.floor(hash(y, x, sr) * 4); if (!turf(rx, ry) || !turf(rx + 3, ry)) continue;
-    let near = 99; for (let d = 1; d <= 6 && near === 99; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]) { const qx = rx + 2 + dx, qy = ry + dy; if (qx >= 0 && qy >= 0 && qx < w && qy < h && inP[qy * w + qx]) { near = d; break; } }
-    if (near === 99 || hash(rx, ry, sr + 1) > 0.78 - near * 0.11 || vnoise(rx / 11, ry / 11, sr + 4) < 0.42) continue; // in a few runs along the edge, not all the way round
-    const t = { x: rx, y: ry, k: SMALL[Math.floor(hash(rx, ry, sr + 2) * SMALL.length)], flip: hash(ry, rx, sr + 3) < 0.5 };
-    tuftPx(t, (px, py, ch) => { if (ch !== 'a' && ch !== 'b' && turf(px, py)) { floor.set('grass', ch === 'd' || ch === 'e' ? 5 : ch === 'c' ? 4 : 3, { ...o, z: 0 }).px(px, py); ctx.dress.mark(px, py); } });
+  const sr = seedOf(ctx.seed, 'grass-rim'); let sprigs = 0;
+  for (let y = P.y0 - 14; y <= P.y1 + 8; y += 5) for (let x = P.x0 - 16; x <= P.x1 + 14; x += 6) {
+    const rx = x + Math.floor(hash(x, y, sr) * 5), ry = y + Math.floor(hash(y, x, sr) * 4), G = SPRIGS[Math.floor(hash(rx, ry, sr + 2) * SPRIGS.length)], gw = G[0].length, gh = G.length;
+    if (!turf(rx, ry) || !turf(rx + gw - 1, ry) || !turf(rx, ry - gh + 1) || !turf(rx + gw - 1, ry - gh + 1)) continue;
+    let near = 99; for (let d = 1; d <= 11 && near === 99; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]) { const qx = rx + (gw >> 1) + dx, qy = ry + dy; if (qx >= 0 && qy >= 0 && qx < w && qy < h && inP[qy * w + qx]) { near = d; break; } }
+    if (near === 99) continue; const south = ry > (P.y0 + P.y1) / 2 && rx > P.x0 + 8 && rx < P.x1 - 8;
+    if (hash(rx, ry, sr + 1) > (south ? 0.3 : 0.86) - near * 0.065) continue;
+    /* by the patch a sprig's blades are in the light; four px out and more it is all body, and sinks into the lawn */
+    tuftPx({ x: rx, y: ry, flip: hash(ry, rx, sr + 3) < 0.5 }, (px, py, ch) => { if (turf(px, py)) { floor.set('grass', ch === 'T' && near <= 3 ? G_LIGHT : ch === 'T' ? G_BODY : near <= 3 ? G_BODY : G_SHADE, { ...o, z: 0 }).px(px, py); ctx.dress.mark(px, py); } }, G, 0); sprigs++;
   }
-  ctx.grassTufts = tufts;
+  ctx.grassTufts = tufts; ctx.grassSprigs = sprigs;
   // what the alts know of the grass: where its blades stood (the stubble, the scorched stems, the clover)
-  ctx.grassBlades = []; for (const t of tufts) tuftPx(t, (x, y, ch, up) => { if (up === 1 && (ch === 'm' || ch === 'b') && x >= 0 && y >= 0 && x < w && y < h && inP[y * w + x] && hash(x, y, s + 9) < 0.55) ctx.grassBlades.push({ x, y: t.y, cell: t.cell }); });
+  ctx.grassBlades = []; for (const t of tufts) tuftPx(t, (x, y, ch, up) => { if (up === 0 && x >= 0 && y >= 0 && x < w && y < h && inP[y * w + x] && hash(x, y, s + 9) < 0.3) ctx.grassBlades.push({ x, y: t.y, cell: t.cell }); });
 }
 
 /**
@@ -109,7 +109,7 @@ export function paintGrass(ctx) {
  * the patch's edge (so a cut or burnt cell takes its tips with it). Call it when the floor is finished.
  */
 export function grassFringe(ctx) {
-  const { room, floor, w } = ctx, P = patchOf(ctx), h = room.h, inP = P.inP, s = seedOf(ctx.seed, 'fringe'), sm = seedOf(ctx.seed, 'mass'), tufts = ctx.grassTufts || [];
+  const { room, floor, w } = ctx, P = patchOf(ctx), h = room.h, inP = P.inP, s = seedOf(ctx.seed, 'fringe'), tufts = ctx.grassTufts || [];
   const C = ['ramp', 'step', 'n', 'z', 'em', 'part'], bands = new Map();
   const key = (x, y) => Math.floor(y / FRINGE_R) * 1000 + Math.floor(x / FRINGE_W);
   for (let y = P.y0; y <= P.y1; y++) for (let x = P.x0; x <= P.x1; x++) if (inP[y * w + x]) { const k = key(x, y); if (!bands.has(k)) bands.set(k, []); }
@@ -122,7 +122,7 @@ export function grassFringe(ctx) {
       const up = 2 + Math.floor(hash(x >> 1, ry, s) * 3) + (hash(x, ry, s + 1) < 0.25 ? 1 : 0), top = gy - (FRINGE_R - 1) - up;
       for (let y = gy; y >= top && y >= 0; y--) { const i = y * w + x; if (y >= h || !inP[i] || floor.part[i] !== PART.GRASS) continue; const j = (y - gy + b.oy) * b.w + (x - x0); for (const c of C) b[c][j] = floor[c][i]; any = true; }
     }
-    for (const t of list) tuftPx(t, (x, y, ch, up) => { if (x < 0 || y < 0 || x >= w || y >= h || inP[y * w + x]) return; const lx = x - x0, ly = y - gy + b.oy; if (lx < 0 || ly < 0 || lx >= b.w || ly >= b.h) return; b.set('grass', grassStep(band(P, x, t.y, sm), ch), { n: N_UP, z: up, em: 0, part: PART.GRASS }).px(lx, ly); any = true; });
+    for (const t of list) tuftPx(t, (x, y, ch, up) => { if (up < 2 || x < 0 || y < 0 || x >= w || y >= h || inP[y * w + x]) return; const lx = x - x0, ly = y - gy + b.oy; if (lx < 0 || ly < 0 || lx >= b.w || ly >= b.h) return; b.set('grass', TONES[t.band][ch], { n: N_UP, z: up, em: 0, part: PART.GRASS }).px(lx, ly); any = true; }); /* only the blades stand out over the edge (two rows up and more): a body or a skirt past the outline would be a block on the lawn */
     const cells = []; for (let q = 0; q < FRINGE_W / CELL; q++) { const cx = bx * (FRINGE_W / CELL) + q; if (cx >= 0 && cx < room.cw && cy >= 0 && cy < room.ch && room.mat[cy * room.cw + cx] === MAT.GRASS) cells.push(cy * room.cw + cx); }
     if (!any || !cells.length) continue;
     ctx.sprites.push({ id: `fringe-${ry}-${bx}`, kind: 'fringe', buf: b, gx: x0 + b.ox, gy, cell: cells[0], cells, cast: false, blob: false });

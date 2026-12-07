@@ -36,14 +36,14 @@ void main(){
   ivec2 p=ivec2(gl_FragCoord.xy), wp=p+uCam; Surf s=surf(p); vec3 srgb=texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb, alb=toLin(srgb);
   vec2 w=vec2(wp); bool no=unlit(s.cls), empty=s.ramp==0, hero=s.obj==O_HERO, actor=s.cls==C_ACTOR;
   vec4 lb=texelFetch(uLight,p,0), sn=texelFetch(uSun,p,0); vec3 bloom=texture(uBloom,(gl_FragCoord.xy+vec2(uPar))/(vec2(textureSize(uBloom,0))*2.)).rgb*uBloomK;
-  float ao=(s.obj==O_FLOOR||s.obj==O_PROP)&&s.z<=4.?s.ao:1.;
+  float ao=sn.a; /* 1, or the contact mark under a body that stands in shade (light.js KEY_FS); in the sun its mark is shadow, in sn.r */
   // the shade: sky light, cool blue-green; floors take it from above, faces from the side
   vec3 amb=mix(uAmbSide,uAmbUp,clamp(s.n.z,0.,1.)); if(s.cls==C_PART) amb=mix(uAmbSide,uAmbUp,.8);
   if(actor) amb=mix(amb,vec3(lum(amb)),hero?.45:.25)+(hero?uHeroFill:uActorFill);
   amb*=ao;
   // the sun: Lambert with a little wrap; bodies are lit as one upright plane facing the viewer, so no band of light crosses them
   vec3 n=s.n; float nl=s.cls==C_PART?.7:actor?max(0.,(dot(vec3(0.,.55,.83),uDir)+.35)/1.35)*uFaceSun:max(0.,(dot(n,uDir)+uSunWrap)/(1.+uSunWrap));
-  vec3 sun=uKeyCol*nl*sn.r*uKey*mix(1.,ao,.5);
+  vec3 sun=uKeyCol*nl*sn.r*uKey;
   // lamplight: next to no blue, so what is left above the blue is fire. Its hot part washes the surface toward its own grey, ramping with intensity
   vec3 W=lb.rgb*uExposure, cool=min(W,vec3(W.b)), hot=W-cool; float m=max3(hot), warm=m>1e-4?smoothstep(.02,.3,m/max(max3(W),1e-4)):0., core=smoothstep(.5,5.,m);
   if(warm>0.&&!actor){ hot.g*=mix(uAmber,1.,smoothstep(1.,9.,m)); W=hot+cool; }

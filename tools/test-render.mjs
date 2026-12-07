@@ -57,7 +57,8 @@ const LUM = `(x0,y0,x1,y1)=>{ const g=__game; g.app.draw(1); const z=g.R.readPix
   const a=[]; for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const sx=Math.floor(x-cam.x),sy=Math.floor(y-cam.y); if(sx<0||sy<0||sx>=z.w||sy>=z.h)continue; const i=(sy*z.w+sx)*4; a.push(L(z.data[i],z.data[i+1],z.data[i+2]));}
   a.sort((p,q)=>p-q); const q=p=>+a[Math.floor(a.length*p)].toFixed(3); return {p10:q(.1),p50:q(.5),p90:q(.9),n:a.length}; }`;
 const region = (p, r) => p.eval(`(${LUM})(${r.join(',')})`);
-const SUN = [400, 145, 520, 172], SHADE = [90, 27, 170, 43];
+/* SHADE is the two rows of turf at the foot of the north hedge: its shadow is 0.7 of its height long (moods.js shadowLen), so it ends at row 30 */
+const SUN = [400, 145, 520, 172], SHADE = [90, 27, 170, 29];
 
 try {
   console.log(h.renderer);
