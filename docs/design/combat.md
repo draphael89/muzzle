@@ -94,8 +94,13 @@ in one slot, newest wins, held 7 ticks.
 
 | Kind | Look | Rule |
 |---|---|---|
-| `hard` | round, magenta, white core, dark rim | cannot be struck. Roll through it or step round it |
-| `gold` | diamond, gold, pulsing | a swing strikes it back |
+| `hard` | a magenta burr: dark heart, hot rim, eight spikes, turning | cannot be struck. Roll through it or step round it |
+| `gold` | a pale blue-white ball, bigger than the burr, inside a turning gold ring | a swing strikes it back. It flies back as Bram's slug, in the same pale light |
+
+The look was turned round on 2026-12-06 after the first blind gate: an outside reader called the old gold diamond "dodge" and the old
+round pink orb "strike back" in six frames of six (round and pink is the genre's parry ball; pointed and fire-coloured is a hazard).
+Three repaints were screened blind and all three read the right way round; this one was read surest (85 in 100). The sim still calls
+the kind `gold`. Gold now means the ring ("strike this"), never the body of a shot.
 
 Both cost 1 pip. Shots are circles (radius 3 or 4) against the hurt circle. At most 150 hostile shots exist.
 A shot that would be created off screen, or by an enemy off screen, is not created.
@@ -108,10 +113,100 @@ tick 23 and the line flashes pale for 2 ticks) → `fire`: three orbs 18° apart
 centre one gold**, and a small smoke cloud at its lens (radius 12, alive 120) → `rest` 50 ticks → move again.
 Struck by its own orb: 60 ticks stunned. Only one Surveyor may be in `aim` at a time (attack tokens), and the token stays taken 60 ticks after the volley (round 3; it can outlive the rest).
 
+## The Authority's ranks: animals who run machines
+
+David, 2026-12-06: "Let's make sure the enemies have plenty of animals too - shouldn't just be robots." The concept's four enemies
+were all constructs. From here on the Briarwood Land-Clearing & Zoning Authority is staffed by animals, and its machines are the
+tools they carry or drive. Of the four core enemies three are animals; the Surveyor stays a machine. Every Authority animal wears
+the same two marks so they read as one outfit at a glance: **a brass badge or helmet, and one band of the Surveyor's patina teal**
+(an armband, a sash or a collar). None wears red, orange or white (those are Bram's), none goes above L .78, brass stays under a
+third of the body, and the danger colour shows only in the cels of a tell.
+
+All holds are ticks at 60 Hz. The art throws at load if its cels disagree with these tables, as the Surveyor's does.
+
+### The Eminent Domain Bulwark: a boar
+
+A wild boar, upright, broad as a door, behind a riveted cast-iron shield as tall as his chest with NO TRESPASSING stencilled on it
+(two worn lines of paper-coloured marks, not readable letters). Tusks and a small brass surveyor's helmet show over the rim. Rust
+umber bristle (`hide`), ivory tusks (`paper`), iron shield, brass helmet and rivets, a teal sash. About 34 px tall, 26 to 28 wide:
+the widest body in the game. Slow and relentless.
+
+Behaviour: walks 0.45 px a tick straight at Bram behind the shield. The shield covers the front 140 degrees: pellets and motes that
+meet it ricochet and do nothing; a blast, fire underfoot, anything from behind, or a shove that turns him, gets past it. Inside
+40 px he plants the shield (`plant`, the tell, 27 ticks: the shield rises, the rim flashes in the danger colour on the last two
+cels) and slams it down (`slam`): a shockwave arc 34 px deep and 100 degrees wide in front of him, 1 pip, which a roll passes
+through. Then `rest`, shield low, open from the front for 40 ticks. 140 health, radius 9.
+
+| Clip | Holds | In words |
+|---|---|---|
+| `idle` | 12, 12, 12, 12 | breathes behind the shield; an ear flicks |
+| `walk` | 7, 7, 7, 7, 7, 7 | a heavy march, the shield rocking with each step, never lifting off the line of his body |
+| `plant` | 6, 7, 7, 7 | sets his hind trotters, heaves the shield up over his head; the rim is hot on the last two cels |
+| `slam` | 2, 4, 8 | the shield comes down edge first; held low and buried; a short recoil |
+| `rest` | 20, 20 | leaning on the grounded shield, blowing: the opening |
+| `hurt` | 3, 7 | a flash, then knocked back a step off the shield |
+| `stun` | 8, 8 | shield arm hanging, head rolling |
+| `die` | 6, 4, 4, 5, 5, 6 | drops the shield, sits down hard, tips over; the shield falls flat last |
+
+Sockets: `rim` (top middle of the shield, where the slam starts), `head`, `feet`.
+
+### The Defoliant Intern: a rat
+
+A young rat in an apron far too big for him, hunched under a sloshing brass-banded tank strapped to his back with a hose that
+drips. Big ears, a long bare tail, a pencil behind one ear. Dun fur (`dun`), dull salmon ears, nose and tail (`flesh`), a tank of
+dark glass over amber-green liquid (`oil` with a `jade`-free green: use `clover`), brass bands, a teal apron string. About 24 px
+tall with the tank, the smallest body in the game, and the fastest.
+
+Behaviour: sprints at Bram at 1.5 px a tick, dripping a trail of OIL (one cell every 6 px). At 22 px from Bram, or under a quarter
+of his health, he stops and `whistle`s for 33 ticks (the tank swells and shakes, the valve strobes in the danger colour), then the
+tank goes up: a 46 px blast that hurts Bram for 1 pip and everything else for 60, lights the oil, and ends the intern (he is thrown
+clear, sooty and dazed; no gore). Shot or struck mid-whistle he is knocked 48 px along the blow and still goes off where he lands.
+40 health, radius 6.
+
+| Clip | Holds | In words |
+|---|---|---|
+| `idle` | 10, 10, 10, 10 | shifts under the weight, checks the gauge over his shoulder |
+| `run` | 4, 4, 4, 4, 4, 4 | a flat-out scamper bent double, the tank bouncing a beat behind him, tail streaming |
+| `whistle` | 6, 6, 6, 5, 5, 5 | skids, looks back at the tank, the tank swells in three steps, he covers his ears; the valve is hot from the third cel |
+| `hurt` | 3, 7 | a flash, then bowled over backwards onto the tank |
+| `stun` | 8, 8 | sat down, seeing stars, the tank ticking |
+| `die` | 4, 4, 5, 5, 6 | thrown clear, tumbling, lands flat and sooty with one ear twitching |
+
+Sockets: `valve` (the top of the tank), `drip` (the hose end), `head`, `feet`.
+
+### The Cinder Bailiff: a hound
+
+A lean lop-eared hound in a long plum trench coat with the collar up, a brass whistle on a cord, a spark-pistol in each paw. Long
+muzzle, drooping ears, a whip tail out of the back vent of the coat. Tan coat (`fawn`) with a dark saddle (`hide`), the plum coat
+(`plum`), brass buttons and whistle, a teal armband. About 38 px tall and narrow: as tall as the Surveyor, nothing like it in shape.
+
+Behaviour: keeps 90 to 120 px from Bram and circles; vaults hedges and low fences (`vault`) to hold that range, so walls do not
+pin him. `whistle` (the tell, 18 ticks: paw to mouth, the whistle shows the danger colour), then `fire`: three shots 14 ticks
+apart at 2.2 px a tick, aimed where Bram is at each shot, the first two hard and **the third the ball to strike**. Then `rest`
+for 45 ticks. Needs an attack token like the Surveyor. 70 health, radius 7.
+
+| Clip | Holds | In words |
+|---|---|---|
+| `idle` | 10, 10, 10, 10 | weight on one hip, ears lift and drop, a pistol twirls once |
+| `walk` | 5, 5, 5, 5, 5, 5 | a loose lope, coat tails swinging a beat late, ears trailing |
+| `vault` | 4, 5, 6, 4 | gathers, springs with the coat spread, clears, lands in a crouch |
+| `whistle` | 6, 6, 6 | pistols cross at his chest, head back, blows: cheeks puffed, ears flung up |
+| `fire` | 2, 6, 2, 6, 2, 8 | left pistol, recoil, right pistol, recoil, both level for the third, a long recoil with the coat thrown back |
+| `rest` | 22, 23 | blows the smoke off one barrel, glances for the next hedge |
+| `hurt` | 3, 7 | a flash, then folded over the hit with his ears up |
+| `stun` | 8, 8 | swaying, pistols hanging |
+| `die` | 6, 4, 4, 5, 5, 6 | spins on one heel, the coat wraps him, he goes down in a heap of plum with one ear out |
+
+Sockets: `muzzleL`, `muzzleR` (the pistol mouths), `whistle`, `head`, `feet`.
+
+### Still to come
+
+A rook notary that drops stamped notices from above, and the Clearcutter Mk. IV with its fox Commissioner in the cab.
+
 ## The practice yard (hub)
 
 - **Dummy:** cannot die; takes powder and detonates; reports damage dealt in the last 3 seconds.
-- **Pitcher:** when switched on, lobs one gold orb at Bram every 132 ticks.
+- **Pitcher:** when switched on, lobs one ball to strike (kind `gold`) at Bram every 132 ticks.
 
 ## Feel table
 

@@ -8,9 +8,11 @@
 //
 // Reading rules of this game (docs/brief/02-farsick-addendum.md R8, R9, section 9.3):
 //   danger  hostile shots and attack warnings ONLY. No art, prop or UI may use it. Hue band 340-358 is forbidden to everything else.
-//   gold    "strike this back" and the hero's own sparks ONLY. Brass trim is capped at L .72 so gold above L .75 always means that.
+//   gold    "strike this back" (the turning ring round the one shot a swing returns, the parry's star) and the hero's own sparks ONLY.
+//           Brass trim is capped at L .72 so gold above L .75 always means that.
 //   flame   fire only: ragged, rimless, never round.          jade   pickups, the Reclamation Bloom, alchemical glow.
-//   glim    the hero's cut (weapon smear).  scarf is Bram's alone: no enemy wears red or orange.  blaze white is Bram's alone.
+//   glim    the hero's steel: the weapon smear, the hits it lands, and the one enemy shot it can send back (a pale ball, which flies
+//           back as his slug in the same light).  scarf is Bram's alone: no enemy wears red or orange.  blaze white is Bram's alone.
 //   Enemies own one mid-value body hue each (patina, plum, iron, soot) at L .30-.62 and never rise above L .78.
 // DOM-free: runs in the page, a worker, and Node.
 
@@ -68,13 +70,18 @@ const DEF = {
   paper: [[0, 0.25, 0.04, 320], [2, 0.48, 0.04, 40], [4, 0.64, 0.045, 75], [6, 0.76, 0.045, 88], [7, 0.8, 0.04, 92]], // signs, clipboards, notices (capped under white)
   soot: [[0, 0.12, 0.015, 300], [2, 0.19, 0.015, 290], [4, 0.27, 0.015, 280], [6, 0.37, 0.015, 270], [7, 0.46, 0.015, 260]], // boilers, treads, powder grains
   oil: [[0, 0.11, 0.02, 280], [2, 0.16, 0.03, 265], [4, 0.22, 0.04, 240], [6, 0.34, 0.06, 215], [7, 0.52, 0.07, 200]], // pitch and tar, teal sheen on top
-  smoke: [[0, 0.4, 0.015, 280], [2, 0.56, 0.015, 270], [4, 0.72, 0.012, 265], [6, 0.86, 0.01, 260], [7, 0.93, 0.008, 255]], // powder smoke: pale and cool so it shows on lit grass
+  smoke: [[0, 0.36, 0.02, 285], [2, 0.48, 0.02, 275], [4, 0.62, 0.016, 300], [6, 0.76, 0.014, 60], [7, 0.83, 0.014, 85]], // powder smoke: a mid grey with a warm crown. Never the lightest thing in the frame: Bram's white and the ball to strike must read against it (gate 1: white smoke swallowed his head)
   // ---- reserved signals (see the reading rules above) ----
   danger: [[0, 0.3, 0.14, 348], [2, 0.45, 0.2, 350], [4, 0.64, 0.25, 352], [6, 0.8, 0.16, 350], [7, 0.96, 0.04, 350]],
   gold: [[0, 0.38, 0.09, 60], [2, 0.58, 0.14, 72], [4, 0.78, 0.17, 86], [6, 0.9, 0.17, 98], [7, 0.975, 0.07, 100]],
   flame: [[0, 0.3, 0.12, 25], [2, 0.48, 0.19, 32], [4, 0.66, 0.2, 45], [6, 0.78, 0.18, 62], [7, 0.86, 0.15, 78]],
   jade: [[0, 0.3, 0.08, 170], [2, 0.48, 0.13, 162], [4, 0.68, 0.18, 155], [6, 0.84, 0.17, 150], [7, 0.95, 0.08, 145]],
   glim: [[0, 0.3, 0.06, 285], [2, 0.5, 0.07, 265], [4, 0.74, 0.07, 235], [6, 0.92, 0.04, 200], [7, 0.99, 0.01, 180]],
+  // ---- the Authority's animals (appended at the end: ids are positional). No enemy body goes above L .78 or into red, orange or white ----
+  hide: [[0, ...INK], [2, 0.28, 0.05, 30], [4, 0.4, 0.07, 42], [6, 0.53, 0.075, 55], [7, 0.63, 0.07, 62]], // boar bristle: warm rust umber
+  dun: [[0, ...INK], [2, 0.33, 0.025, 50], [4, 0.46, 0.03, 62], [6, 0.6, 0.035, 72], [7, 0.69, 0.035, 80]], // rat and mouse fur: dun taupe
+  fawn: [[0, ...INK], [2, 0.37, 0.06, 55], [4, 0.52, 0.085, 68], [6, 0.66, 0.095, 78], [7, 0.74, 0.085, 84]], // hound coat: tan, livelier than leather
+  flesh: [[0, ...INK], [2, 0.4, 0.05, 12], [4, 0.56, 0.065, 20], [6, 0.69, 0.065, 30], [7, 0.76, 0.055, 40]], // snouts, ears, tails, tongues: dull salmon, far under the scarf's chroma
 };
 
 export const RAMP_NAMES = Object.keys(DEF);
