@@ -448,3 +448,47 @@ The three animal enemies (Bulwark boar, Intern rat, Bailiff hound) now draw thei
 - **Burning oil's "one cel taller"** is the main fire's next tongue cel drawn on hot oil cells, not a taller cel of its own.
 - **The rat's steam is pink.** Danger is the only ramp allowed for a warning, so it reads as a pink jet, not white steam.
 - Nobody but the fx agent has looked at this round.
+# Round 5 (gun)
+
+The blunderbuss shot: it has to read in its first three ticks, and its smoke has to be small, broken up and quick. New modules `src/fx/cels-gun.js` (every typed cel) and `src/fx/gun.js` (pools, stepping and drawing). `src/fx/muzzle.js` was rewritten. `index.js` changes only at hook lines marked `// r5-gun`, in the gun's own cases (`fire`, `dry`, `pellet_hit`, the pellet line of `shot_end`), in `drawClouds`, in `drawMuzzles` and in the pellet branch of `drawFriendly`. `smoke.js` is unchanged. The sim is unchanged: strips exit 0, so no event moved.
+
+### What changed
+
+- **Flash**: typed cels at 0°, 22.5° and 45°, reflected into 16 directions (the 32 slots each show the nearest). Cel 0 (1 tick) is a white lens with a long spike and two separate forward prongs, glim 7 with a thin flame fringe, 116 px or more of near-white in every direction. Cel 1 (2 ticks) is the same pieces split and smaller. Cel 2 (3 ticks) is small 3 px flame licks. Gone by tick 6. The muzzle light is hardest on the white tick only.
+- **Pellets**: a 2x2 glim 7 head with a glim 4 then glim 3 tail, 11 px for 2 ticks and 7 after. The heads are queued and drawn after every tail, so no tail covers a head.
+- **Impact**: `PELLET_STAR` (a 7x7 plus, then four 3 px arms) plus 2–3 sparks along the pellet's line. No smoke. Capped per shot at 4 stars and 9 sparks.
+- **Casing**: one a shot, thrown across the aim and slightly back. A typed 3x2 cel in brass 7 and 4, turning in the air. It bounces twice by tick 16, then lies in a ring of 96 per room, cleared on a room change.
+- **Muzzle smoke**: 2 puffs (`GUN_PUFF`, 9 px wide at most, smoke 6 and 4) drifting off the line of fire on opposite sides. Two-lobed, then parted, then commas. Gone by tick 22.
+- **Hanging powder cloud** (the sim's zone): 6–10 small separate `ZONE_PUFF` cels (5, 8 or 11 px), most on the rim and one or two inside. Sized so they cover 35% of the disc or less (24% measured). Each bobs 1 px on its own clock. None is drawn over Bram's body box. They appear one by one and drop out one by one in the last 30 ticks.
+- **dry**: one 3x2 click puff (`DRY_PUFF`), about a tenth of a shot's smoke.
+
+### Checks added (`node tools/fx-sheet.mjs --check`, exit 0; nothing loosened)
+
+- **gun flash** (fault `dim`): 90 px or more of near-white on the first tick in all 16 directions, and no flame from tick 6.
+- **gun cloud** (fault `coin`): the puffs cover 35% of the disc or less, Bram's box stays clear, and there are 6–10 separate pieces.
+- **gun impact cap** (fault `flood`): one shot's seven hits spawn 4 stars and 9 sparks at most.
+- **gun smoke** (fault `linger`): a shot's smoke is gone by tick 30.
+- **gun casings** (fault `sweep`): after 120 shots the newest 96 lie on the floor, and a room change clears them.
+
+### Look-and-fix passes (seed-21 fight, `tools/strips.mjs` moments plus four of my own)
+
+1. First wiring. The old smoke ring and disc were gone, but the flash (a cone widest at its front) read as an arrowhead pointing back at Bram.
+2. Flash retyped as a fat rhombus. On diagonals it read as a white plate or square. Also, the casing vanished for one frame before it reached the floor ring (an early skip), so I removed the skip.
+3. Flash retyped as a narrow lens with a long spike and separate forward prongs. Reads as a burst. The zone puffs at smoke 5 and 3 with grain read as pebbles.
+4. Zone puffs retyped in smoke 6 and 4 with notched tops and a scalloped underside. They read as puffs now.
+5. Sheet only: the cloud check's floor of 6 pieces failed on seed 62 (rim puffs touching). Rim sizing now fits the gap between neighbours, and the inside puffs sit clear of the rim.
+6. That fit was too strict, so the zones shrank to specks. Now the size comes from the radius first, and the rim count drops before the size does.
+7. The cloud end drops out puff by puff, which is clean. At 22.5° the upper prong joined the lens into one slab.
+8. 22.5° row 3 opened so the prong stands apart. Real frames: frame t and frame t+1 showed the same full fan, so frame 0 was not the single brightest.
+9. Holds changed from 2/2/2 to 1/2/3. Frame 0 is now the only full white fan, and the light drops with it. Powder blast and boar slam: nothing of mine covers Bram or a magenta shot.
+10. Dry-click sheet: tiny, and ends cleanly. Zoom on an early shot: the seven pellets fly abreast, so their tails knit into a lattice with the heads in a white bar. Heads now draw after all tails, and the tails are a step darker.
+
+### Weak spots
+
+- **Pellets fired abreast still read as a small grid or bar** at t+3 and t+4 when all seven fly close together (a short-range shot down-right). The heads stay on top now, but seven tails 1–2 px apart still knit.
+- **The 22.5° flash** is the weakest direction. Its upper prong lies nearly flat along the lens, so it reads as a lens and a bar rather than a fan. Only 16 typed directions cover 32 slots, so the flash can be up to 11° off the aim.
+- **The flame fringe runs all round the white**, which can read as an outline at 3x. At 1x it reads as heat.
+- **Aiming north**, the flash sits over Bram's head for its first ticks (the white tick and the split prongs).
+- Not mine, but in the same frames: the round-4 blast `CLOUD` cels (grey plates and hollow rings after a detonate or cloud blast, e.g. tick 28–40) and the renderer's white enemy hit flash both read louder than the shot. A viewer may blame them on the gun.
+- The casing is small. It reads in motion, but in a still it is easy to miss against scorch.
+- The seed-21 clip has no `dry` event, so the click was judged on its sheet only.

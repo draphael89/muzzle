@@ -20,6 +20,7 @@ import { blastBody, blastRing, hr } from './blast.js';
 import { TONGUE } from './tongues.js';
 import { GUARD, GLOW, CLEAR, smokeCel, scorchKind, scorchDraw, hold, pass } from './smoke.js';
 import { Ranks } from './ranks.js'; // r5-ranks
+import { Gun } from './gun.js'; // r5-gun
 
 export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
@@ -71,6 +72,7 @@ class Fx {
     this.kicks = new Pool(CAP.kicks, 'dx dy mag');
     this.tails = new Pool(CAP.tails, 'x y sz seed');
     this.pools = [this.sparks, this.embers, this.bits, this.puffs, this.stars, this.rings, this.blasts, this.decals, this.muzzles, this.kicks, this.tails];
+    this.gun = new Gun(seed, fault); // r5-gun
     this.scratch = new Overlay(144, 144); // the fireball is composed here, so hollowing it never cuts other effects
     this.ne = 0; this.ns = 0; this.gridN = 0; this.grow = [];
     // light candidates (struct of arrays) and the output records
@@ -89,6 +91,7 @@ class Fx {
   reset() {
     for (const p of this.pools) p.clear();
     this.ranks.reset(); // r5-ranks
+    this.gun.reset(); // r5-gun
     this.wt = 0; this.lastWS = -1; this.hurtT = 0; this.flashT = 0; this.flashL = 1; this.flashV = 0; this.flashB = 0; this.bloomT = -1; this.bloomX = 0; this.bloomY = 0;
     this.out.lights.length = 0; this.out.bloomRing = null; this.out.shake.x = this.out.shake.y = 0; this.out.flashBram = 0; this.out.particles.n = 0;
     const P = this.out.post; P.vignette = P.hurt = P.flash = P.danger = P.freezeTint = 0;
@@ -159,11 +162,10 @@ class Fx {
       case 'fire': {
         const m = this.muzzles.take(MUZZLE_LIFE + 3); this.muzzles.x[m] = x; this.muzzles.y[m] = y; this.muzzles.d[m] = dirIndex(d);
         this.kick(-dcos(d), -dsin(d), 2.4, 6);
-        const ea = d + PI / 2 + this.r(-0.35, 0.35); this.bit(BK.CASING, x - dcos(d) * 7, y + LIFT - dsin(d) * 4, LIFT, ea, this.r(0.9, 1.4), this.r(1.6, 2.1), 70);
-        this.puffAt(PK.M, 1, x + dcos(d) * 11, y + dsin(d) * 8, dcos(d) * 0.6, dsin(d) * 0.4, 1, 0, dcos(d) < 0); // one cloud, gone in under half a second
+        this.gun.fire(e); // the casing, two small puffs off the line of fire, the pellets' impact budget (gun.js)
         break;
       }
-      case 'dry': this.puffAt(PK.S, 1, x, y, 0, 0, 0, 1); this.star(SK.FLECK, x, y); break;
+      case 'dry': this.gun.dry(e); break; // a pinch of smoke and nothing else
       case 'scuff': { // blocked too near the chest: the ball goes out with a dull pop. No ring, no flash, no bell: it must not pass for a parry
         this.star(SK.DIAPOP, x, y); this.puffAt(PK.S, 1, x, y, 0, 0);
         for (let k = 0; k < 3; k++) this.spark(x, y + LIFT, LIFT, d + this.r(-1.2, 1.2), this.r(0.8, 1.8), (this.r(5, 9)) | 0);
@@ -189,7 +191,7 @@ class Fx {
         for (let k = 0; k < n; k++) this.spark(x, y + LIFT, LIFT, this.r(0, TAU), this.r(1, 2.6), (this.r(5, 10)) | 0);
         break;
       }
-      case 'pellet_hit': this.star(SK.FLECK, x, y); break;
+      case 'pellet_hit': this.gun.hit(e); break; // a small star and sparks on along its line, capped per shot
       case 'powder': if (e.d > 0 && e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; this.puffAt(PK.S, 1, x + this.r(-3, 3), y - LIFT, 0, 0, 0, 1); } break;
       case 'shove': { const a = d + PI; this.puffAt(PK.KICK, 0, x + dcos(a) * 4, y + 1, dcos(a) * 0.5, 0, 0, 0, dcos(a) > 0); break; } // KICK is thrown left: mirrored when it goes right
       case 'shove_hit': {
@@ -214,7 +216,7 @@ class Fx {
         if (e.n === 6) { this.ranks.event(e, sim); break; } // r5-ranks
         if (e.n !== 0 && e.n !== 1) break;
         if (e.k === 'hard') this.star(SK.ORBPOP, x, y); else if (e.k === 'gold') this.star(SK.DIAPOP, x, y);
-        else if (e.k === 'pellet' && e.n === 1) { this.spark(x, y + LIFT, LIFT, this.r(0, TAU), 1, 5); this.puffAt(PK.DUST, 0, x, y + LIFT, 0, 0, 0, 1); }
+        else if (e.k === 'pellet' && e.n === 1) this.gun.wall(e);
         break;
       }
       case 'enemy_tell': if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 1; this.tellStart[e.id] = e.tick; this.tellLock[e.id] = e.d; this.tellDir[e.id] = d; this.lockT[e.id] = 0; } break;
@@ -277,6 +279,7 @@ class Fx {
     const P = this.puffs; for (let i = 0; i < P.n; i++) if (P.life[i] > 0 && P.t[i] >= P.delay[i]) { P.x[i] += P.vx[i]; P.y[i] += P.vy[i]; P.vx[i] *= 0.92; P.vy[i] *= 0.92; }
     for (const p of this.pools) if (p !== this.kicks) p.age();
     this.ranks.step(sim); // r5-ranks
+    this.gun.step(); // r5-gun
     for (let i = 0; i < this.ne; i++) { if (this.eFlash[i] > 0) this.eFlash[i]--; if (this.lockT[i] > 0) this.lockT[i]--; if (this.stunT[i] > 0) this.stunT[i]--; if (this.pipT[i] > 0) this.pipT[i]--; if (this.numT[i] >= 0 && ++this.numT[i] > 48) this.numT[i] = -1; }
     if (this.bloomT >= 0 && ++this.bloomT > 84) this.bloomT = -1;
   }
@@ -340,7 +343,7 @@ class Fx {
   }
   lights(sim) {
     this.cn = 0; const p = sim.player, px = p ? p.x : 0, py = p ? p.y : 0;
-    const M = this.muzzles; for (let i = 0; i < M.n; i++) if (M.life[i] > 0 && M.t[i] < 4) this.cand(100, 'muzzle', M.x[i], M.y[i] + LIFT, LIFT, 64, 'flame', 6, 1.4 * (1 - M.t[i] / 4), 0);
+    const M = this.muzzles; for (let i = 0; i < M.n; i++) if (M.life[i] > 0 && M.t[i] < 4) this.cand(100, 'muzzle', M.x[i], M.y[i] + LIFT, LIFT, M.t[i] < 1 ? 72 : 56, 'flame', M.t[i] < 1 ? 7 : 6, M.t[i] < 1 ? 1.8 : 0.9, 0); // r5-gun: the white fan's one tick lights hardest
     const B = this.blasts; for (let i = 0; i < B.n; i++) if (B.life[i] > 0) { const f = 1 - B.t[i] / B.life[i]; this.cand(90 + B.stk[i], 'fire', B.x[i], B.y[i], 12, B.r[i] * 2.4, 'flame', 6, (2 + 0.3 * B.stk[i]) * f * f, 0); }
     const S = this.stars;
     for (let i = 0; i < S.n; i++) {
@@ -440,53 +443,12 @@ class Fx {
   }
 
   /**
-   * the powder cloud on the ground (the sim's zone: where a spark sets off a blast). A low flat drift filled to exactly the sim's radius, its
-   * rim a ring of scallops that creep round it and swell or settle one at a time on slow staggered ticks, so the edge churns; lit along its
-   * top, shaded along its foot; inside, the ground shows through a loose scatter of small typed curls that drift, and a small typed wisp
-   * leaves its top now and then. In the last half second the curls thin out and the rim goes in pieces. Computed, not typed: its radius is the sim's and grows smoothly (16 to 22 px), which no fixed cel can match.
-   * Flat tones only, a step under the passing puffs, so it reads as smoke lying on the ground and not as one more puff.
+   * round 5 (gun.js): the powder cloud on the ground (the sim's zone, where a spark sets off a blast) is 6 to 10 small separate puffs on its
+   * footprint, not a disc; the casings lying in the room; and the muzzle's smoke, first on the fx layer so every other effect and every shot
+   * draws over it.
    */
   drawClouds(G, F, sim) {
-    const Z = sim.zones; if (!Z) return; const sm = RID('smoke'), M = ZM;
-    for (let i = 0; i < Z.length; i++) {
-      const z = Z[i]; if (!z.alive) continue; const gen = (z.gen | 0) * 31 + i, r = Math.min(29, z.r), t = z.t | 0, end = z.life < 30 ? z.life / 30 : 1, cx = Math.round(z.x), cy = Math.round(z.y);
-      const nb = Math.min(24, Math.max(6, Math.round(TAU * r / 6))), rot = t * 0.006 + hr(gen, 0, 1) * TAU;
-      for (let k = 0; k < nb; k++) {
-        const a = rot + (k / nb) * TAU + (hr(gen, k, 2) - 0.5) * 0.4, br = 2.5 + ((hr(gen, k, ((t + k * 9) / 20) | 0) * 3) | 0) * 0.6, d = r - br;
-        ZB[k * 3] = dcos(a) * d; ZB[k * 3 + 1] = dsin(a) * d; ZB[k * 3 + 2] = br * br;
-      }
-      const R0 = r - 2.2, R02 = R0 * R0, ext = Math.ceil(r) + 1, w = 2 * ext + 1;
-      for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
-        let in_ = x * x + y * y <= R02;
-        for (let k = 0; !in_ && k < nb; k++) { const dx = x - ZB[k * 3], dy = y - ZB[k * 3 + 1]; if (dx * dx + dy * dy <= ZB[k * 3 + 2]) in_ = true; }
-        M[(y + ext) * w + x + ext] = in_ ? 1 : 0;
-      }
-      // the rim: the outermost 2 px of the mask (3 along its foot), lit on top, shaded at the foot; near the end it goes in pieces, a
-      // scallop's width at a time. Inside, one flat body step (ZFILL) and a loose scatter of small typed curls that drift slowly sideways
-      for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
-        const q = (y + ext) * w + x + ext; if (!M[q]) continue; const X = cx + x, Y = cy + y;
-        const o1 = !M[q - w] || !M[q + w] || !M[q - 1] || !M[q + 1], o2 = !o1 && (!M[q - 2 * w] || !M[q - 2] || !M[q + 2] || !M[q + 2 * w] || (y > 0 && !M[q + 3 * w]));
-        if (!o1 && !o2) { // the body: one flat step, so the extent reads as smoke lying there. Near the end it goes in 3 px blocks from the edge in
-          if (end < 1) { const bx = (x + 66) / 3 | 0, by = (y + 66) / 3 | 0, ex = bx * 3 - 65 , ey = by * 3 - 65; if (Math.sqrt(ex * ex + ey * ey) / r * 0.7 + hr(bx, by, gen) * 0.3 > end) continue; }
-          G.set(sm, ZFILL, GLOW).px(X, Y); continue;
-        }
-        if (end < 1 && hr(Math.round(datan2(y, x) * 4), 0, gen) > end * 1.2) continue;
-        const foot = y > r * 0.35; G.set(sm, foot ? (o1 ? 3 : 4) : y < -r * 0.35 ? (o1 ? 6 : 5) : (o1 ? 5 : 4), GLOW).px(X, Y);
-      }
-      // inside: over the flat body, a loose scatter of typed wisp strokes (open curves, never rings) on a jittered grid fixed to the
-      // cloud, each one turning between two shapes on its own slow tick and drifting sideways with its row; near the end they thin out
-      const R1 = (r - 4.5) * (r - 4.5);
-      for (let gy = -3; gy <= 3; gy++) for (let gx = -3; gx <= 3; gx++) {
-        const h = hr(gen, gx * 7 + gy, 9); if (h < 0.25 || (end < 1 && h < 1 - end * 0.75)) continue;
-        const ox = gx * 8 + ((hr(gen, gx, gy) * 5) | 0) - 2 + ((t * (gy & 1 ? 0.05 : -0.04)) | 0), oy = gy * 6 + ((hr(gy, gx, gen) * 3) | 0) - 1;
-        const cel = WISP[(((h * 7) | 0) % 3) * 2 + ((((t + ((h * 97) | 0)) / 26) | 0) & 1)], fl = h > 0.7;
-        for (let n = 0; n < cel.n; n++) { const x = ox + (fl ? -cel.x[n] : cel.x[n]), y = oy + cel.y[n]; if (x * x + y * y < R1) G.set(sm, cel.step[n], GLOW).px(cx + x, cy + y); }
-      }
-      if (end < 1) continue;
-      const ph = (t + (gen & 31)) % 60; if (ph < 18 && t > 20) { // now and then a small wisp leaves its top (above actors, guarded off Bram)
-        const c = 1 + ((ph / 5) | 0); smokeCel(F, PUFF_S[Math.min(4, c)], cx + (hr(gen, (t / 60) | 0, 7) - 0.5) * r, cy - r * 0.6 - ph * 0.4, (gen & 1) === 1);
-      }
-    }
+    this.gun.drawZones(G, sim); this.gun.drawGround(G); this.gun.drawPuffs(F);
   }
 
   drawPuffs(G, F, layer) {
@@ -588,7 +550,8 @@ class Fx {
 
   drawMuzzles(F) {
     const M = this.muzzles;
-    for (let i = 0; i < M.n; i++) { if (M.life[i] <= 0) continue; const c = celAt(M.t[i]); if (c < 0) continue; F.cel(FLASH[M.d[i]][c], M.x[i], M.y[i]); }
+    for (let i = 0; i < M.n; i++) { if (M.life[i] <= 0) continue; const c = celAt(M.t[i]); if (c < 0) continue; F.cel(FLASH[M.d[i]][c], M.x[i], M.y[i], false, this.fault === 'dim' ? -3 : 0); }
+    this.gun.drawOver(F); // the pellets' hit stars and sparks
   }
 
   drawSparks(F) {
@@ -656,7 +619,7 @@ class Fx {
     const S = sim.shots; if (!S) return; const T = CAP.trail;
     for (let i = 0; i < S.length; i++) {
       const s = S[i]; if (!s.alive || !s.friendly) continue; const b = s.stop > 0 ? 0 : 1 - alpha, x = s.x - s.vx * b, y = s.y - s.vy * b;
-      if (s.kind === 'pellet') { const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1, f = Math.min(1, (this.trN[i] - 1) * sp / 5), ux = s.vx / sp * f, uy = s.vy / sp * f; F.set('glim', 4, 90).line(x - ux * 5, y - uy * 5, x - ux * 2, y - uy * 2); F.set('glim', 6, 180).line(x - ux * 2, y - uy * 2, x, y); F.set('glim', 7, 255).px(x, y); continue; }
+      if (s.kind === 'pellet') { this.gun.drawPellet(F, x, y, s.vx, s.vy, this.trN[i]); continue; } // gun.js: a 2 x 2 white head, a darker tail
       if (s.kind === 'mote') { const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1; F.set('glim', 5, 140).line(x - s.vx / sp * 4, y - s.vy / sp * 4, x, y); bars(F, x, y, 1, 'glim', 7, 255); continue; }
       if (s.kind === 'slug') this.drawSlug(F, i, x, y, T);
     }

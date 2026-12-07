@@ -625,12 +625,82 @@ function checkRanksCover(fault) {
 }
 const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover']];
 // ------------------------------------------------------------------ r5-ranks end
+// ------------------------------------------------------------------ r5-gun: the blunderbuss (round 5, src/fx/gun.js, cels-gun.js). One block; every check has a planted fault
+const GUN = (() => { // r5-gun
+  const step = (sim, fx, G, F, f) => { sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim); if (f) f(); fx.consume(sim); G.begin(0, 0); F.begin(0, 0); fx.draw(null, sim, { ground: G, fx: F }, 1); };
+  /** tick 0 of a shot: 90 px or more of near-white (glim 7, flame 7) in each of 16 directions; nothing of the flash left by tick 6 */
+  function flash(fault) {
+    let low = 1e9, lowAt = '', late = 0, lateAt = '';
+    for (let a = 0; a < 16; a++) {
+      const sim = fakeSim(), fx = createFx({ seed: 40 + a, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200);
+      for (let t = 0; t < 8; t++) {
+        step(sim, fx, G, F, t === 0 ? () => ev(sim, 'fire', { x: 128, y: 100, dir: a * PI / 8, n: 3, d: 7 }) : null);
+        let w = 0, hot = 0; for (let i = 0; i < F.ramp.length; i++) { const r = F.ramp[i]; if ((r === R.glim || r === R.flame) && F.step[i] === 7) w++; if (r === R.flame) hot++; }
+        if (t === 0 && w < low) { low = w; lowAt = `dir ${a * 22.5}`; }
+        if (t >= 6 && hot) { late = Math.max(late, t); lateAt = `dir ${a * 22.5} t${t}`; }
+      }
+    }
+    if (low < 90) throw new Error(`the flash's first tick has only ${low} px of near-white (${lowAt}); 90 at least`);
+    if (late) throw new Error(`the flash is still there at ${lateAt}; gone by tick 6`);
+    return `the flash's first tick has ${low}+ px of near-white in every direction and is gone by tick 6`;
+  }
+  /** the hanging cloud: its puffs cover at most 35% of the zone's disc, are 6 to 10 apart, and none is drawn on Bram's body box */
+  function cloud(fault) {
+    let worst = 0, at = '', fewest = 99, most = 0, onBram = 0, pAt = 0;
+    for (const [r0, r1, life] of [[16, 22, 150], [12, 12, 120]]) for (let k = 0; k < 6; k++) {
+      const sim = fakeSim(), fx = createFx({ seed: 60 + k, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200), cx = 128, cy = 100;
+      sim.serial = k * 7; if (k >= 3) { sim.player.x = cx + (k - 4) * 8; sim.player.y = cy + 14; }
+      for (let t = 0; t < life + 2; t++) {
+        step(sim, fx, G, F, t === 0 ? () => zone(sim, cx, cy, r0, r1, 30, life) : null);
+        const z = sim.zones[0]; if (!z.alive) break; const r = z.r; let n = 0;
+        const m = new Uint8Array(256 * 200); for (let i = 0; i < G.ramp.length; i++) if (G.ramp[i] === R.smoke) { m[i] = 1; n++; }
+        const c = n / (PI * r * r); if (c > worst) { worst = c; at = `r ${r.toFixed(0)} seed ${60 + k} t${t}`; }
+        if (k >= 3) { const bx = Math.round(sim.player.x), by = Math.round(sim.player.y); for (let y = by - 33; y <= by; y++) for (let x = bx - 10; x <= bx + 9; x++) if (m[y * 256 + x]) onBram++; }
+        if (t === 60 && k < 3) { let pieces = 0; const seen = new Uint8Array(m.length), st = [];
+          for (let i = 0; i < m.length; i++) { if (!m[i] || seen[i]) continue; pieces++; seen[i] = 1; st.push(i); while (st.length) { const q = st.pop(), x = q % 256, y = (q / 256) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (y + dy) * 256 + x + dx; if (m[j] && !seen[j]) { seen[j] = 1; st.push(j); } } } }
+          if (pieces < fewest) pAt = 60 + k; fewest = Math.min(fewest, pieces); most = Math.max(most, pieces); }
+      }
+    }
+    if (worst > 0.35) throw new Error(`the cloud's puffs cover ${Math.round(worst * 100)}% of its disc (${at}); 35% at most`);
+    if (onBram) throw new Error(`cloud puffs drawn on Bram's body box (${onBram} px)`);
+    if (fewest < 6 || most > 10) throw new Error(`the cloud is ${fewest}..${most} separate pieces (seed ${pAt}); 6 to 10`);
+    return `the cloud's puffs cover at most ${Math.round(worst * 100)}% of its disc (${at}), ${fewest}..${most} separate pieces, none on Bram`;
+  }
+  /** seven pellets hitting at once spawn no more than the shot's cap of stars and sparks */
+  function impact(fault) {
+    const sim = fakeSim(), fx = createFx({ seed: 5, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200);
+    step(sim, fx, G, F, () => ev(sim, 'fire', { x: 100, y: 100, dir: 0, n: 3, d: 7 }));
+    step(sim, fx, G, F, () => { for (let j = 0; j < 7; j++) ev(sim, 'pellet_hit', { x: 140, y: 96 + j, dir: 0, id: -1, n: 5, d: 1 }); });
+    const g = fx.gun, s = g.stars.count(), k = g.sparks.count();
+    if (s > 4 || k > 9) throw new Error(`one shot's seven hits spawned ${s} stars and ${k} sparks; 4 and 9 at most`);
+    return `one shot's seven hits spawn ${s} stars and ${k} sparks (cap 4 and 9)`;
+  }
+  /** the gun's smoke: gone by tick 30 */
+  function smoke(fault) {
+    let last = 0;
+    for (let a = 0; a < 8; a++) { const sim = fakeSim(), fx = createFx({ seed: 70 + a, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200);
+      for (let t = 0; t < 70; t++) { step(sim, fx, G, F, t === 0 ? () => ev(sim, 'fire', { x: 128, y: 100, dir: a * PI / 4, n: 3, d: 7 }) : null); for (let i = 0; i < F.ramp.length; i++) if (F.ramp[i] === R.smoke) { last = Math.max(last, t); break; } } }
+    if (last > 30) throw new Error(`a shot's smoke is still there at tick ${last}; gone by 30`);
+    return `a shot's smoke is gone by tick ${last}`;
+  }
+  /** casings stay on the floor: 120 shots leave the newest 96 lying, drawn 300 ticks later; a room change clears them */
+  function casings(fault) {
+    const sim = fakeSim(), fx = createFx({ seed: 9, fault }), G = new Overlay(256, 200), F = new Overlay(256, 200);
+    for (let t = 0; t < 120 * 4 + 300; t++) step(sim, fx, G, F, t % 4 === 0 && t < 480 ? () => ev(sim, 'fire', { x: 40 + (t % 160), y: 40 + ((t * 7) % 120), dir: t * 0.1, n: 3, d: 7 }) : null);
+    let n = 0; for (let i = 0; i < G.ramp.length; i++) if (G.ramp[i] === R.brass) n++;
+    if (fx.gun.keepN !== 96 || n < 96 * 3) throw new Error(`after 120 shots ${fx.gun.keepN} casings lie on the floor (${n} brass px); 96 kept`);
+    const kept = fx.gun.keepN; fx.reset(); if (fx.gun.keepN) throw new Error('casings survive a room change');
+    return `after 120 shots the newest ${kept} casings lie on the floor (${n} brass px), cleared on a room change`;
+  }
+  return [['gun flash', flash, 'dim'], ['gun cloud', cloud, 'coin'], ['gun impact cap', impact, 'flood'], ['gun smoke', smoke, 'linger'], ['gun casings', casings, 'sweep']];
+})(); // r5-gun
 
 async function main() {
   if (CHECK) {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
       ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'],
       ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog']].concat(RANKS_TESTS); // r5-ranks
+    tests.push(...GUN); // r5-gun
     const only = argv.includes('--new') ? 10 : 0;
     let fail = 0;
     for (const [name, f, fault] of tests.slice(only)) {
