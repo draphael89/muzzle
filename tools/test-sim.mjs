@@ -741,7 +741,10 @@ import { execFileSync } from 'node:child_process';
 //  - retained after a full gc over 5,000 ticks <= 150 KB. One 4-slot array kept per tick is about 2x that bound (measured below).
 //  - allocation <= 2,600 B a tick (median chunk): a ceiling ~20% over today's figure, so a new per-tick array of 256 slots (~2 KB)
 //    fails it. One small garbage object a tick (~32 B) is below this probe's resolution: the boxed doubles hide it.
-const HEAP_BOUND = 2600, HEAP_RETAIN = 150 * 1024;
+// 7 December: a shot fired out of a roll now ends the roll, so the roster probe's scripted player walks where it rolled on and the fight
+// runs differently (159 pistol shots, 951 oil drips where it was 162 and 1005); its clean figure moved from 2.1 to 2.5 KB a tick (more
+// boxed doubles in sdSector and shieldBlocks, no new object). The bound moved with it to ~20% over: the planted 256-slot array still adds ~2 KB.
+const HEAP_BOUND = 3000, HEAP_RETAIN = 150 * 1024;
 // A 16 MB young generation: with the default one a scavenge can land inside a 500-tick chunk and take the garbage out of the reading
 // (the planted 256-slot array then read as 700-1,400 B a tick and the control missed it two runs in five)
 const HEAP_NODE = ['--expose-gc', '--min-semi-space-size=16', '--max-semi-space-size=32'];
@@ -1188,7 +1191,8 @@ function rollFireCheck(fault) {
 group('roll into fire', rollFireCheck, [
   { name: 'a roll cannot be cut before tick 13', fault: { over: { bram: { roll: { cancelFrom: 13 } } } } },
   { name: 'a second roll_end when the roll runs out', fault: { patch: (sim) => wrapStep(sim, (s, ev) => { const e = ev.find((q) => q.type === 'roll_end'); if (e) ev.push({ ...e }); }) } },
-], { xfail: 'P2' });
+  { name: 'the shot leaves but he rolls on (eb6a6c9)', fault: { patch: (sim) => wrapStep(sim, (s, ev, b) => { if (b.state === 'roll' && ev.some((q) => q.type === 'fire')) { s.player.state = 'roll'; s.player.t = b.t + 1; } }) } },
+]);
 
 // 19d. over one whole roll he moves once per tick, the roll's own distance
 function rollLastCheck(fault) {

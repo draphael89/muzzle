@@ -73,7 +73,7 @@ function tryStart(sim, p, mx, my, fromRoll) {
   if (b === 'fire') {
     if (p.ammo < 3) { emit(sim, 'dry', p.x, chestY(sim, p)); consume(p); return false; }
     if (p.fireCd > 0) return false; // stays buffered
-    if (fromRoll) endRoll(sim, p);
+    if (fromRoll) { endRoll(sim, p); p.state = 'free'; p.t = 0; } // the shot ends the roll in this tick, as a swing does: he walks (and steers) from now
     fire(sim, p); consume(p); return true;
   }
   if (b === 'shove') { if (p.shoveCd > 0) return false; startShove(sim, p); consume(p); return true; }
