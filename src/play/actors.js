@@ -3,14 +3,19 @@
 // names a drawing and the art never keeps a clock.
 import * as bram from '../art/bram/index.js';
 import * as surveyor from '../art/enemies/surveyor/index.js';
+import * as bulwark from '../art/enemies/bulwark/index.js';
+import * as intern from '../art/enemies/intern/index.js';
+import * as bailiff from '../art/enemies/bailiff/index.js';
 import * as dummy from '../art/enemies/dummy.js';
 import * as pitcher from '../art/enemies/pitcher.js';
 import { CLASS, classTable } from '../art/parts.js';
 import { register } from '../shell/registry.js';
 
-export const ART = { bram, surveyor, dummy, pitcher };
+export const ART = { bram, surveyor, bulwark, intern, bailiff, dummy, pitcher };
+/** the Authority's ranks that fight: every one has the sim's clip names (the sim's `anim.clip` is a clip of the art) */
+export const RANKS = ['surveyor', 'bulwark', 'intern', 'bailiff'];
 const BODY = classTable({}, CLASS.ACTOR);
-const CLASSES = { bram: bram.classes, surveyor: BODY, dummy: BODY, pitcher: classTable({}, CLASS.DEFAULT) };
+const CLASSES = { bram: bram.classes, surveyor: BODY, bulwark: BODY, intern: BODY, bailiff: BODY, dummy: BODY, pitcher: classTable({}, CLASS.DEFAULT) };
 
 const TOTAL = new WeakMap();
 const total = (clip) => { let n = TOTAL.get(clip); if (n === undefined) { n = 0; for (let i = 0; i < clip.cels.length; i++) n += clip.cels[i].hold; TOTAL.set(clip, n); } return n; };
@@ -33,7 +38,7 @@ let done = false;
 export function installActors() {
   if (done) return; done = true;
   register('bram', { clips: bram.clips, frame: (clip, cel, facing) => tag(bram.frame(clip, cel, facing, BRAM.aim, BRAM.kick), CLASSES.bram), sockets: (clip, cel, facing) => bram.sockets(clip, cel, facing, BRAM.aim, BRAM.kick) });
-  for (const kind of ['surveyor', 'dummy', 'pitcher']) {
+  for (const kind of [...RANKS, 'dummy', 'pitcher']) {
     const m = ART[kind], cls = CLASSES[kind];
     register(kind, { clips: m.clips, frame: (clip, cel, facing) => tag(m.frame(clip, cel, facing), cls), sockets: m.sockets });
   }

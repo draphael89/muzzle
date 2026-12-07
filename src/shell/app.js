@@ -37,7 +37,8 @@ export function boot(canvas, q, errors) {
     },
     draw(alpha) { const S = app.scene, h = S.hero; her.x = h.px + (h.x - h.px) * alpha; her.y = h.py + (h.y - h.py) * alpha; S.cam = app.cam.at(alpha, 1, her); D.draw(S, alpha); if (S.sim) audio.frame(S.sim, S.sim.player); if (!marks.frame) marks.frame = performance.now(); },
   };
-  app.goto(first); marks.scene = performance.now();
+  const cast = q.get('cast'); // ?cast=bulwark,intern,intern,bailiff: the Authority's ranks to meet, by name
+  app.goto(first, cast ? { cast: cast.split(',').filter(Boolean), lesson: false } : {}); marks.scene = performance.now();
   const loop = createLoop({ step: app.step, draw: app.draw, frameStart: fit, onError: (e) => { console.error('loop stopped: ' + (e && e.stack || e)); } });
   loop.paused = paused;
   const dbg = installDebug({ app, R, loop, input, errors });

@@ -1,6 +1,6 @@
 // The game scene: the sim, shown. One fixed step asks the sim for a tick and turns what it then holds into the scene the shell draws.
 // DOM-free, deterministic in (seed, inputs). Nothing here is a rule of MUZZLE: rules live in src/game and src/content.
-//   const S = createGame({ seed, room, painted, fx?, audio?, foes? });   S.step(input)   then the shell draws S:
+//   const S = createGame({ seed, room, painted, fx?, audio?, foes?, cast? });   foes: a count of Surveyors; cast: kinds by name   S.step(input)   then the shell draws S:
 //   S.pose() before it asks the actors for their frames, S.paint(layers, alpha) once the overlays are open, S.ui(overlay) for the HUD
 import { createSim } from '../game/index.js';
 import { installActors, celAt, BRAM, ART } from './actors.js';
@@ -9,16 +9,20 @@ import { createAmbient } from './ambient.js';
 
 const DEG = 180 / Math.PI;
 const KICK = [3, 3, 2, 2, 1, 1]; // gun recoil in px on the ticks after a shot
-const BLOB = { bram: { rx: 7, ry: 3 }, surveyor: { rx: 9, ry: 3 }, dummy: { rx: 8, ry: 3 }, pitcher: { rx: 10, ry: 3 } };
+const BLOB = { bram: { rx: 7, ry: 3 }, surveyor: { rx: 9, ry: 3 }, bulwark: { rx: 12, ry: 4 }, intern: { rx: 6, ry: 2 }, bailiff: { rx: 7, ry: 3 }, dummy: { rx: 8, ry: 3 }, pitcher: { rx: 10, ry: 3 } };
+const LIES = { bulwark: 1, intern: 1, bailiff: 1 }; // an animal's body lies where it fell, then breaks up; the Surveyor is a machine and dissolves as it drops
+const BODIES = 8, LIE = 300, BREAK = 40; // bodies kept at once; ticks one lies; the last of them it breaks up over
 const E_CLIP = { move: 'walk', plant: 'plant', aim: 'aim', fire: 'fire', rest: 'rest', stun: 'stun', die: 'die', idle: 'idle' };
 const deg = (a) => ((a * DEG) % 360 + 360) % 360;
 
-export function createGame({ seed = 1, room, painted, fx = null, audio = null, foes = 0, props = undefined } = {}) {
+export function createGame({ seed = 1, room, painted, fx = null, audio = null, foes = 0, cast = null, props = undefined } = {}) {
   installActors();
   const sim = createSim({ seed, room, props });
   const p = sim.player, hud = createHud();
   const hero = { kind: 'bram', x: p.x, y: p.y, px: p.x, py: p.y, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'hero', cast: true, blob: BLOB.bram, see: true };
   const foe = sim.enemies.map((_, i) => ({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'idle', cel: 0, flash: 0, dissolve: 0, slot: 'e' + i, cast: true, blob: null, on: false, hurtT: 0, gen: -1 }));
+  const body = []; for (let i = 0; i < BODIES; i++) body.push({ kind: '', x: 0, y: 0, px: 0, py: 0, z: 0, facing: 0, clip: 'die', cel: 0, flash: 0, dissolve: 0, slot: 'k' + i, cast: false, blob: null, on: false, age: 0 });
+  let bodyN = 0;
   const pitcher = sim.pitcher ? { kind: 'pitcher', x: sim.pitcher.x, y: sim.pitcher.y, z: 0, facing: 0, clip: 'off', cel: 0, flash: 0, dissolve: 0, slot: 'pitcher', cast: true, blob: BLOB.pitcher, throwT: 0 } : null;
   const actors = [];
   const inp = { mx: 0, my: 0, ax: null, ay: null, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false };
@@ -58,16 +62,24 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   function showFoes() {
     for (let i = 0; i < foe.length; i++) {
       const e = sim.enemies[i], a = foe[i];
+      if (a.on && (!e.alive || a.gen !== e.gen) && LIES[a.kind] && a.clip === 'die') lay(a);
       if (!e.alive) { a.on = false; continue; }
       if (!a.on || a.gen !== e.gen) { a.on = true; a.gen = e.gen; a.kind = e.kind; a.px = e.x; a.py = e.y; a.blob = BLOB[e.kind] || BLOB.surveyor; a.hurtT = 99; a.dissolve = 0; }
-      a.x = e.x; a.y = e.y; a.facing = e.kind === 'surveyor' ? e.facing : 0; a.flash = e.flash > 0 ? 1 : 0;
+      a.x = e.x; a.y = e.y; a.facing = e.kind === 'dummy' ? 0 : e.facing; a.flash = e.flash > 0 ? 1 : 0;
       const clips = ART[e.kind].clips; let clip = E_CLIP[e.state] || 'idle', t = e.anim && e.anim.t > 0 ? e.anim.t : e.t;
-      if (e.kind === 'dummy') { clip = a.hurtT < 15 ? (a.big ? 'blast' : 'hit') : 'idle'; t = a.hurtT < 15 ? a.hurtT + 1 : sim.tick; }
+      if (LIES[e.kind]) { clip = e.anim.clip; t = e.anim.t; } // the animals: the sim names the clip (hurt and stun are its states), the art has every one
+      else if (e.kind === 'dummy') { clip = a.hurtT < 15 ? (a.big ? 'blast' : 'hit') : 'idle'; t = a.hurtT < 15 ? a.hurtT + 1 : sim.tick; }
       else if (a.hurtT < 10 && (e.state === 'move' || e.state === 'rest' || e.state === 'idle') && clips.hurt) { clip = 'hurt'; t = a.hurtT + 1; }
       if (!clips[clip]) clip = 'idle';
       a.clip = clip; a.cel = celAt(clips[clip], t < 1 ? 1 : t);
-      a.dissolve = e.state === 'die' ? Math.min(1, Math.max(0, (e.t - 18) / 12)) : 0;
+      a.dissolve = e.state === 'die' && !LIES[e.kind] ? Math.min(1, Math.max(0, (e.t - 18) / 12)) : 0;
     }
+    for (let i = 0; i < BODIES; i++) { const b = body[i]; if (!b.on) continue; b.age++; if (b.age >= LIE) b.on = false; else b.dissolve = b.age > LIE - BREAK ? (b.age - (LIE - BREAK)) / BREAK : 0; }
+  }
+  /** an animal has left the sim: its last drawing stays on the ground (the oldest body gives way when all are taken) */
+  function lay(a) {
+    const b = body[bodyN]; bodyN = (bodyN + 1) % BODIES;
+    b.kind = a.kind; b.x = b.px = a.x; b.y = b.py = a.y; b.facing = a.facing; b.cel = ART[a.kind].clips.die.cels.length - 1; b.blob = a.blob; b.age = 0; b.dissolve = 0; b.on = true;
   }
 
   function listen() {
@@ -85,6 +97,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
 
   function collect() {
     let n = 0; actors[n++] = hero;
+    for (let i = 0; i < BODIES; i++) if (body[i].on) actors[n++] = body[i];
     for (let i = 0; i < foe.length; i++) if (foe[i].on) actors[n++] = foe[i];
     if (pitcher) {
       const P = sim.pitcher, C = ART.pitcher.clips; let clip = P.on ? 'on' : 'off', t = sim.tick;
@@ -126,6 +139,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   S.ui = function ui(ov) { if (S.lesson) S.lesson.ui(ov, S.cam); hud.draw(ov, { hp: p.hp, hpMax: sim.C.bram.hp, ammo: p.ammo, ammoMax: sim.C.blunderbuss.shells * 3, shoveCd: p.shoveCd, shoveMax: sim.C.bram.shove.cooldown, tick: sim.tick }); };
 
   for (let i = 0; i < foes; i++) sim.spawn('surveyor', room.spawn.x + 150 + i * 30, room.spawn.y - 40 + i * 50);
+  if (cast) for (let i = 0; i < cast.length; i++) if (LIES[cast[i]] || cast[i] === 'surveyor') sim.spawn(cast[i], room.spawn.x + 120 + ((i * 37) % 90), room.spawn.y - 60 + ((i * 53) % 130)); // a named cast: kinds in order, spread east of him
   showRoom(); showBram(); showFoes(); collect(); S.pose(); // a paused boot draws before any step: everything has its first drawing now
   return S;
 }
