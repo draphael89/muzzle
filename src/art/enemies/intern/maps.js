@@ -79,23 +79,30 @@ export const DOWN = {
     '..fFFfppf',
     '....fpp..',
   ] },
-  // landed: flat on his side, head to the right, the big ear up; feet and paws poking out under him, the eye shut (k)
-  flat: { a: [8, 5], m: [
-    '..........fppf...',
-    '...fFFFFFfpPPpf..',
-    '.fFFFFFFSSFFFFFf.',
-    'fFFFFFAAAAFFFkFFP',
-    'fffffAAaAAfffffPP',
-    '.kpp..kkk..pp.kk.',
+  // landed: on his back, head to the right, the grey apron up, the four pink feet in the air; the big round ear on the ground behind the
+  // head, the eye shut (k), the nose at the end. Read at 1x by the feet and the ear: a rat on his back, not a strip of fur.
+  flat: { a: [11, 8], m: [
+    '.............ffff.......',
+    '..PP....PP..fpPPpf......',
+    '..pp....pp..fpPppf......',
+    '...f.....f..fppppf......',
+    '..fFFFFFFFFffFppfFFFF...',
+    '.fFAAAAAAAAFFFFFFFFFFF..',
+    'fFAAAAaAAAAAFFFFFkkFFFP.',
+    'kfffSSffffffffffffffffPP',
+    '.kkkk...kkkkkkkkkkkkkk..',
   ] },
-  // the same, the ear flopped down over his eye: the twitch
-  flat2: { a: [8, 5], m: [
-    '.................',
-    '...fFFFFFFFFfff..',
-    '.fFFFFFFSSFFpPPpf',
-    'fFFFFFAAAAFFfppFP',
-    'fffffAAaAAfffffPP',
-    '.kpp..kkk..pp.kk.',
+  // the twitch: the fore paws have dropped, the ear flopped forward over the eye
+  flat2: { a: [11, 8], m: [
+    '........................',
+    '..PP....................',
+    '..pp....PP..............',
+    '...f....pp..............',
+    '..fFFFFFFfFf...fffFFF...',
+    '.fFAAAAAAAAFFFfpPPpfFF..',
+    'fFAAAAaAAAAAFFfpPppfFFP.',
+    'kfffSSffffffffffppfffFPP',
+    '.kkkk...kkkkkkkkkkkkkk..',
   ] },
 };
 for (const [k, q] of Object.entries(DOWN)) checkMap(K, 'down ' + k, q.m);

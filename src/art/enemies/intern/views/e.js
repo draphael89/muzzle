@@ -357,8 +357,8 @@ export const die = [
     shadow: [[-10, -1, 8, 1]], sock: { head: [-6, -17], feet: [[-6, -10]] } },
   { ...NONE, whole: { map: DOWN.ball2, at: [-8, -4] }, bits: [[-11, -4, 'lid', 'm'], [8, -2, 'cup']], tail: [[-11, -7], [-14, -9], [-17, -8], [-19, -5]], order: ['bits', 'tail', 'whole'],
     shadow: [[-12, -1, 8, 1]], sock: { head: [-6, -4], feet: [[-8, -11]] } },
-  { ...NONE, whole: { map: DOWN.flat, at: [-4, -1] }, bits: [[-4, -9, 'lid', 'm'], [9, 0, 'cup']], tail: [[-12, -3], [-16, -3], [-19, -2], [-21, -4]], order: ['bits', 'tail', 'whole'],
-    shadow: [[-12, -1, 17, 1], [-7, -8, 6, 1], [6, 1, 7, 1]], sock: { head: [2, -5], feet: [[-7, -1], [-3, -1]] } },
-  { ...NONE, whole: { map: DOWN.flat2, at: [-4, -1] }, bits: [[-4, -9, 'lid', 'm'], [9, 0, 'cup']], tail: [[-12, -3], [-16, -3], [-19, -2], [-21, -2]], order: ['bits', 'tail', 'whole'],
-    shadow: [[-12, -1, 17, 1], [-7, -8, 6, 1], [6, 1, 7, 1]], sock: { head: [2, -5], feet: [[-7, -1], [-3, -1]] } },
+  { ...NONE, whole: { map: DOWN.flat, at: [-4, -1] }, bits: [[-11, 4, 'lid', 'm'], [4, 4, 'cup']], tail: [[-12, -3], [-16, -3], [-19, -2], [-21, -4]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-16, -1, 24, 1], [-14, 5, 7, 1], [1, 5, 7, 1]], sock: { head: [0, -9], feet: [[-12, -8], [-6, -8]] } },
+  { ...NONE, whole: { map: DOWN.flat2, at: [-4, -1] }, bits: [[-11, 4, 'lid', 'm'], [4, 4, 'cup']], tail: [[-12, -3], [-16, -3], [-19, -2], [-21, -2]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-16, -1, 24, 1], [-14, 5, 7, 1], [1, 5, 7, 1]], sock: { head: [0, -9], feet: [[-12, -8], [-6, -8]] } },
 ];

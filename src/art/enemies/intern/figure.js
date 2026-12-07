@@ -128,7 +128,7 @@ export function drawBody(p, V) {
     else if (k === 'head') { map(V.HEAD, p.head, P.head); gap(b); }
     else if (k === 'strings') { const s = straps(p, V); if (s) part((t) => drawStrings(t, s)); }
     else if (k === 'nozzle' && p.nozzle) part((t) => stampAt(t, NOZZLE[p.nozzle[2]], p.nozzle[0], p.nozzle[1], { part: P.nozzle }));
-    else if (k === 'whole' && p.whole) part((t) => stampAt(t, p.whole.map, p.whole.at[0], p.whole.at[1], { part: P.torso, mirror: p.whole.mirror, parts: { ...GP, S: P.torso } }));
+    else if (k === 'whole' && p.whole) part((t) => stampAt(t, p.whole.map, p.whole.at[0], p.whole.at[1], { part: P.torso, mirror: p.whole.mirror, parts: { ...GP, S: P.torso, P: P.foot, p: P.foot } })); // the pink feet, ear and nose of a whole-body map are kept from clean-up
     // the burst tin's two halves (die): [x, y, 'lid' | 'cup', 'm'?] each
     else if (k === 'bits' && p.bits) p.bits.forEach((q) => part((t) => stampAt(t, HALF[q[2]], q[0], q[1], { part: P.tank, mirror: q[3] === 'm', parts: { ...GP, t: P.band, B: P.band, b: P.band, o: P.string } })))
     else if (k === 'stars' && p.stars) part((t) => stampAt(t, STARS[p.stars[2]], p.stars[0], p.stars[1], { part: P.star }));
