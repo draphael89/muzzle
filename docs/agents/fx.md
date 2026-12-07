@@ -538,16 +538,17 @@ Look-and-fix passes. Clip: `tools/clip.mjs`, seed 21, 1200 ticks, the brief's ca
 7. **What it leaves (hound zoom):** thrown at 1.3-3.0 px a tick, scraps landed up to 60 px off. They read as confetti over the field, not as remains. Speed is now 0.6-1.6 (badge 0.5-1.0), so the pile lies within about 30 px, along the hit.
 8. **What it leaves (machine zoom):** the surveyor's resting plates were 3×2 crumbs. The resting cels of patina, iron, brass, lens and tuft are retyped as 4-5 px plates and tufts, still within the 3-5 px brief, and every piece is still 3 px or more by the check.
 9. **Ends cleanly in time:** the ring's last 1 px dashes lingered to tick 13 as faint white circles, reading like a UI reticle after the burst had gone. The ring now ends after tick 11. It still reaches the full reach at tick 8, and the check holds within 0.5 px.
-10. **Re-look at every moment (p9 clip).**
-    - Frame 0 is the biggest and brightest thing in each blast and each kill.
-    - Bram stays readable throughout, and the enemy's white flash shows from tick 2.
-    - In the stacked blast of m1, the second core touches Bram's head for its two white ticks, which is within the limit.
+10. **Re-look on the final build (p9 clip).** I opened 3-powder-blast, 8-tank-blast and m1 at full width, plus zooms of the machine death and of the first blast's ground point over ticks 0-160.
+    - Frame 0 is the biggest and brightest thing.
+      - 8-tank-blast: the white core at t+8 stands clear of the bailiff's held white flash, and the fireballs and ring reach the full splash at t+12.
+    - Bram stays readable.
+      - m1: in the stacked blast, the second core touches Bram's head for its two white ticks, within the limit.
     - Everything ends on time.
-    - Nothing above detail level remains, so this pass changed no code. The detail faults are listed below.
+    - No code changed in this pass. The two things the zooms show are below, as weak spots: the m1 scorch, and the surveyor's plates under the bushes.
 
 Checks: `node tools/fx-sheet.mjs --check` exits 0, and every planted fault is caught, old and new. `tools/strips.mjs` exits 0 on every pass, so events land on the same ticks and the sim is unchanged.
 
-Final strips: `p9/strips/` and `p8/z/` (zooms) in this worker's scratch. Not committed, by the house rule.
+Final strips: `p9/strips/` and `p9/z/` (zooms) in this worker's scratch. Not committed, by the house rule.
 
 ### Weak spots
 
@@ -556,7 +557,9 @@ Final strips: `p9/strips/` and `p8/z/` (zooms) in this worker's scratch. Not com
 - **The bloom halo** (owned by the renderer) softens the edges of the white core at 1x. The core reads as a glow rather than hard discs.
 - **At 3x the fireballs look a bit like fruit**: round, with a highlight. At 1x they read as fire.
 - **The scorch is a few typed patches**, mirrored. On a busy floor a repeat can show.
-- An orange glow under a blast from t+5 to t+20 is the burning grass's fire-cluster light (`index.js` lights, not mine). It can be mistaken for a lingering blast.
+- An orange glow sits under the first blast from t+5 to t+20. It is the sim's fire, not the blast's lamp: the event log has `ignite` at (260,183) on the tick after `detonate` at (261,183), and fire clusters light the ground in `index.js`. It can be mistaken for a lingering blast.
+- **In the first blast (m1), the scorch does not stand out at t+6 to t+20.** It lies inside an enemy's long shadow and under that fire's light, and the fire burns over it from t+40. It is drawn (the sheet check counts it), and it reads clearly where the ground is open (m3, t+80 and later). No puff covers it.
+- **The surveyor's plates landed in the foreground bushes** in the machine death. Teal pieces fall into the canopy at t+30, and only the scuff is plain at t+200. A body killed toward open ground shows its plates (the sheet rows).
 - The old `this.blasts` and `this.decals` pools are still built in the constructor, unused, and the old `blastBody, blastRing, hr` import line is left as it was. Both are left to keep the merge small.
 - `tank_blast` is another worker's case. It calls `blast(x, y, r, n, d)` with the signature unchanged and gets all of the above.
 - Nobody but this worker has looked at the round.
