@@ -15,15 +15,27 @@ voices -> family level x distance x pan law -> pan -> sfx bus -> 28 Hz HP -> ban
   bell's place against the gun).
 - **Family levels** (`FAMILIES`: player, gun, cue, blast, hit, cleaver, enemy, debris, step): a new stage; every family is at **0 dB** (before
   this round there was no family stage, so also 0). The levelling that mattered was on the buses, the pan law, the duck and the pile dip;
-  the families carry the priority and the caps today and are where a later balance pass should turn things.
+  the families carry the priority and the caps today and are where a later balance pass should turn things. Measured, solo cases, rms
+  before -> after: everything on the main bus is 1.4-1.5 dB down (the trim): player_hurt -20.5 -> -21.9, warnings (enemy_tell, strain,
+  kettle, pea) each -1.5, cleaver swing_hit_3 -23.3 -> -24.8, hits (shove_hit, enemy_die, slug_hit) -1.4 to -1.8, debris and steps -1.3 to
+  -1.5, parry -19.1 -> -20.6; the gun **holds**, -17.1 -> -16.9 (rms@80 -9.9 -> -9.6), so it gained ~1.7 dB on everything else; blasts
+  detonate_3 -19.6 -> -20.7, tank_blast -21.1 -> -23.5, cloud_blast -22.3 -> -22.8, slam -18.6 -> -19.9 (their peaks 2.7-3.7 dB lower:
+  the high-pass and the re-voicing took their sub-40 peaks); enemy_fire -30.0 -> -32.8 (panned in its case: the pan law).
 - **Pan law** (`panLaw`): the StereoPanner is equal-power, so a voice panned to 0.75 left its louder side 2.8 dB over its centred level; a
-  slam off to one side outpeaked the centred gun. The louder side now stays at the centred level.
+  slam off to one side outpeaked the centred gun. The louder side now stays at the centred level, for the loud families only (player, gun,
+  blast, hit); the warnings and the small sounds keep their level wherever they are.
 - **Punch path high-pass** (`PUNCH_HP` 40 Hz, `PUNCH_HP_STAGES` [1, 1]): one Butterworth stage before the punch compressor (rumble no longer
   drives it) and one after (the compressor's fixed make-up gain cannot bring the lows back). **Web Audio reads a lowpass/highpass `Q` in dB**:
   `Q = 0.707` is a linear Q of 1.09, a bump at the corner; a Butterworth stage is `Q = -3.01`. The first try with 0.707 barely moved the energy
   under the corner and made the punch path louder. The older 0.707 filters are left as they were.
-  Corner chosen by a sweep of 25-45 Hz (fight pre-ceiling, energy under 40 Hz, slam vs gun below 120 Hz, the gun's rms@80): 40 Hz is the
-  highest that keeps the gun's sub (64 -> 32 Hz glide; its first 80 ms are above the corner) and lets the slam be re-voiced above it.
+  The first corner sweep (25-45 Hz) ran with the wrong Q and does not count. Re-swept with the shipped stages, after re-voicing the slam
+  and the blasts above the corner: 30 / 35 / 40 Hz give fight pre-ceiling -1.10 / -1.24 / -1.38 dBFS and 42 / 36 / 29 ceiling ticks, and
+  detonate_3 rms@80 -12.3 / -12.6 / -13.0, tank_blast -14.4 / -14.6 / -14.8. Lower corners buy the blasts 0.4-0.7 dB of body for more
+  ceiling work; 40 Hz stays. **Re-voiced above it** (they glided to 18-28 Hz, under the corner, and lost 3-5 dB of body below 120 Hz to the
+  first high-pass): the slam (84/56/42 Hz body), detonate (boom 110-12n Hz, glide 0.8, was 92-12n and 0.5), tank_blast (boom 80 Hz, glide
+  0.75, was 70 and 0.5), cloud_blast (62 Hz, was 55). Body below 120 Hz before -> after (rms@80 / <120 Hz all): detonate_3 -11.4 / 26.0 ->
+  -13.0 / 24.4, tank_blast -12.2 / 24.6 -> -14.8 / 22.0, cloud_blast -13.5 / 23.0 -> -15.1 / 22.0; about the 1.5 dB trim for detonate, 1 dB
+  more for the tank and the cloud. The gun keeps its sub (64 -> 32 Hz glide; its first 80 ms are above the corner).
 - **Per-tick cap** (`TICK_CAP` 10 voices on one 1/60 s tick, each family its `cap`): past a family's cap the newcomer is refused; past
   `TICK_CAP` it evicts the lowest-priority voice already started on the tick (silenced before its first sample) if it outranks it.
   Priority: player hurt/die, gun, cues, blasts, hits, cleaver, enemy, debris, footsteps. The parry and the warnings are outside it (as before:
@@ -41,40 +53,44 @@ voices -> family level x distance x pan law -> pan -> sfx bus -> 28 Hz HP -> ban
 ### Before and after (seed 7003 fight, 13.5 s; demo 12.5 s; the demo script now opens with the loop's start tick and plays clear on the kill's tick, numbers for the new script both sides)
 | | fight before | fight after | demo before | demo after |
 |---|---|---|---|---|
-| peak before the ceiling | **+1.61 dBFS** | **-1.39** | -0.47 | **-2.40** |
-| loudness | -16.0 LUFS (rms -16.8) | -17.8 LUFS (rms -18.8) | -18.8 LUFS (rms -20.6) | -21.6 LUFS (rms -23.1) |
-| crest | 18.4 dB | 17.4 | 20.2 | 20.7 |
+| peak before the ceiling | **+1.61 dBFS** | **-1.38** | -0.47 | **-2.40** |
+| loudness | -16.0 LUFS (rms -16.8) | -17.4 LUFS (rms -18.7) | -18.8 LUFS (rms -20.6) | -21.5 LUFS (rms -22.9) |
+| crest | 18.4 dB | 17.3 | 20.2 | 20.5 |
 | ticks the ceiling shaped (over 0.62) / past 0.85 | 59 / 12 of 809 | 29 / 1 | 21 / 4 of 750 | 7 / 0 |
-| energy under 40 Hz | 34.6 dB, 21.5% | 27.6 dB, 6.7% | 27.6 dB, 11.4% | 21.3 dB, 4.7% |
+| energy under 40 Hz | 34.6 dB, 21.5% | 27.4 dB, 6.3% | 27.6 dB, 11.4% | 20.8 dB, 4.0% |
 Loudest five, fight before: +1.61 swing_hit+detonate+enemy_die+clear (one tick), +1.26 slam+player_hurt, +1.17 swing_hit+detonate+cloud_blast,
-+0.79 slam, +0.57 tank_blast+enemy_die. After: -1.39 slam (close, centred, over the fire bed and a swing), -1.76 fire, -1.82 fire, -2.14
-tank_blast+enemy_die, -2.24 fire. Demo after: -2.40 fire, -2.54 fire, -4.23 parry, -5.26 detonate+enemy_die, -5.98 step.
-The punch path alone, carrying the heavies in a row (the `hp` rule): 2.9% of its energy under 40 Hz (11.7% with the high-pass let down to 10 Hz).
++0.79 slam, +0.57 tank_blast+enemy_die. After: -1.38 slam+swing (close, centred), -1.74 fire, -1.77 fire, -2.16
+tank_blast+enemy_die, -2.23 fire. Demo after: -2.40 fire, -2.54 fire, -4.23 parry, -5.30 swing_hit+detonate, -6.17 detonate+enemy_die.
+The punch path alone, carrying the heavies in a row (the `hp` rule): 1.1% of its energy under 40 Hz. Since the heavies are now voiced above
+the corner they barely test the filter, so the rule also feeds a 25 Hz and an 80 Hz sine into the punch path: 25 Hz comes out 17.1 dB under
+(0.3 dB with the corner let down to 10 Hz, the plant).
 
 **The gun against the cleaver** (`swing_hit_3`, solo cases): rms 6.2 -> 7.9 dB ahead, rms@80 ms 4.7 -> 6.5, pre-ceiling peak 4.3 -> 5.1. The gun
-still leads every sound but the parry at rms@80 (-9.6 vs detonate_3_d6 -12.6). Weak spot: in the fight the close slam's *moment* tops the gun's by
+still leads every sound at rms@80 (-9.6 vs detonate_3_d6 -11.9). Weak spot: in the fight the close slam's *moment* tops the gun's by
 0.4 dB (the slam solo, centred: -3.3 to -2.8, under the gun's -3.2 to -1.5).
 
-### The loop's four sounds (alone, through the chain; length from onset to 40 dB under its own peak)
-| sound | length | peak | centroid | built from |
-|---|---|---|---|---|
-| `notice_torn` | 259 ms | -17.2 dBFS | 4.56 kHz | 26 high-passed noise grains (5.2-7 kHz) easing in and out over 210 ms, a 7.2 kHz hiss, a thin 900 Hz paper body; a 240 Hz knock with a 720 Hz click at 205 ms |
-| `fight_start` | 478 ms | -7.4 dBFS | 84 Hz | waits 200 ms (the rip); a struck timber: 120 Hz strike and 68 Hz body on the punch path, brown thud, 520 Hz knock; a swell of D2 + A2 sines and dark brown noise opening 220 -> 420 Hz, 250 ms up, cut |
-| `prop_leave` | 145-183 ms | -31 dBFS | 274 Hz (dummy), 416 Hz (pitcher) | three light knocks 18 ms apart (straw-pink for the dummy, wood-white for the pitcher) |
-| `clear` (was 1.70 s, a seven-note chord) | 786 ms | -11.5 dBFS | 213 Hz | D4 -> A3 -> D3, 150 ms apart, each a sine with a soft octave and a slow beat under 1.1 kHz, one 5.3 kHz glint |
-The rip and the drum on one tick: each loses 0.0 / 0.1 dB in its own band (4.6-12 kHz, 40-400 Hz) against itself alone, and the other sits -43.9 / -17.2 dB under it there. The cue family is not
+### The loop's four sounds (alone, through the chain; length from onset to 40 dB under its own peak, and from the event's tick to the last sample over -60 dBFS, room tail included)
+| sound | length | tick to -60 dBFS | peak | centroid | built from |
+|---|---|---|---|---|---|
+| `notice_torn` | 259 ms | 0.35 s | -16.7 dBFS | 4.56 kHz | 26 high-passed noise grains (5.2-7 kHz) easing in and out over 210 ms, a 7.2 kHz hiss, a thin 900 Hz paper body; a 240 Hz knock with a 720 Hz click at 205 ms |
+| `fight_start` | 356 ms | 0.74 s | -7.5 dBFS | 87 Hz | waits 180 ms (the rip); a struck timber: 120 Hz strike and 68 Hz body on the punch path, brown thud, 520 Hz knock; a swell of D2 + A2 sines and dark brown noise opening 220 -> 420 Hz, 220 ms up, cut; room send 0.06 |
+| `prop_leave` | 145-183 ms | 0.06 s | -30 dBFS | 274 Hz (dummy), 416 Hz (pitcher) | three light knocks 18 ms apart (straw-pink for the dummy, wood-white for the pitcher) |
+| `clear` (was 1.70 s, a seven-note chord) | 704 ms | 0.79 s | -11.6 dBFS | 214 Hz | D4 -> A3 -> D3, 150 ms apart, each a sine with a soft octave and a slow beat under 1.1 kHz, one 5.3 kHz glint; room send 0.12 (was 0.3) |
+`fight_start` is under 600 ms by the 40 dB measure but its room tail reaches -60 dBFS 0.74 s after the tick (0.55 s after its own onset).
+The rip and the drum on one tick: each loses 0.0 / 0.07 dB in its own band (4.6-12 kHz, 40-400 Hz) against itself alone, and the other sits -44.4 / -16.0 dB under it there. The cue family is not
 "loud" (no duck, no pile) so the two never push each other down.
 
 ### New rules (each with a plant `--prove` confirms)
-`mixceil` (no longer expected to fail; plant: main bus 4 dB hotter), `hp` (plant: the high-pass at 10 Hz), `cap` (`burst_flood`: 30 events on one
+`mixceil` (no longer expected to fail; plant: main bus 4 dB hotter), `hp` (the heavies' share under 40 Hz, and a 25 Hz probe sine at least 12 dB under an 80 Hz one; plant: the high-pass at 10 Hz), `cap` (`burst_flood`: 30 events on one
 tick, the gun and Bram hurt sent last; plant: the cap off), `cue` (plants `cue`: the rip made a long dull hum; `cuemask`: the drum lands with the
-rip, over it), `determinism` (plant: state carried between renders). `budget` now has its own multi-tick burst (`burst_swarm`): with the cap,
+rip, over it), `determinism` (plant: state carried between renders). The brief said a determinism rule already existed; it did not, so this one is new. `budget` now has its own multi-tick burst (`burst_swarm`): with the cap,
 `burst_everything` (one tick) no longer reaches 24 voices. `PENDING` in audio-check.mjs is empty.
 
 ### Listen first
 `fight.wav` at 8.8 s (the slam close) and every shot: is the gun still the star at -3 dB less on the main bus? `demo.wav` 0.1-0.7 s: the rip, then
 the drum; does the drum say "the room has changed" or just "thud"? `clear.wav`: warm and settled, or thin? The pile dip on gun + kill: does the
-kill's pop vanish? WAVs: `$AUDIO_OUT`, else `<os tmp>/muzzle-audio`.
+kill's pop vanish? Weak spot: a warning that sounds inside a pile-up (2+ loud voices in 100 ms) is pulled down with the rest of the sfx bus by
+the pile dip (-2.5 dB for two, -4 for three, for 120 ms); the per-warning mask test (a single blunderbuss) does not catch that. WAVs: `$AUDIO_OUT`, else `<os tmp>/muzzle-audio`.
 
 ## 2026-12-06 (audio round 2): the Authority's animals get their sounds; weight under the gun, the kills and the blasts; an events check
 

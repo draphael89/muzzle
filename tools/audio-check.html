@@ -258,7 +258,11 @@ window.punchLow = async () => {
   const at = { x: 160, y: 121 }, evs = ['fire', 'slam', 'detonate_3', 'tank_blast', 'cloud_blast'].map((n) => ({ ...CASES.find((c) => c[0] === n)[1], ...at }));
   const r = await render(4, (e) => { e.nodes.comp.disconnect(); e.nodes.parry.disconnect(); evs.forEach((ev, i) => e.handle(ev, 0.05 + i * 0.75, LISTENER, SIM)); });
   const m = mono(r.buf), under = lowShare(m, PUNCH_HP), u120 = lowShare(m, 120);
-  return { corner: PUNCH_HP, underShare: under.share, underDb: under.lowDb, weightDb: dB(Math.pow(10, u120.lowDb / 10) - Math.pow(10, under.lowDb / 10)) };
+  // the filter itself, whatever the sounds carry: a quiet 25 Hz sine and an 80 Hz one fed straight into the punch path, steady-state rms out
+  const probe = async (f) => { const q = await render(1, (e) => { e.nodes.comp.disconnect(); e.nodes.parry.disconnect(); const o = e.ctx.createOscillator(); o.frequency.value = f; const g = e.ctx.createGain(); g.gain.value = 0.03; o.connect(g); g.connect(e.nodes.punch); o.start(0); });
+    const x = mono(q.buf); let a = 0, n = 0; for (let i = Math.floor(0.5 * SR); i < x.length; i++) { a += x[i] * x[i]; n++; } return 10 * Math.log10(a / n || 1e-30); };
+  const sub = await probe(25), body = await probe(80);
+  return { corner: PUNCH_HP, underShare: under.share, underDb: under.lowDb, weightDb: dB(Math.pow(10, u120.lowDb / 10) - Math.pow(10, under.lowDb / 10)), probeDb: body - sub };
 };
 /** spectral centroid, Hz, of a mono signal (whole render) */
 function centroid(m) {

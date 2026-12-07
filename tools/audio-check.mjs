@@ -34,7 +34,8 @@
 //   cap            no burst starts more than TICK_CAP voices on one tick, nor more of a family than its cap (engine.js FAMILIES); in burst_flood
 //                  (a blast that kills three, 30 events on one tick) player_hurt and fire, sent last, still play: the priority order evicts
 //   hp             the punch path alone, carrying the heavies (gun, slam, detonation, tank, cloud) one after another, keeps at most HP_SHARE of
-//                  its energy under PUNCH_HP (its high-pass corner)
+//                  its energy under PUNCH_HP (its high-pass corner); and a 25 Hz sine fed into the punch path comes out at least HP_PROBE_DB
+//                  under an 80 Hz one (the filter itself, since the heavies are now voiced above the corner and barely test it)
 //   cue            notice_torn, fight_start, prop_leave (both props) and clear each sound, within the length (onset to 40 dB under its own peak), peak and centroid
 //                  bands in CUES; each prop_leave sits PROP_UNDER dB under the rip and the drum; with the rip and the drum on one tick,
 //                  neither loses more than CUE_MASK_DB in its own band (notice_torn 4.6-12 kHz, fight_start 40-400 Hz) against itself alone,
@@ -62,6 +63,7 @@ const PLANTS = { peak: 'peak', band: 'band', concentration: 'concentration', sil
 const WARN_GAP = 12, MASK_DB = -3, PRE_CEIL_DB = -1, PRE_CEIL_BURST_DB = 0.5, GUN_MARGIN = 0.5, SLAM_MARGIN = 0.5;
 const CEIL_LIN = 0.85; // engine.js CEIL
 const MIX_CEIL_DB = -0.5; // the audit plan P5: a fight at most -0.5 dB before the ceiling (+1.1 at eb6a6c9, +1.61 at 6b5d0f9)
+const HP_PROBE_DB = 12; // audio round 3: the filter itself: two Butterworth stages at 40 Hz put 25 Hz about 17 dB under 80 Hz; a corner let down to 10 Hz, about 0
 const HP_SHARE = 0.06; // audio round 3: the punch path under its corner (40 Hz): 39.6% with no high-pass (and the old slam), 2.9% with it, 11.7% let down to 10 Hz
 /** the cues of audio round 3: length (s, from onset until it stays 40 dB under its own peak), peak (dBFS) and spectral centroid (Hz) bands, set from the brief and the first render */
 const CUES = {
@@ -175,6 +177,7 @@ async function runCheck(h, plant, write, fight = null) {
     for (const [k, d] of Object.entries(cq.mask)) if (!(d >= -CUE_MASK_DB)) fail('cue', k, `on one tick with the other, ${k} loses ${(-d).toFixed(1)} dB in its band; at most ${CUE_MASK_DB}`);
     const hp = await p.eval('punchLow()', { timeout: 60000 }); hpInfo = hp;
     if (!(hp.underShare <= HP_SHARE)) fail('hp', 'punch', `${(hp.underShare * 100).toFixed(1)}% of the punch path's energy is under ${hp.corner} Hz (the heavies in a row); must be <= ${HP_SHARE * 100}%`);
+    if (!(hp.probeDb >= HP_PROBE_DB)) fail('hp', 'punch', `a 25 Hz sine comes through the punch path only ${hp.probeDb.toFixed(1)} dB under an 80 Hz one; must be >= ${HP_PROBE_DB} dB`);
     const det = await p.eval('determinism()', { timeout: 60000 }); detInfo = det;
     if (!det.ok) fail('determinism', 'demo', `the same script rendered twice: decisions ${det.decisions ? 'identical' : 'DIFFER'}, samples differ by up to ${det.maxDiff.toExponential(2)} at ${det.at.toFixed(3)} s (bar: under 2^-16)`);
     duckDb = duck; if (!(duck <= -4.5)) fail('duck', 'parry', `everything else moves ${duck.toFixed(1)} dB at a parry; must be about -6 (<= -4.5)`);
@@ -292,7 +295,7 @@ async function main(argv) {
     if (liveInfo) console.log(`live AudioContext: state ${liveInfo.state}, ${liveInfo.played} voices played through createAudio()`);
     if (cueInfo) { console.log('cues (alone; length from onset to 40 dB under its peak, peak, centroid): ' + Object.entries(cueInfo.cues).map(([k, c]) => `${k} ${(c.len * 1000).toFixed(0)} ms ${c.peakDb.toFixed(1)} dBFS ${c.centroid.toFixed(0)} Hz`).join('; '));
       console.log('notice_torn and fight_start on one tick, each in its band vs alone: ' + Object.entries(cueInfo.mask).map(([k, d]) => `${k} ${d.toFixed(2)} dB`).join(', ') + '; the other in its band: ' + Object.entries(cueInfo.over).map(([k, d]) => `${k} ${d.toFixed(1)} dB`).join(', ')); }
-    if (hpInfo) console.log(`punch path high-pass at ${hpInfo.corner} Hz: ${(hpInfo.underShare * 100).toFixed(1)}% of its energy under the corner (${hpInfo.underDb.toFixed(1)} dB), ${hpInfo.weightDb.toFixed(1)} dB in ${hpInfo.corner}-120 Hz`);
+    if (hpInfo) console.log(`punch path high-pass at ${hpInfo.corner} Hz: ${(hpInfo.underShare * 100).toFixed(1)}% of its energy under the corner (${hpInfo.underDb.toFixed(1)} dB), ${hpInfo.weightDb.toFixed(1)} dB in ${hpInfo.corner}-120 Hz; 25 Hz comes out ${hpInfo.probeDb.toFixed(1)} dB under 80 Hz`);
     if (capInfo) console.log(`cap: burst_flood (${BURST_FLOOD_N} events on one tick): ${capInfo.stats.maxTick} voices started (cap ${TICK_CAP}), ${capInfo.stats.capped} refused, ${capInfo.stats.evicted} evicted, ${capInfo.stats.ducked} ducked, piles ${capInfo.stats.piled}; played ${Object.entries(capInfo.keys).map(([k, v]) => k + (v > 1 ? ' x' + v : '')).join(', ')}`);
     if (detInfo) console.log(`determinism: decisions ${detInfo.decisions ? 'identical' : 'DIFFER'} across two renders; samples differ by at most ${detInfo.maxDiff.toExponential(2)} (bar 2^-16)`);
     console.log(`parry duck on a blunderbuss: ${duckDb.toFixed(1)} dB`);

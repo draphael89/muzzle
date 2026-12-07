@@ -45,8 +45,8 @@ const LIMIT = {
 };
 const DEFAULT_LIMIT = [3, 0.03, 4];
 /** room send per sound (the blunderbuss and blasts get the roomy tail; the hound's pistols stay dry) */
-const SEND = { fire: 0.55, detonate: 0.45, cloud_blast: 0.4, slug_hit: 0.25, enemy_fire: 0.2, player_hurt: 0.15, enemy_die: 0.2, clear: 0.3, shove_hit: 0.2, swing_hit: 0.12,
-  slam: 0.35, tank_blast: 0.5, pistol: 0.06, shield: 0.15, vault: 0.05, notice_torn: 0.04, fight_start: 0.2, prop_leave: 0.06 };
+const SEND = { fire: 0.55, detonate: 0.45, cloud_blast: 0.4, slug_hit: 0.25, enemy_fire: 0.2, player_hurt: 0.15, enemy_die: 0.2, clear: 0.12, shove_hit: 0.2, swing_hit: 0.12,
+  slam: 0.35, tank_blast: 0.5, pistol: 0.06, shield: 0.15, vault: 0.05, notice_torn: 0.04, fight_start: 0.06, prop_leave: 0.06 };
 /** nominal loudness of a sound, for choosing which voice to steal */
 const LEVEL = { parry: 1, fire: 1, detonate: 0.9, slug_hit: 0.8, player_hurt: 0.8, player_die: 0.8, clear: 0.7, cloud_blast: 0.7, shove_hit: 0.7, swing_hit: 0.6, enemy_fire: 0.5, enemy_die: 0.6,
   slam: 0.95, tank_blast: 0.9, pistol: 0.55, shield: 0.5, enemy_tell: 0.9, strain: 0.9, kettle: 0.9, pea: 0.9, notice_torn: 0.6, fight_start: 0.8, prop_leave: 0.2 };
@@ -237,7 +237,7 @@ export class Engine {
     let gain = fam ? fam.gain : 1, pan = 0;
     if (x !== null && x !== undefined) {
       const dx = x - this.listener.x, dy = y - this.listener.y, dist = Math.sqrt(dx * dx + dy * dy);
-      pan = clamp(dx / 200, -0.75, 0.75); gain *= panLaw(pan) / (1 + Math.max(0, dist - 48) / 280);
+      pan = clamp(dx / 200, -0.75, 0.75); gain *= (fam && fam.loud ? panLaw(pan) : 1) / (1 + Math.max(0, dist - 48) / 280); // the pan law only where a voice can set the peak
     }
     const level = (LEVEL[type] || 0.3) * gain;
     if (this.voices.length >= this.maxVoices) {
@@ -340,7 +340,8 @@ const PHRASES = [
 ];
 
 /** the pan law (audio round 3): the StereoPanner is equal-power, so a mono voice panned to 0.75 comes out of its louder side 2.8 dB over its
- *  centred level (0.98 vs 0.71), and a blast off to one side outpeaked the centred gun. This keeps the louder side at the centred level. */
+ *  centred level (0.98 vs 0.71), and a blast off to one side outpeaked the centred gun. This keeps the louder side at the centred level, for
+ *  the loud families only (the ones that set the mix's peak); the warnings and the small sounds keep their level wherever they are. */
 export const panLaw = (pan) => { const a = ((pan + 1) / 2) * (Math.PI / 2); return Math.SQRT1_2 / Math.max(Math.cos(a), Math.sin(a)); };
 /** a outranks b on a crowded tick: family priority first, then nominal level */
 const outranks = (a, b) => a.fam.pri < b.fam.pri || (a.fam.pri === b.fam.pri && a.level > b.level);
