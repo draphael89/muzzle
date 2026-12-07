@@ -102,3 +102,64 @@ Sockets: `valve` (top of the tank), `drip` (the hose end), `head`, `feet`.
   Weaknesses left: in E he is still cramped under the tank, and the hunched back hardly shows. The die moves the body
   10 to 20 px from the anchor (he is thrown), and I assume the actor does not re-centre on it. The S and N runs bob in place, as
   front and back runs do.
+
+## Round 2
+
+The blind reader scored round 1 at 48/100 (Bram 76). In round 1 the dark glass tank sat over his head like a hood, he was
+cramped under it in E, the dead body flew 10 to 20 px from the anchor, and the idle wobbled by 1 px.
+
+**Plan, written before drawing.** He is a small brown rat in a slate apron. On his back he wears a cream tin can, low like a
+school pack, with two dark straps and a dark hose to a brass nozzle in his paw. He has three value masses: the tin is the light
+mass (paper 6 with a cool mist shade), the fur and apron are the middle, and the straps, hose, eyes and apron shadow are the dark.
+The tin has one wide teal band and one brass gauge or valve per view; no liquid shows. The whistle swells the tin in three typed
+steps and opens the valve on the danger jet. The death bursts the tin into a lid and a cup, and he lies flat beside them.
+
+Passes, in order (silhouette, then value, colour, detail):
+
+- **Pass 1** (round-1 baseline on the sheets, grounds and beside Bram). The head was lost under the tank in S. In N the back view
+  read as a jar with legs. The tank was darker than the fur. The death was thrown far from the anchor.
+- **Pass 2** (value). The tank tones became `paper` 6 with `mist` 6 and 4 shade, so the tin is the lightest mass. The liquid and
+  glass tones were removed. Every tank was lowered to sit on the back. Kept the brass to the bands, gauge and nozzle (10.8 %).
+- **Pass 3** (silhouette: E, S and N). E: the tin went to 7 px wide behind the shoulder, so the body has room. S: the 1 px dark
+  gap where tin meets head (`gap()` in figure.js) at first ate the whole visible sliver; the tin is offset to his left shoulder
+  so a cream edge shows. N: the tin first read as a shirt with a belt. Changed: 9 px wide with a dome, the tail drawn before it,
+  and both arms out at the sides with paws, so fur shows all round it.
+- **Pass 4** (SE, NE and the N dome). SE got the valve on the far shoulder and a gauge on the edge. NE got the domed tin with
+  straps and clasp. Each has its own sw1 to sw3.
+- **Pass 5** (detail that carries the read). The straps are typed per torso map (`STRAP` in each view: rest, hunch, back, sit),
+  so they follow the hunch. The hose starts at the tin's own root (`d` in the tank map). `declutter` was eating single strap pixels,
+  so the strap part is kept.
+- **Pass 6** (run). The feet did not leave the ground. The S, SE and E runs were retyped with an airborne cel 2 or 3 px up. The
+  apron, paws and nozzle were raised so nothing drags below the soles. In N and NE the lifted feet hid behind the tin; the `heels`
+  order key stamps their soles last.
+- **Pass 7** (idle, stun, hurt). Idle and stun moves are now 2 px: the tin hitches 2 px, the tail shifts 2 px or more, and the
+  stunned head sways by 2. The E hurt hose made a black bar until its root moved.
+- **Pass 8** (whistle, all views). The three swell steps and the pink jet read at 1x. The valve cap tips 2 px when it opens
+  instead of rattling 1 px.
+- **Pass 9** (death). Rewritten in every view. Cel 0 keeps the flung pose. Cels 1 to 4 curl (`ball`, `ball2`) and then lie flat
+  (`flat`, `flat2`): 17 px long, ear flopped, eye shut, soot on the fur. The lid and cup halves lie within 12 px of the anchor.
+- **Pass 10** (room clip, seed 21). The runners read as rats with cream cans, the whistle reads, and the bodies read as lying rats
+  with their halves, including on scorched ground.
+- **Pass 11** (S tin, hose, grounds). The S tin moved 4 px to his left so it clears the shoulder. The hose was thinned. Checked turf,
+  dark, straw and ash: nothing fades more than 0.5 % on any ground.
+- **Pass 12** (gates). Added round-2 gates to `internGates`: the dark gap in S and SE idle, the N tin no wider than the S body + 2,
+  the death (at least 14 px long, flatter than standing, halves within 12 px), an airborne run cel in S, SE and E, and no part that
+  slides by exactly 1 px in idle or stun. Each gate has a planted fault that must fail. Stray pixels in the halves were removed.
+- **Pass 13** (final sheets at 1x and enlarged, beside Bram). In N and NE the hose now runs up the tin's side to the shoulder,
+  where the paw would take it, instead of trailing off. Nothing else was changed after this look.
+
+**Facings drawn.** S, SE, E, NE and N are each typed. NW, W and SW mirror NE, E and SE; nothing on him is handed except the
+nozzle paw, so the gauge and valve change sides in the mirror.
+
+**Still weak.**
+- In S the tin shows only as a cream sliver at his left shoulder plus the straps and hose; from the front he reads as "a rat with
+  a pack" more than "a rat with a tank".
+- In N the tin is as wide as his body, so the silhouette alone does not separate tin from rat; the value and the band do.
+- In NE the airborne feet show only as soles over the tin.
+- The pink tail is weak on straw.
+- Seen top-down, the halves can read as floating above the body rather than beside it.
+- Stray pixels on the death cels are near 4 % (the standing figure is under 1.5 %).
+- In the E hunch the straps merge into one dark mass.
+
+**Doubts.** Nobody but the painter has looked at round 2; the blind read has not been rerun. The 12 px limit for the halves is
+measured from each half's centroid, not its farthest pixel.
