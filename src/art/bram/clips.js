@@ -74,7 +74,7 @@ const run = each((v, b) => (TYPED[v] && TYPED[v].run) || BOB.map((bob, i) => {
 // ---- roll: dive in, four quarter turns of the wheel, rise out. The wheel hops: nothing that rolls stays level. The cleaver whirls with
 // him and the ribbons trail the scarf, so the wheel is seen to turn. The dive and the rise are different poses: in, head first and low;
 // out, coming up off bent knees with the ribbons thrown ahead.
-const HOP = [1, 3, 3, 1];
+const HOP = [1, 3, 2, 1];
 // per quarter turn, for a wheel resting on the ground: the cleaver's grip and angle, and the ribbons (root first)
 const WHEEL = {
   side: [
@@ -103,7 +103,9 @@ const roll = each((v, b) => {
     const up = HOP[i], w = extra[n], at = (q) => [q[0] * m, q[1] - up];
     return { ball: { m: set[n], at: [-9, -17 - up], blade: w.blade && [at(w.blade[0]), m < 0 ? 180 - w.blade[1] : w.blade[1]] }, head: [0, -12 - up], legs: [], tails: w.tails.map((t) => t.map(at)) };
   };
-  return [tuck(v, b, [2, 4], [4, 7], 3, [-2, -2]), ...order.map(wheel), tuck(v, b, [1, 2], [1, 3], 2, [3, 1])];
+  // combat.md "Frame contracts": cels 0-3 (ticks 1-11) are the dive and the tumble, and he cannot be hit; cels 4-5 (ticks 12-16) are the
+  // landing and the rise, drawn open, and he can. The landing is his lowest standing drawing: feet down, trunk thrown forward, head up.
+  return [tuck(v, b, [2, 4], [4, 7], 3, [-2, -2]), ...order.slice(0, 3).map(wheel), tuck(v, b, [3, 6], [5, 9], 5, [-3, 1]), tuck(v, b, [1, 2], [1, 3], 2, [3, 1])];
 });
 
 // The three chain: 1 chops down across his front and ends low; 2 is the backhand up from there; 3 is the heavy one, hauled from high on his
@@ -161,7 +163,7 @@ const cels = (holds) => holds.map((hold) => ({ hold }));
 export const clips = {
   idle: { loop: true, cels: cels([10, 10, 16, 10, 10, 16]) },
   run: { loop: true, cels: cels([4, 3, 3, 2, 4, 3, 3, 2]) },
-  roll: { loop: false, cels: cels([2, 3, 3, 3, 3, 2]) },
+  roll: { loop: false, cels: cels([2, 3, 3, 3, 2, 3]) },
   swing1: { loop: false, cels: cels(SWINGS.swing1.hold) },
   swing2: { loop: false, cels: cels(SWINGS.swing2.hold) },
   swing3: { loop: false, cels: cels(SWINGS.swing3.hold) },

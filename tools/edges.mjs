@@ -1,6 +1,6 @@
 // Figure and ground, measured in lit frames: how well does the edge of each body read against what is behind it?
 //
-//   node tools/edges.mjs <out.json> [--from 15] [--n 6] [--every 20] [--limit 900] [--foes 3] [--bot circuit] [--onash 1] [--control 1] [--dump <dir> [--dumpon burnt|green|burning] [--dumpfrom tick]]
+//   node tools/edges.mjs <out.json> [--from 15] [--n 6] [--every 20] [--limit 900] [--foes 3] [--bot circuit] [--onash 1] [--foeash 1] [--control 1] [--dump <dir> [--dumpon burnt|green|burning] [--dumpfrom tick]]
 //
 // The same seeded fights as the gate (tools/gate.mjs: the Briar Hollow, a bot on the real input, the real renderer). Every --every
 // ticks, for Bram and for each live enemy in view, three views of the same tick are read back: 'object' (which pixel is whose body),
@@ -52,6 +52,8 @@ const PAGE = async (o) => {
     if (o.onash && sim.tick >= 100 && sim.tick % 60 === 58) { // two ticks before a sample: he is set down, then the world steps
       const spots = []; for (let cy = 2; cy < g.ch - 2; cy += 2) for (let cx = 3; cx < g.cw - 3; cx += 2) { const x = (cx + 0.5) * g.cell, y = (cy + 0.5) * g.cell; let n = 0, ash = 0; for (let dy = -6; dy <= 4; dy += 2) for (let dx = -10; dx <= 10; dx += 2) { n++; if (g.state[Math.floor((y + dy) / g.cell) * g.cw + Math.floor((x + dx) / g.cell)] === 2) ash++; } if (ash / n >= 0.8) spots.push([x, y]); }
       if (spots.length) { const q = spots[r.int(0, spots.length - 1)]; sim.player.x = q[0]; sim.player.y = q[1]; }
+      /* --foeash 1: the enemies are set down on ash too (their places only), at least 40 px from him, so their edges are measured there */
+      if (o.foeash && spots.length) for (const e of sim.enemies) { if (!e.alive || e.state === 'die') continue; for (let k = 0; k < 12; k++) { const q = spots[r.int(0, spots.length - 1)]; if (Math.hypot(q[0] - sim.player.x, q[1] - sim.player.y) < 40) continue; e.x = q[0]; e.y = q[1]; break; } }
     }
     if (sim.tick < 100 || sim.tick % o.every) continue;
     const obj = read('object'), fxv = read('fx'), fin = read('final'), w = fin.w, h = fin.h, cam = S.cam, O = obj.data, F = fin.data, X = fxv.data;
@@ -92,7 +94,7 @@ try {
     const p = await h.open(`/index.html?seed=${seed}&paused=1&scene=hollow&mute=1`);
     try {
       await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
-      const res = await p.eval(`(${PAGE.toString()})(${JSON.stringify({ every: EVERY, limit: LIMIT, foes: FOES, bot: BOT, lost: LOST, control: CONTROL, onash: ONASH, dump: DUMP ? DUMPON : '', dumpfrom: +(flag.dumpfrom || 0) })})`);
+      const res = await p.eval(`(${PAGE.toString()})(${JSON.stringify({ every: EVERY, limit: LIMIT, foes: FOES, bot: BOT, lost: LOST, control: CONTROL, onash: ONASH, foeash: flag.foeash === '1', dump: DUMP ? DUMPON : '', dumpfrom: +(flag.dumpfrom || 0) })})`);
       if (DUMP) for (const d of res.dumps) for (const k of ['plain', 'mark']) { const src = Buffer.from(d[k], 'base64'), Z = 5, W = d.w * Z, px = new Uint8Array(W * W * 4); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const a = (((y / Z) | 0) * d.w + ((x / Z) | 0)) * 4, b = (y * W + x) * 4; px[b] = src[a]; px[b + 1] = src[a + 1]; px[b + 2] = src[a + 2]; px[b + 3] = 255; } fs.mkdirSync(DUMP, { recursive: true }); fs.writeFileSync(path.join(DUMP, `seed${seed}-t${d.tick}-${k}.png`), encodePng(W, W, px)); }
       if (p.errors.length) { console.log(`seed ${seed}: page errors: ${p.errors.slice(0, 2).join(' | ')}`); process.exitCode = 1; }
       all.push(...res.rows); console.log(`seed ${seed}: ${res.rows.length} bodies measured to tick ${res.end}${res.dead ? ' (Bram died)' : ''}`);

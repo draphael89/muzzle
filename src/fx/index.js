@@ -62,6 +62,8 @@ function cellHash(i) { let h = Math.imul(i ^ 0x5bd1e995, 2654435761); h ^= h >>>
 class Fx {
   constructor(seed, fault) {
     this.seed = seed; this.fault = fault; this.rng = new Rng(seed, 'fx-vis');
+    /** a struck enemy's white: 1 = one flat shape, 0.9 = two tones (lit and shadow clusters kept, so the pose is still seen) */
+    this.flashTone = 1;
     this.sparks = new Pool(CAP.sparks, 'x y z vx vy vz g drag big');
     this.embers = new Pool(CAP.embers, 'x y z vx vz');
     this.bits = new Pool(CAP.bits, 'kind x y z vx vy vz g drag ph spin rest flip');
@@ -332,7 +334,7 @@ class Fx {
     O.shake.x = Math.max(-6, Math.min(6, Math.round(sx))); O.shake.y = Math.max(-6, Math.min(6, Math.round(sy)));
     if (this.hurtT > 0) this.hurtT--; if (this.flashT > 0) this.flashT--;
     const h = this.hurtT > 16 ? 1 : this.hurtT / 16; O.post.hurt = h; O.post.vignette = Math.round(h * 18 * 100) / 100; O.post.flash = this.flashT > 0 ? this.flashV * (this.flashT / this.flashL) : 0;
-    for (let i = 0; i < this.ne; i++) { const f = this.eFlash[i]; O.flash[i] = f <= 0 ? 0 : f > 1 ? 1 : 0.6; }
+    for (let i = 0; i < this.ne; i++) { const f = this.eFlash[i]; O.flash[i] = f <= 0 ? 0 : f > 1 ? this.flashTone : 0.6; }
     O.flashBram = this.flashB > 0 ? 1 : 0; if (this.flashB > 0) this.flashB--; // real ticks, not world steps: the freeze used to hold him white for 15
     if (this.shatT >= 0) { if (this.shatNew) this.shatNew = 0; else if (++this.shatT > 8) this.shatT = -1; }
     if (this.bloomT >= 0) { this.ring.x = this.bloomX; this.ring.y = this.bloomY; this.ring.r = Math.min(150, this.bloomT * 2.2); O.bloomRing = this.ring; } else O.bloomRing = null;
@@ -346,14 +348,15 @@ class Fx {
   }
   lights(sim) {
     this.cn = 0; const p = sim.player, px = p ? p.x : 0, py = p ? p.y : 0;
-    const M = this.muzzles; for (let i = 0; i < M.n; i++) if (M.life[i] > 0 && M.t[i] < 4) this.cand(100, 'muzzle', M.x[i], M.y[i] + LIFT, LIFT, M.t[i] < 1 ? 72 : 56, 'flame', M.t[i] < 1 ? 7 : 6, M.t[i] < 1 ? 1.8 : 0.9, 0); // r5-gun: the white fan's one tick lights hardest
+    const M = this.muzzles; for (let i = 0; i < M.n; i++) if (M.life[i] > 0 && M.t[i] < 3) this.cand(100, 'muzzle', M.x[i], M.y[i] + LIFT, LIFT, M.t[i] < 1 ? 64 : 44, 'flame', M.t[i] < 1 ? 7 : 6, M.t[i] < 1 ? 1.5 : 0.6, 0); // r5-gun: the white fan's one tick lights hardest
     this.boom.lights(this); this.kill.lights(this); // r5-boom
     const S = this.stars;
     for (let i = 0; i < S.n; i++) {
       if (S.life[i] <= 0) continue; const k = S.kind[i], f = 1 - S.t[i] / S.life[i];
-      if (k === SK.PARRY) this.cand(110, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 60, 'gold', 6, 1.8 * f, 0);
+      if (k === SK.PARRY) this.cand(110, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 44, 'gold', 6, 1.2 * f, 0); /* on pale ash a 60 px lamp at 1.8 stood as a gold disc with a stepped edge */
       else if (k === SK.LENS) this.cand(70, 'shot', S.x[i], S.y[i] + LIFT, LIFT, 30, 'danger', 6, 0.9 * f, 0);
       /* a blow of steel casts no light (fx-language: only fire and powder light the ground): its lamp drew a pale bubble round the contact */
+      else if (this.fault === 'steellamp' && (k === SK.HIT || k === SK.HITBIG)) this.cand(80, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 40, 'glim', 6, 1.2 * f, 0);
       else if (k === SK.FLECK) this.cand(40, 'spark', S.x[i], S.y[i] + LIFT, LIFT, 12, 'glim', 6, 0.5 * f, 0);
       else if (k === SK.LICK) this.cand(45, 'flame', S.x[i], S.y[i], 4, 24, 'flame', 6, 0.6 * f, 0.5);
     }

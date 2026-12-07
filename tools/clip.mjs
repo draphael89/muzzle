@@ -1,7 +1,8 @@
 // A clip of a real fight: a seeded bot plays the Briar Hollow through the real input, every tick is drawn by the real renderer and piped
 // to ffmpeg, so hit-stop, shake and slow motion play at their true length. Beside the clip: a log of what happened on which tick.
-//   node tools/clip.mjs <out.mp4> [--seed 3] [--ticks 720] [--skip 0] [--scale 3] [--foes 2] [--cast bulwark,intern,bailiff] [--bot circuit] [--rate 60] [--keep 0] [--lossless 1]
+//   node tools/clip.mjs <out.mp4> [--seed 3] [--ticks 720] [--skip 0] [--scale 3] [--foes 2] [--cast bulwark,intern,bailiff] [--bot circuit] [--rate 60] [--keep 0] [--lossless 1] [--flash 0.9]
 //   --rate 20 writes the same ticks at a third of the speed; --keep n respawns the cast in turn so n foes always stand (a fight that lasts the clip);
+//   --flash 0.9 shows struck enemies in two tones for the clip (fx.flashTone; 1 = one flat white shape);
 //   --lossless 1 writes exact pixels (x264 RGB, crf 0) at 1x so single ticks can be cut out again (see the .json for which frame an event fell on)
 // Writes <out>.mp4 and <out>.json: ev [[frame, type, k, screen x, screen y, sim tick]], and per frame: shake px, freeze left, cam, bram [x, y, hp], tick.
 // Frame n of the file (0-based, after --skip) is entry n of every per-frame list.
@@ -18,6 +19,7 @@ const SETUP = async (o) => {
   const { BOTS, makeHuman } = await import('/tools/bots/index.mjs'); const { Rng } = await import('/src/core/rng.js');
   const G = window.__game; G.goto('hollow', { foes: 0, lesson: false });
   const S = G.scene, sim = S.sim, seed = G.app.seed, r = new Rng(seed, 'gate');
+  if (o.flash && S.fx) S.fx.flashTone = o.flash;
   const spots = r.shuffle([[352, 244], [430, 246], [450, 290], [396, 232], [330, 286], [404, 322], [468, 250], [310, 250]]);
   const kinds = []; for (let i = 0; i < o.foes; i++) kinds.push('surveyor'); if (o.cast) kinds.push(...o.cast);
   kinds.forEach((k, i) => { const [x, y] = spots[i % spots.length]; sim.spawn(k, x + r.int(-6, 6), y + r.int(-6, 6)); });
@@ -44,7 +46,7 @@ const h = await launch(); let ff = null, code = 0;
 try {
   const p = await h.open(`/index.html?seed=${SEED}&paused=1&scene=hollow&mute=1`);
   await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
-  const v = await p.eval(`(${SETUP.toString()})(${JSON.stringify({ foes: FOES, cast: CAST, bot: BOT, keep: KEEP })})`);
+  const v = await p.eval(`(${SETUP.toString()})(${JSON.stringify({ foes: FOES, cast: CAST, bot: BOT, keep: KEEP, flash: +(flag.flash || 0) })})`);
   const enc = LOSSLESS ? ['-c:v', 'libx264rgb', '-preset', 'veryfast', '-crf', '0', '-pix_fmt', 'rgb24'] : ['-vf', `scale=${v.w * K}:${v.h * K}:flags=neighbor`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '12', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
   ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${v.w}x${v.h}`, '-r', String(RATE), '-i', '-', ...enc, out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res) => ff.on('close', res));

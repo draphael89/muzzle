@@ -29,8 +29,8 @@ export function bars(ov, x, y, len, ramp, step, em) {
 // that side is the body, which is flashing white. Three cels:
 //   burst   2 ticks (the freeze): a white heart inside a body of glim 5 inside an edge of glim 1. The edge is the dark of Bram's
 //           steel, so the burst keeps its shape on a body flashed white and on turf alike (a pale edge fused with the flash)
-//   thrown  3 ticks: the middle is empty and the rays have left it; the edge stays on their down-right side only
-//   broken  3 ticks: what is left of the rays, short and 2 px thick, further out
+//   thrown  3 ticks: the middle is empty and the rays have left it; the edge stays on their down-right side only; no white
+//   broken  3 ticks: what is left of each ray, as square dabs of 2 px flying on along it
 // It glows too little to raise a halo (emissive 40): the halo round it read as a pale bubble on the turf.
 const HIT_RAYS = [
   [ // a blow
@@ -50,9 +50,11 @@ export const dir16 = (a) => ((Math.round((a / TAU) * 16) % 16) + 16) % 16;
 function hitRays(ov, x, y, c, d, dw, dr, tip, ox = 0, oy = 0) {
   for (let i = 0; i < c.rays.length; i++) { const q = c.rays[i], k = (d + q[0]) & 15, r0 = Math.max(0, q[1] - (q[1] > 0 ? dr : 0)), L = q[2] + dr; if (L > r0) ov.wedge(x + ox + D16X[k] * r0, y + oy + D16Y[k] * r0, x + ox + D16X[k] * L, y + oy + D16Y[k] * L, Math.max(2, q[3] + dw), tip); }
 }
-/** the contact at (x, y), heading d (0..15), tick t of HIT_LIFE. big: the third blow. fault 'bare': the white with no rim (the check's planted fault) */
+/** the contact at (x, y), heading d (0..15), tick t of HIT_LIFE. big: the third blow. faults the checks plant: 'bare' the white with no rim, 'twinkle' four loose points, 'hair' rays 1 px thick */
 export function hitStar(ov, x, y, big, d, t, fault) {
   x = Math.round(x); y = Math.round(y); const ci = t < HIT_HOLD[0] ? 0 : t < HIT_HOLD[0] + HIT_HOLD[1] ? 1 : 2, c = HIT_RAYS[big ? 1 : 0][ci];
+  if (fault === 'twinkle') { ov.set('glim', 7, 40); ov.rect(x - 9, y - 1, 2, 2); ov.rect(x + 8, y - 1, 2, 2); ov.rect(x - 1, y - 9, 2, 2); ov.rect(x - 1, y + 8, 2, 2); ov.set('glim', 5, 40); ov.disc(x, y, 2); return; }
+  if (fault === 'hair') { ov.set('glim', 5, 40); for (let i = 0; i < c.rays.length; i++) { const q = c.rays[i], k = (d + q[0]) & 15; ov.wedge(x + D16X[k] * q[1], y + D16Y[k] * q[1], x + D16X[k] * q[2], y + D16Y[k] * q[2], 1, 1); } return; }
   if (ci === 0) {
     if (fault === 'bare') { ov.set('glim', 7, 40); hitRays(ov, x, y, c, d, 0, 0, 2); ov.disc(x, y, c.core + 1); return; }
     ov.set('glim', 1, 0); hitRays(ov, x, y, c, d, 2, 1, 4); ov.disc(x, y, c.core + 2);
@@ -62,8 +64,15 @@ export function hitStar(ov, x, y, big, d, t, fault) {
   } else if (ci === 1) {
     ov.set('glim', 1, 0); hitRays(ov, x, y, c, d, 0, 0, 2, 1, 1);
     ov.set('glim', 5, 40); hitRays(ov, x, y, c, d, 0, 0, 2);
-    ov.set('glim', 7, 40); for (let i = 0; i < c.rays.length; i++) { const q = c.rays[i], k = (d + q[0]) & 15, m = q[1] + (q[2] - q[1]) * 0.55; if (q[3] >= 4) ov.wedge(x + D16X[k] * (q[1] + 1), y + D16Y[k] * (q[1] + 1), x + D16X[k] * m, y + D16Y[k] * m, q[3] - 2, 2); }
-  } else { ov.set('glim', t < HIT_LIFE - 1 ? 4 : 2, 40); for (let i = 0; i < c.rays.length; i++) { if (t >= HIT_LIFE - 1 && (i & 1)) continue; const q = c.rays[i], k = (d + q[0]) & 15; ov.wedge(x + D16X[k] * q[1], y + D16Y[k] * q[1], x + D16X[k] * q[2], y + D16Y[k] * q[2], q[3], q[3]); } }
+    /* the thrown rays keep a pale core, not white: white is the burst's two ticks only (rule 4), and here it reached the ray's bare edge */
+    ov.set('glim', 6, 40); for (let i = 0; i < c.rays.length; i++) { const q = c.rays[i], k = (d + q[0]) & 15, m = q[1] + (q[2] - q[1]) * 0.55; if (q[3] >= 4) ov.wedge(x + D16X[k] * (q[1] + 1), y + D16Y[k] * (q[1] + 1), x + D16X[k] * m, y + D16Y[k] * m, q[3] - 2, 2); }
+  } else {
+    /* broken: each ray is now two square dabs flying on along it (one on the last tick). Short slanted wedges left single pixels hanging off their ends */
+    ov.set('glim', t < HIT_LIFE - 1 ? 4 : 2, 40);
+    for (let i = 0; i < c.rays.length; i++) { if (t >= HIT_LIFE - 1 && (i & 1)) continue; const q = c.rays[i], k = (d + q[0]) & 15, far = q[2] + (t - HIT_HOLD[0] - HIT_HOLD[1]);
+      ov.rect(Math.round(x + D16X[k] * far) - 1, Math.round(y + D16Y[k] * far) - 1, 2, 2);
+      if (t < HIT_LIFE - 1 && q[2] - q[1] >= 4) ov.rect(Math.round(x + D16X[k] * q[1]) - 1, Math.round(y + D16Y[k] * q[1]) - 1, 2, 2); }
+  }
 }
 
 export { R };

@@ -8,6 +8,7 @@ import { RAMP_RGB, R, GROUNDS, oklch } from '../src/art/palette.js';
 import { Overlay } from '../src/fx/overlay.js';
 import { createFx, LIGHT_KINDS, CAP } from '../src/fx/index.js';
 import { FLASH } from '../src/fx/muzzle.js';
+import { hitStar, HIT_LIFE } from '../src/fx/paint.js';
 import { PUFF_S, PUFF_M, PUFF_L, CLOUD, DUST, KICK, SCORCH, FLECK } from '../src/fx/cels.js';
 import { makeShot, makeZone } from '../src/game/shots.js';
 import { makeEnemy } from '../src/game/enemies.js';
@@ -185,6 +186,53 @@ function checkBoomLamp(fault) {
   if (big > 1.3 + 1e-6) throw new Error(`the blast's lamp reaches ${big.toFixed(2)} r; 1.3 r at most`);
   if (late >= 6) throw new Error(`the blast's lamp is still lit on tick ${late}; out by tick 6`);
   return `the lamp reaches ${big.toFixed(2)} r at most and is out after tick ${late}`;
+}
+// ---- the contact of a blow (docs/design/fx-language.md rules 1, 3, 4, 7)
+const CW = 72;
+function contactEach(fault, f) { const O = new Overlay(CW, CW); for (const big of [false, true]) for (let d = 0; d < 16; d++) for (let t = 0; t < HIT_LIFE; t++) { O.begin(0, 0); hitStar(O, 36, 36, big, d, t, fault); f(O, big, d, t); } }
+/** rule 1: the burst (its first cel) is one piece, not a cluster of points */
+function checkContactPiece(fault) {
+  let n = 0;
+  contactEach(fault, (O, big, d, t) => {
+    if (t >= 2) return; const seen = new Uint8Array(CW * CW); let comps = 0;
+    for (let i = 0; i < CW * CW; i++) { if (!O.ramp[i] || seen[i]) continue; comps++; const st = [i]; seen[i] = 1; while (st.length) { const j = st.pop(), X = j % CW, Y = (j / CW) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = (Y + dy) * CW + X + dx; if (X + dx < 0 || Y + dy < 0 || X + dx >= CW || Y + dy >= CW || seen[q] || !O.ramp[q]) continue; seen[q] = 1; st.push(q); } } }
+    if (comps !== 1) throw new Error(`the contact's burst is ${comps} pieces (${big ? 'third blow' : 'blow'}, heading ${d}, tick ${t}); it is one mass`); n++;
+  });
+  return `the burst is one piece in all ${n} drawings (2 sizes, 16 headings, ticks 0-1)`;
+}
+/** rule 3: no hairlines. A pixel with no neighbour beside it, or none above or below it, is part of a 1 px line */
+function checkContactStroke(fault) {
+  let worst = 0, at = '';
+  contactEach(fault, (O, big, d, t) => {
+    const on = (x, y) => x >= 0 && y >= 0 && x < CW && y < CW && O.ramp[y * CW + x] !== 0; let n = 0, thin = 0;
+    for (let y = 0; y < CW; y++) for (let x = 0; x < CW; x++) { if (!on(x, y)) continue; n++; if (!((on(x - 1, y) || on(x + 1, y)) && (on(x, y - 1) || on(x, y + 1)))) thin++; }
+    const sh = n ? thin / n : 0; if (sh > worst) { worst = sh; at = `${big ? 'third blow' : 'blow'}, heading ${d}, tick ${t}: ${thin} of ${n} px`; }
+  });
+  if (worst > 0.06) throw new Error(`${(worst * 100).toFixed(0)}% of a contact's pixels are 1 px thick (${at}); 6% at most`);
+  return `at most ${(worst * 100).toFixed(1)}% of a contact's pixels are 1 px thick (${at})`;
+}
+/** rule 4: the white heart never touches the outside: it sits inside the burst's body and its dark steel rim */
+function checkContactRim(fault) {
+  let white = 0;
+  contactEach(fault, (O, big, d, t) => {
+    for (let y = 1; y < CW - 1; y++) for (let x = 1; x < CW - 1; x++) { const i = y * CW + x; if (O.ramp[i] !== R.glim || O.step[i] !== 7) continue; white++;
+      if (t >= 2) throw new Error(`the contact is still white on tick ${t} (${big ? 'third blow' : 'blow'}, heading ${d}); white is ticks 0-1 only`);
+      for (const q of [i - 1, i + 1, i - CW, i + CW]) if (!O.ramp[q]) throw new Error(`the contact's white touches the outside at ${x - 36},${y - 36} (${big ? 'third blow' : 'blow'}, heading ${d}, tick ${t}); it stays inside its rim`); }
+  });
+  if (!white) throw new Error('the contact draws no white at all');
+  return `white on ticks 0-1 only (${white} px over every drawing), none of it touching the outside`;
+}
+/** rule 7: a blow of steel lights nothing: over a light hit and a third hit the only lamps are the flecks' (12 px) */
+function checkSteelDark(fault) {
+  const sim = fakeSim(), fx = createFx({ seed: 7, fault }); const e = enemy(sim, 'surveyor', 124, 100); let seen = 0;
+  for (let t = 0; t < 24; t++) {
+    if (t > 0) { sim.tick++; sim.worldSteps++; sim.events.length = 0; }
+    if (t === 1) { ev(sim, 'swing_hit', { x: 120, y: 90, dir: 0.2, id: e, n: 12, k: 'light' }); ev(sim, 'enemy_hurt', { x: 120, y: 90, id: e, k: 'light' }); ev(sim, 'spark', { x: 120, y: 90, id: e, k: 'swing' }); }
+    if (t === 12) { ev(sim, 'swing_hit', { x: 122, y: 88, dir: -0.3, id: e, n: 20, k: 'third' }); ev(sim, 'enemy_hurt', { x: 122, y: 88, id: e, k: 'third' }); }
+    fx.consume(sim);
+    for (const l of fx.out.lights) { seen++; if (l.r > 12 || l.kind !== 'spark') throw new Error(`a ${l.kind} lamp of ${l.r} px is lit on tick ${t} of a cleaver hit; steel casts no light (flecks: 12 px at most)`); }
+  }
+  return `over a light hit and a third hit the only lamps are flecks of 12 px or less (${seen} lamp-ticks)`;
 }
 /** the floor keeps what happened: a blast's scorch is still there 900 ticks on, and a kill's scraps lie where they fell in pieces of 3 px or more */
 function checkBoomKeep(fault) {
@@ -779,7 +827,8 @@ async function main() {
     const tests = [['determinism', checkDeterminism, 'random'], ['no growth', checkAlloc, 'grow'], ['reserved ramps', checkRamps, 'ramp'], ['output shapes', checkOutputs, 'lightkind'],
       ['detonation not round', checkRound, 'disc'], ['detonation not flat', checkFlat, 'flat'], ['ring never filled', checkRing, 'ringfill'], ['fire edge', checkFireEdge, 'cells'], ['fire tone', checkFireTone, 'checker'], ['fire height', checkFireHeight, 'tall'],
       ['hero box cover', checkCover, 'cover'], ['scorch is ground', checkScorch, 'scatter'], ['smoke budget', checkSmokeBudget, 'linger'], ['number clear of smoke', checkNumber, 'numfog'],
-      ['blast white first', checkBoomWhite, 'whitelong'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget']].concat(RANKS_TESTS); // r5-boom, r5-ranks
+      ['blast white first', checkBoomWhite, 'whitelong'], ['ring ends at reach', checkBoomReach, 'ringshort'], ['blast lamp', checkBoomLamp, 'lamp'], ['floor keeps it', checkBoomKeep, 'forget'],
+      ['contact is one piece', checkContactPiece, 'twinkle'], ['contact stroke', checkContactStroke, 'hair'], ['contact rim', checkContactRim, 'bare'], ['steel casts no light', checkSteelDark, 'steellamp']].concat(RANKS_TESTS); // r5-boom, r5-ranks
     tests.push(...GUN); // r5-gun
     const only = argv.includes('--new') ? 10 : 0;
     let fail = 0;

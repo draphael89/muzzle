@@ -72,7 +72,7 @@ export function grassAlts(ctx) {
     if (!isG(x, y)) continue; const i = y * w + x, v = vnoise(x / 7, y / 7, s);
     cut.set('grass', v > 0.62 ? 4 : 3, { n: N_UP, z: 0, em: 0, part: PART.STUBBLE }).px(x, y);
     /* burnt ground is a quiet mid-dark floor, lighter than any body's darks (tools/edges.mjs: at steps 2-3 with step 1 stubs Bram lost a quarter of his edge on it against 6 % on green) */
-    ash.set('ash', v > 0.6 ? 5 : 4, { n: N_UP, z: 0, em: 0, part: PART.ASH }).px(x, y);
+    ash.set('ash', v > 0.6 ? 7 : 6, { n: N_UP, z: 0, em: 0, part: PART.ASH }).px(x, y);
     bloom.set('clover', v > 0.58 ? 4 : 3, { n: N_UP, z: 0, em: 0, part: PART.BLOOM }).px(x, y);
     void i;
   }
@@ -81,9 +81,9 @@ export function grassAlts(ctx) {
   for (const bl of ctx.grassBlades) {
     if (hash(bl.x, bl.y, s + 4) < 0.4) { cut.set('grass', 6, { n: N_BILL, z: 1, em: 0, part: PART.STUBBLE }).px(bl.x, bl.y - 1); cut.set('grass', 5, { n: N_BILL, z: 0, em: 0, part: PART.STUBBLE }).px(bl.x, bl.y); }
     if (hash(bl.x, bl.y, s) < 0.12) { cut.set('grass', 6, { n: N_UP, z: 0, em: 0, part: PART.STUBBLE }).px(bl.x + 1, bl.y + 1).px(bl.x + 2, bl.y + 1).px(bl.x + 3, bl.y + 2); }
-    // ash: scorched stems as dark stubs, a few pale flecks of burnt straw
-    if (hash(bl.x, bl.y, s + 1) < 0.3) ash.set('ash', 3, { n: N_BILL, z: 1, em: 0, part: PART.ASH }).px(bl.x, bl.y - 1).px(bl.x, bl.y);
-    if (hash(bl.x, bl.y, s + 2) < 0.08) ash.set('ash', 6, { n: N_UP, z: 0, em: 0, part: PART.ASH }).px(bl.x + 1, bl.y).px(bl.x + 2, bl.y);
+    // ash: scorched stems as flat dark marks one step under the floor (upright stubs caught the sun and the fire as a second, louder
+    // texture: tools/edges.mjs), a few pale flecks of burnt straw
+    if (hash(bl.x, bl.y, s + 1) < 0.1) ash.set('ash', 4, { n: N_UP, z: 0, em: 0, part: PART.ASH }).px(bl.x, bl.y - 1).px(bl.x, bl.y).px(bl.x + 1, bl.y);
   }
   cut.clip = ash.clip = null;
   // bloom: clover clusters and small flowers in drifts over the whole regrown patch

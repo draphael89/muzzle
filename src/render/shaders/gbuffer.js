@@ -31,6 +31,8 @@ void main(){
     for(int m=2;m>=1;m--){ ivec2 q=clamp(w-ivec2(k*m,0),ivec2(0),uSize-1); vec4 a,b; fetchLook(lookOf(q),q,a,b); float h=m==2?7.:2.;
       if(tall(a,b,h)||tall(o0,o1,h)){ o0=a; o1=b; break; } } } }
   int st=cellState(w>>2), cls=int(o0.g*255.+.5)&15;
+  // under a fire the ground is dark char; it pales to ash as the cell burns out (pale ash under a fire's light went peach and the flames lost their ground)
+  if(st>=16&&int(o0.r*255.+.5)==R_ASH){ int s=int(o0.g*255.+.5)>>4, left=st-16; s=max(1,s-(left>8?3:left>3?2:1)); o0.g=float((s<<4)|cls)/255.; }
   if(cls==C_WATER){ // sheen: short flat glints that step along the rows
     int ph=int(uT)/9; float h=hash(ivec2((w.x+ph*(1+(w.y&1)))/6,w.y)); int s=int(o0.g*255.+.5)>>4;
     if(h>.94){ o0.g=float((min(7,s+2)<<4)|C_WATER)/255.; o0.b=max(o0.b,.35); } else if(h<.04) o0.g=float((max(1,s-1)<<4)|C_WATER)/255.;

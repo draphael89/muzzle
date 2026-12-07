@@ -52,7 +52,7 @@ const DEF = {
   loam: [[0, ...INK], [2, 0.33, 0.045, 40], [4, 0.46, 0.06, 55], [6, 0.59, 0.065, 68], [7, 0.68, 0.06, 75]], // packed dirt paths
   stone: [[0, ...INK], [2, 0.34, 0.02, 260], [4, 0.5, 0.02, 240], [6, 0.66, 0.02, 200], [7, 0.76, 0.025, 140]], // ruin stone, creek pebbles
   creek: [[0, 0.16, 0.04, 270], [2, 0.3, 0.06, 245], [4, 0.45, 0.075, 225], [6, 0.64, 0.07, 205], [7, 0.8, 0.05, 190]], // brook water
-  ash: [[0, ...INK], [2, 0.22, 0.015, 300], [4, 0.33, 0.025, 80], [6, 0.43, 0.04, 98], [7, 0.49, 0.045, 102]], // burnt ground, scorch
+  ash: [[0, ...INK], [2, 0.22, 0.015, 300], [4, 0.33, 0.016, 300], [6, 0.495, 0.016, 290], [7, 0.555, 0.016, 285]], // burnt ground, scorch: a cool grey that the warm sun turns to ash grey (the old olive top went khaki in the sun and read as dry earth)
   heather: [[0, ...INK], [2, 0.36, 0.09, 310], [4, 0.52, 0.12, 312], [6, 0.68, 0.11, 315], [7, 0.78, 0.09, 318]], // wildflowers (edges only)
   petal: [[0, 0.3, 0.05, 60], [2, 0.55, 0.08, 80], [4, 0.74, 0.1, 92], [6, 0.87, 0.095, 98], [7, 0.94, 0.06, 100]], // butter-yellow flowers: chroma kept under gold
   // ---- Bram ----

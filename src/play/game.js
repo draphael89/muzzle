@@ -72,7 +72,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
       if (a.on && (!e.alive || a.gen !== e.gen) && LIES[a.kind] && a.clip === 'die') lay(a);
       if (!e.alive) { a.on = false; continue; }
       if (!a.on || a.gen !== e.gen) { a.on = true; a.gen = e.gen; a.kind = e.kind; a.px = e.x; a.py = e.y; a.blob = BLOB[e.kind] || BLOB.surveyor; a.hurtT = 99; a.dissolve = 0; }
-      a.x = e.x + (e.stop > 0 ? ((sim.tick & 1) ? 1 : -1) : 0); a.y = e.y; a.facing = e.kind === 'dummy' ? 0 : e.facing; a.flash = e.flash > 0 ? 1 : 0; // held by a blow, he shudders a pixel each way (draw only): two outside reads saw a struck enemy stand stiff
+      a.x = e.x + (e.stop > 0 ? ((sim.tick & 1) ? 1 : -1) : 0); a.y = e.y; a.facing = e.kind === 'dummy' ? 0 : e.facing; a.flash = e.flash > 0 ? (fx ? fx.flashTone : 1) : 0; // held by a blow, he shudders a pixel each way (draw only): two outside reads saw a struck enemy stand stiff
       const clips = ART[e.kind].clips; let clip = E_CLIP[e.state] || 'idle', t = e.anim && e.anim.t > 0 ? e.anim.t : e.t;
       if (LIES[e.kind]) { clip = e.anim.clip; t = e.anim.t; } // the animals: the sim names the clip (hurt and stun are its states), the art has every one
       else if (e.kind === 'dummy') { clip = a.hurtT < 15 ? (a.big ? 'blast' : 'hit') : 'idle'; t = a.hurtT < 15 ? a.hurtT + 1 : sim.tick; }
