@@ -2,6 +2,8 @@
 // Env preview: node tools/env-preview.mjs hollow [--out dir] [--seed n] [--crop x,y,w,h] [--scale k] [--check] [--seeds a,b,c]
 // Writes: albedo 1x and 3x, -z, -normals, -part, floorAlt (cut, ash, bloom), -sil (1-bit walls and props), -solid (collision overlay),
 // -first (480x270 first screen around the spawn, with a stand-in badger) at 1x and 3x, and -soft (a software look: LAYOUT, NEVER LIGHT).
+import os from 'node:os';
+import path from 'node:path';
 import { Img } from '../src/art/tools/png.mjs';
 import { NORMALS, Buf, lint } from '../src/art/buf.js';
 import { RAMP_RGB, R } from '../src/art/palette.js';
@@ -14,7 +16,7 @@ import { MAT, CELL } from '../src/world/room.js';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; }, flag = (k) => args.includes('--' + k);
 const roomId = args[0] && !args[0].startsWith('--') ? args[0] : 'hollow';
-const OUT = opt('out', '/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/env');
+const OUT = opt('out', path.join(os.tmpdir(), 'muzzle-env'));
 const seed = +opt('seed', 1), tag = opt('tag', `${roomId}-s${seed}`);
 const ROOMS = { hollow };
 if (!ROOMS[roomId]) throw new Error('unknown room ' + roomId);

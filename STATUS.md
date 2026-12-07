@@ -27,7 +27,7 @@ blunderbuss and a hedge-cleaver. No engine, no image files, every pixel authored
 7. Finished pixels are never rotated or scaled. Light is smooth and belongs to the renderer; the final frame is RGB
    (no palette snap, no dither on the lit frame).
 8. Scratch output (sheets, captures, logs) goes in your own folder under
-   `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/<agent>/`, never in the repo.
+   `<scratch>/<agent>/`, never in the repo.
 9. Headless browser: only Playwright's
    `~/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell`
    (or `-1254`), with real GPU flags (`--enable-gpu --use-angle=metal`); assert the renderer string is not software.
@@ -261,6 +261,17 @@ Counts in the concept are ceilings. Nothing ships standing in.
   enemy squash or lean; the seven pellets read as one bar until t+5; the hurt freeze of 4 ticks was called light by
   one read (7 with no knockback was called a hitch by the same read). Feel numbers are set by the standard and by
   bots: nobody has played them.
+- 2026-12-06 (last): **gate 2, half read: hero 6 of 6, strike-back 6 of 6, the art mark missed again.** Twelve
+  frames from seeds 15-26 at `ee59e37` (seed 14 never met the rule). Frames 01-06 read blind: Bram found in all six
+  (within 9 game px); the pale ball in its gold ring called "strike back" and every magenta burr "dodge" in all six
+  (gate 1: 0 of 6). The reader ruled out a tool or AI, guessed "a skilled solo developer or tiny 2-3 person indie
+  team" and named Unsighted and Sparklite, but called a blast "mismatched, stacked programmer-particle explosion
+  VFX": the art mark is missed by meaning, as at gate 1, and now on the effects alone. Its three hurts: fire and
+  char swallow Bram and enemies standing in them (frame 1); a blast piles soft fireball discs, a dotted arc, a 1 px
+  ring and flame sprites with no common line weight (frame 2); a white-flashed enemy, the white cleaver arc and the
+  pale hit star fuse into one white clump (frame 3). **Frames 07-12 were not read** (the session was wrapped up
+  first), so the gate is not passed and not finished. Frames, truth, read and score:
+  `~/Outbox/2026-12-06-muzzle/gate-2/`.
 
 ## Contracts added at the browser integration (lead)
 
@@ -276,10 +287,10 @@ Counts in the concept are ceilings. Nothing ships standing in.
 
 ## Gaps (what is not done, not proven, or below the bar)
 
-- **The gate has run once and failed** (see the timeline): parry read 0 of 6, art mark missed by meaning, half the
-  set unread. The shots are repainted; the smoke, the scorch, the ground and the canopy are being redrawn (effects
-  round 4, ground round 3). The re-run uses seeds 14 and up, which no painter has seen, one outside call at a time.
-  The blind screen that picked the new shots showed three builds side by side, which is easier than the gate.
+- **The gate is not passed.** Gate 1 failed (parry 0 of 6, art mark missed by meaning, half unread). Gate 2 is half
+  read: hero 6 of 6 and strike-back 6 of 6 on frames 01-06, the art mark missed again ("programmer-particle
+  explosion VFX"), frames 07-12 unread. What stands between the build and the mark is the blast (one shape
+  language), bodies standing in fire, and white on white at a melee hit. A third run needs new seeds (27 and up).
 - **Bram's animation: the fighting clips are typed, three things are not.** Idle is still the standing pose breathed
   by offset tables; the roll's dive and rise are generic crouches; the lying death is one drawing for every view. The
   shove's barge is the weakest typed pose. No blind read has scored the folded-in Bram against FARSICK: the 62-69 was

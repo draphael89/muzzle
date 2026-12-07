@@ -168,7 +168,7 @@ dotted chain). Pitcher: 2 passes (bell cord added so the bell stays hung when it
 
 ## Notes for the lead
 
-- Scratch sheets: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/foes/final/`
+- Scratch sheets: `<scratch>/foes/final/`
   (gate-*.png with the shadow, sheet-*.png strips, onion-{walk,aim,fire,die}-{E,S,N,SE}.png, dummy.png, pitcher.png).
 - The danger lens in N is invisible by construction (the lens faces away); the ground warning must carry the tell in N.
 - If the sim's walk speed changes from 0.8 px/tick, the planted-foot slide (4 px a cel) in `clips.js` `GAIT` must change with it.

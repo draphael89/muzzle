@@ -164,7 +164,7 @@ New rules, each with a planted fault that `--prove` confirms (re-run on the fina
 - Birds share the air band with the pea and kettle (but sit about 35 dB under them during a fight).
 
 ### WAVs
-`/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-a99771bb-a8c516037caddf86/4b056d4f-b51c-4879-bd3a-0d88a6840948/scratchpad/audio/`:
+`<scratch>/audio/`:
 `fight.wav` (the real seed-7003 fight, 11.8 s, every new sound), `demo.wav` (the scripted fight), and one file per case: `strain.wav`,
 `slam.wav`, `shield_swing.wav`, `shield_slug.wav`, `shield_tick.wav`, `oil.wav`, `kettle.wav`, `tank_blast.wav`, `pea.wav`,
 `pistol_l.wav`, `pistol_both.wav`, `vault.wav`, `enemy_die_animal.wav`, `burst_shield.wav`, `burst_oil.wav`, and the reworked

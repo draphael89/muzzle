@@ -98,7 +98,7 @@ Last-minute fixes to the check: the tell row now allows gold, because its script
 
 ## Look-and-fix passes
 
-Strips: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/fx/final/`. Earlier passes are in `p1`–`p15` next to it. The strips are 3x scale on `GROUNDS.floor` and the dark green, with a 1x strip under each.
+Strips: `<scratch>/fx/final/`. Earlier passes are in `p1`–`p15` next to it. The strips are 3x scale on `GROUNDS.floor` and the dark green, with a 1x strip under each.
 
 The brief asked for at least 6 passes on each key effect. I made fewer, and these are the true counts:
 
@@ -305,7 +305,7 @@ The extra blinks are the checker fringe on edges that move under a pixel. The sl
 
 ### Look-and-fix passes
 
-Strips: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-fd33a0e4-9d7332469c8d4330/56ab87bc-198e-4602-8806-a8ddab871cb9/scratchpad/p1`–`p11` and `final`. Gate frames: before `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-fd33a0e4-9d7332469c8d4330/56ab87bc-198e-4602-8806-a8ddab871cb9/scratchpad/gate0`, after `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-fd33a0e4-9d7332469c8d4330/56ab87bc-198e-4602-8806-a8ddab871cb9/scratchpad/gate6` (seeds 1–4; seeds 1 and 2 are the brief's frames).
+Strips: `<scratch>/p1`–`p11` and `final`. Gate frames: before `<scratch>/gate0`, after `<scratch>/gate6` (seeds 1–4; seeds 1 and 2 are the brief's frames).
 
 | pass | what I saw | what I changed |
 |---|---|---|

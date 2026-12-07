@@ -191,14 +191,14 @@ press. `jitter` is a separate, named motor-timing error on the parry press, sd i
 
 ## Proof: results on held-out seeds (base 500000, 200 fights per bot per set)
 
-Raw tables and the override files live in `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim/`:
+Raw tables and the override files live in `<scratch>/sim/`:
 
 - `held-tuned.txt`: as committed. `node tools/proof-combat.mjs --n 200 --seeds held`
-- `held-spec.txt`: the combat.md numbers. Same command plus `--content /private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim/spec.json`
+- `held-spec.txt`: the combat.md numbers. Same command plus `--content <scratch>/sim/spec.json`
   (`{"powder":{"det":{"dmgPerStack":22}},"fire":{"playerGrace":27}}`).
-- `held-flag.txt`: tuned plus `--content /private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim/flag.json` (`{"surveyor":{"tokenHold":40}}`).
+- `held-flag.txt`: tuned plus `--content <scratch>/sim/flag.json` (`{"surveyor":{"tokenHold":40}}`).
 - `held-gold26.txt`, `held-gold32.txt`: tuned plus `gold26.json` / `gold32.json` (`{"surveyor":{"orbs":{"goldSpeed":2.6}}}`, 3.2).
-- `paired.txt` from `node /private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim/paired.mjs`: the paired Q6 comparison below.
+- `paired.txt` from `node <scratch>/sim/paired.mjs`: the paired Q6 comparison below.
 
 Run time is about 50 s per table.
 
@@ -314,7 +314,7 @@ cannot be told apart (above).
 
 ## Notes for the lead
 
-- **Film strips:** `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim/strip-reader-3-s500011.png` and `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim/strip-masher-3-s500006.png`.
+- **Film strips:** `<scratch>/sim/strip-reader-3-s500011.png` and `<scratch>/sim/strip-masher-3-s500006.png`.
 - **Commands:**
   - `node tools/test-sim.mjs`: 15 groups, 44 controls, 0.4 s.
   - `node tools/proof-combat.mjs --n 200 --seeds held`: about 50 s.
@@ -528,7 +528,7 @@ Both controls were caught 10 of 10 times.
 - `scuff` has no effect or sound yet; fx and audio read events.
 - Everything in round 1's NOT WIRED list still stands.
 
-## Files (scratch: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-ee19e3f3-d75b19cc080f3ce2/f5202a49-bb20-473e-a2ba-c18105c4bb25/scratchpad/sim2/`)
+## Files (scratch: `<scratch>/sim2/`)
 
 - `r1/`: the committed tree (a8e5970) exported, for baselines. `r1-held.txt` / `.json`: round 1 on held seeds.
 - `r2-tune*.txt` / `.json`: tune seeds; th20 and th40 are tokenHold.
@@ -768,7 +768,7 @@ Unchanged: `surveyor.rest` 50 (the art contract), orb speed, the bots, Bram's he
 - `interact` answers for every prop type (barrel, crate, oak...). Only the pitcher does anything with it in the sim.
 - `smoke-play` passes: 4 hits taken, hp 2 at the end. The round 2 tree on the same script took 6 hits and ended at hp 0.
 
-## Files (scratch: `/private/tmp/claude-501/-Users-davidraphael--t3-worktrees-muzzle-t3-84caa98c-ccc6a079814c51d6/b2e1924a-876a-498f-9a5b-d0a0e27d0e13/scratchpad/`)
+## Files (scratch: `<scratch>/`)
 
 - `r2/`: the round 2 tree (f9c36eb) exported. `r2-tune.*` and `r2-held.*`: that tree on tune and held seeds.
 - `r3-tune.txt` (tokenHold 90, grace 90, first CP) and `r3-tune2.*` (as committed): tune runs. `r3-held.*`: the held run above.
