@@ -185,6 +185,34 @@ export function unflashed(b) {
   return n;
 }
 function internGates(M) {
+  // round 2 helpers (part ids from intern/kit.js P: 1 tail, 6 torso, 7 apron, 8 tank, 10 head, 11 strap, 39 band)
+  function itank(p) { return p === 8 || p === 39; }
+  function ipx(b, fn) { for (let k = 0; k < b.ramp.length; k++) if (b.ramp[k]) fn(k % b.w - b.ox, ((k / b.w) | 0) - b.oy, b.part[k], k); }
+  /** true when a tank pixel is 4-adjacent to a head pixel */
+  function internGap(b) { let hit = false; ipx(b, (x, y, p, k) => { if (itank(p) && [1, -1, b.w, -b.w].some((d) => b.ramp[k + d] && b.part[k + d] === 10)) hit = true; }); return hit; }
+  /** widths of the tin and of the torso (part 6) in one view */
+  function internBack(b) { const r = { tank: [1e9, -1e9], torso: [1e9, -1e9] }; ipx(b, (x, y, p) => { const q = p === 6 || p === 7 ? r.torso : itank(p) ? r.tank : null; if (q) { q[0] = Math.min(q[0], x); q[1] = Math.max(q[1], x); } }); return { tank: r.tank[1] - r.tank[0] + 1, torso: r.torso[1] - r.torso[0] + 1 }; }
+  function internLowest(b) { let lo = -99; ipx(b, (x, y, p) => { if (p !== 1) lo = Math.max(lo, y); }); return lo; }
+  /** the death's last cel (or the named clip's, for the planted fault): '' when it holds */
+  function internDeath(M, f, clip = 'die') {
+    const box = (b, keep) => { const q = [1e9, -1e9, 1e9, -1e9]; ipx(b, (x, y, p) => { if (!keep(p)) return; q[0] = Math.min(q[0], x); q[1] = Math.max(q[1], x); q[2] = Math.min(q[2], y); q[3] = Math.max(q[3], y); }); return { w: q[1] - q[0] + 1, h: q[3] - q[2] + 1 }; };
+    const last = flatten(M.frame(clip, M.clips[clip].cels.length - 1, f)), stand = flatten(M.frame('idle', 0, f));
+    const body = (p) => p !== 1 && !itank(p) && p !== 11, d = box(last, body), s = box(stand, (p) => p !== 1);
+    if (d.w < 14) return `the body is ${d.w} px long`;
+    if (d.h >= s.h || d.h >= d.w) return `not lower and flatter (${d.w}x${d.h}, stood ${s.h} high)`;
+    const half = [[0, 0, 0], [0, 0, 0]]; ipx(last, (x, y, p) => { if (itank(p)) { const h = half[x < 0 ? 0 : 1]; h[0] += x; h[1] += y; h[2]++; } });
+    if (half.some((h) => !h[2])) return 'a half of the tin is missing';
+    const far = half.map((h) => Math.hypot(h[0] / h[2], h[1] / h[2])); if (far.some((r) => r > 12)) return `a half lies ${far.map((r) => r.toFixed(1)).join(' / ')} px from the anchor`;
+    return '';
+  }
+  /** a pose change of exactly 1 px in a resting clip: a part whose pixels keep their shape from one cel to the next but slide by 1 px
+   *  (a map swap, such as the head turning, is a new drawing, not a slide, and is not judged here) */
+  function internWobble(M, c, f) {
+    const at = (b) => { const m = new Map(); ipx(b, (x, y, p) => { if (!m.has(p)) m.set(p, []); m.get(p).push([x, y]); }); for (const [p, l] of m) { const x0 = Math.min(...l.map((q) => q[0])), y0 = Math.min(...l.map((q) => q[1])); m.set(p, { x0, y0, n: l.length, shape: l.map((q) => `${q[0] - x0},${q[1] - y0}`).sort().join(' ') }); } return m; };
+    const cels = M.clips[c].cels.map((_, i) => at(flatten(M.frame(c, i, f)))), n = cels.length, out = [];
+    for (let i = 0; i < n; i++) for (const [p, a] of cels[i]) { const b = cels[(i + 1) % n].get(p); if (!b || a.shape !== b.shape || a.n < 3) continue; /* a 1-2 px spot (the eye) moves with its head map, not on its own */ const dx = Math.abs(a.x0 - b.x0), dy = Math.abs(a.y0 - b.y0); if (dx === 1 || dy === 1) out.push(`part ${p} ${i}->${(i + 1) % n}`); }
+    return out.join(', ');
+  }
   const worst = { cols: 0, orphanStand: 0, orphan: 0, spur: 0, brass: 0, loss: 0, lossAt: '' }, dangerCels = new Set();
   for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) for (let f = 0; f < 5; f++) {
     const b = flatten(M.frame(c, i, f)), L = lint(b), g = groundLoss(b), dangerOk = c === 'whistle' && i >= 2, cg = colourGates(b, { dangerOk });
@@ -208,10 +236,23 @@ function internGates(M) {
   const fl = [0, 1, 2, 3, 4].map((f) => unflashed(flatten(M.frame('hurt', 0, f)))); if (fl.some((n) => n)) fail(`intern: hurt 0 is not a flash (${fl.join(',')} px off)`);
   for (let f = 0; f < 8; f++) { const k = (i) => JSON.stringify(M.sockets('idle', i, f).feet); if ([1, 2, 3].some((i) => k(i) !== k(0))) fail(`intern idle facing ${f}: feet move`); }
   for (let f = 0; f < 8; f++) { const s = M.sockets('whistle', 2, f); if (!s.valve || !s.drip || !s.head || !s.feet.length) fail(`intern facing ${f}: a socket is missing`); }
+  // round 2 (the outside read: tank as a hat from the front, a pot from behind, the death a smear). Part ids from intern/kit.js P.
+  //   gap: in S and SE no tank pixel touches the head (a 1 px dark seam between them); back: in N the tin is no wider than his back + 2;
+  //   death: the last cel is a body at least 14 px long, lower and flatter than he stood, with both halves of the tin within 12 px of the
+  //   anchor; run: in S, SE and E a cel has his lowest pixel (tail aside) 2+ px off the ground; rest: idle and stun change no part's
+  //   place by exactly 1 px.
+  for (const f of [0, 1]) if (internGap(flatten(M.frame('idle', 0, f)))) fail(`intern idle facing ${f}: the tank touches the head`);
+  { const w = internBack(flatten(M.frame('idle', 0, 4))).tank, back = internBack(flatten(M.frame('idle', 0, 0))).torso; /* the S torso under its apron (parts 6 and 7) */ if (w > back + 2) fail(`intern N: the tin is ${w} px wide, his back (the S torso) ${back}`); }
+  for (let f = 0; f < 5; f++) { const d = internDeath(M, f); if (d) fail(`intern die facing ${f}: ${d}`); }
+  for (const f of [0, 1, 2]) if (!M.clips.run.cels.some((_, i) => internLowest(flatten(M.frame('run', i, f))) <= -3)) fail(`intern run facing ${f}: the feet never leave the ground`);
+  for (let f = 0; f < 5; f++) for (const c of ['idle', 'stun']) { const w = internWobble(M, c, f); if (w) fail(`intern ${c} facing ${f}: ${w}`); }
   // planted faults: each must trip its gate
   if (!swellFaults(px.map((r) => [r[0], r[1], r[3], r[2], r[4], r[5]])).length) fail('intern: planted shrinking swell not caught');
   if (!unflashed(flatten(M.frame('idle', 0, 0)))) fail('intern: planted unflashed hurt (the idle cel) not caught');
   { const b = flatten(M.frame('idle', 0, 2)).clone(), i = b.ramp.findIndex((r) => r); b.ramp[i] = R.danger; b.step[i] = 4; if (!colourGates(b).out.length) fail('intern: planted danger pixel not caught'); }
+  { const b = flatten(M.frame('idle', 0, 0)).clone(); for (let i = 0; i < b.part.length; i++) if (b.part[i] === 11) b.part[i] = 8; if (!internGap(b)) fail('intern: planted tank touching the head not caught'); }
+  if (internDeath(M, 0, 'idle')) {} else fail('intern: planted standing death not caught');
+  if (internLowest(flatten(M.frame('idle', 0, 0))) <= -3) fail('intern: planted grounded run not caught');
   console.log(`intern: worst colours ${worst.cols}; lone px: standing idle ${idleOrphan} %, posed cels ${worst.orphanStand} %, die ${worst.orphan} %; spurs ${worst.spur} %;`
     + ` brass ${(100 * worst.brass).toFixed(1)} %; fade-into-ground worst ${worst.loss} % (${worst.lossAt}); danger only in: ${[...dangerCels].join(' ')}; tank px per whistle cel (S) ${px[0].join('/')}`);
 }

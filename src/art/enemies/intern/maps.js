@@ -23,7 +23,7 @@ export const VALVE = {
     '.BBb.',
     '..b..',
   ] },
-  open: { a: [1, 1], m: ['.BB.', '.bbb'] }, // the cap knocked loose (hurt, stun): no warning, the brass cap tipped
+  open: { a: [1, 1], m: ['...BB', '.bbb.'] }, // the cap knocked loose (hurt, stun): no warning, the brass cap tipped 2 px off the stem
 };
 // The gauge: a pale face in a brass ring, the needle in the eye's dark. side = seen face on (E), edge = turned away (SE, NE).
 export const GAUGE = {
@@ -107,10 +107,10 @@ export const HALF = {
     '.gggghq',
     'ggggghq',
     'tttttq.',
-    'g.gt.q.',
+    'gg.tt..',
   ] },
   cup: { a: [3, 3], m: [
-    'g.tg.tq',
+    'gg.ttqq',
     'gooooqq',
     'gggghhq',
     '.qqqqq.',

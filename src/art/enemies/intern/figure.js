@@ -68,7 +68,7 @@ function drawTail(t, pts) {
   const n = pts.length, W = pts.map((_, i) => 1.5 - (1.0 * i) / (n - 1));
   limb(K, t, pts, W, W.map((w) => w * 0.9), 'P', 'p', P.tail, 0.4);
 }
-function drawHose(t, pts) { limb(K, t, pts, pts.map(() => 0.9), pts.map(() => 0.6), 'o', null, P.hose, 0.2); }
+function drawHose(t, pts) { limb(K, t, pts, pts.map(() => 0.7), pts.map(() => 0.45), 'o', null, P.hose, 0.2); }
 /** the pack's two straps (round 2; round 1 drew the apron strings here): black rubber over the shoulder, re-drawn per cel from points */
 function drawStrings(t, s) { for (const pts of s) limb(K, t, pts, pts.map(() => 0.8), pts.map(() => 0.6), 'o', null, P.string); }
 
@@ -77,7 +77,7 @@ function drawTank(t, p, V) {
   const mir = q[4] === 'm', w = T.m[0].length;
   stampAt(t, T, q[0], q[1], { part: P.tank, mirror: mir, parts: { ...GP, B: P.band, b: P.band, t: P.band, o: P.string } });
   const at = (s) => (mir ? [q[0] + T.a[0] - s[0], q[1] - T.a[1] + s[1]] : [q[0] - T.a[0] + s[0], q[1] - T.a[1] + s[1]]);
-  if (T.g && p.gauge !== null) { const [gx, gy] = at(T.g), G = GAUGE[T.gm || 'side'][p.gauge || 'ok']; stampAt(t, G, gx, gy, { part: P.gauge }); }
+  if (T.g && p.gauge !== null) { const [gx, gy] = at(T.g), G = GAUGE[T.gm || 'side'][p.gauge || 'ok']; stampAt(t, G, gx, gy, { part: P.gauge, parts: { ...GP, e: P.gauge } }); }
   if (T.v && p.valve !== null) { const [vx, vy] = at(T.v); stampAt(t, VALVE[p.valve || 'rest'], vx, vy, { part: P.valve, parts: { X: P.valve, h: P.valve } }); }
   return T.d ? at(T.d) : null;
 }
