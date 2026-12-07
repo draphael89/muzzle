@@ -148,7 +148,7 @@ through. Then `rest`, shield low, open from the front for 40 ticks. 140 health, 
 | `rest` | 20, 20 | leaning on the grounded shield, blowing: the opening |
 | `hurt` | 3, 7 | a flash, then knocked back a step off the shield |
 | `stun` | 8, 8 | shield arm hanging, head rolling |
-| `die` | 6, 4, 4, 5, 5, 6 | drops the shield, sits down hard, tips over; the shield falls flat last |
+| `die` | 4, 4, 5, 5, 6, 6 | drops the shield, sits down hard, tips over; the shield falls flat last |
 
 Sockets: `rim` (top middle of the shield, where the slam starts), `head`, `feet`.
 
