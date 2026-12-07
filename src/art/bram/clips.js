@@ -148,7 +148,8 @@ const DIE = [3, 4, 4, 4, 8, 30];
 const die = each((v, b) => {
   const [fx, fy] = FWD[v], sag = (c, h) => { const p = moved(b, { chest: [fx, c + fy], head: [fx * 3, h + fy * 2], paw: [fx, c + 2] }); p.legs = b.legs.map((l) => bent(l, 2)); return p; };
   const lying = (m, lift, o) => ({ ball: { m, at: [-(m[0].length >> 1), -m.length - lift], blade: o.blade, gun: o.gun }, head: [8, -6 - lift], legs: [], tails: o.tails });
-  return [(TYPED[v] && TYPED[v].hurt) ? TYPED[v].hurt[0] : hurtPose(v, b, 0), sag(3, 5),
+  const typed = TYPED[v] && TYPED[v].hurt; // a view's own hurt opens its death: the blow, then the low landing he never gets up from
+  return [typed ? typed[0] : hurtPose(v, b, 0), typed ? typed[1] : sag(3, 5),
     lying(PITCH, 0, { blade: [[18, -17], 300], gun: [[6, -3], 30], tails: [[[3, -13], [1, -17], [-2, -20], [-4, -22], [-5, -24]], [[4, -12], [3, -16], [1, -19]]] }),
     lying(DOWN, 2, { blade: [[13, 0], 25], gun: [[-7, 0], 0], tails: [[[3, -8], [2, -12], [0, -15], [-3, -17], [-5, -18]], [[4, -8], [4, -12], [2, -14]]] }),
     lying(DOWN, 0, { blade: [[9, 3], 8], gun: [[-7, 1], 0], tails: [[[3, -6], [1, -9], [-2, -10], [-5, -9], [-7, -7]], [[4, -6], [3, -9], [1, -10]]] }),
