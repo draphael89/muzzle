@@ -8,6 +8,7 @@
 // DOM-free, deterministic in (room, seed).
 import { Buf, PART, N_UP, N_SOUTH, N_BILL, nid, rng, seedOf, hash, leg, stampAt, vnoise, despeckle } from './kit.js';
 import { stake } from './timber-props.js';
+import { cord } from './timber-ground.js';
 import { surveyLine } from '../../world/rooms/hollow.js';
 
 const memo = new Map();
@@ -20,19 +21,10 @@ export function paintThreat(ctx) {
   // the survey line: stake k of the Hollow's line wears its own look (the Timberline's stake drawer, numbered on past its line)
   line.forEach(([x, y], k) => S.push({ id: k === 4 ? 'stake' : `stake-h${k}`, kind: 'stake', anim: stake(seed, 20 + k), gx: x, gy: y }));
   // the cord, slack by a different amount in each span, laid on the ground from foot to foot; never over the lane, the oak or water
-  for (let k = 1; k < line.length; k++) {
-    const [x0, y0] = line[k - 1], [x1, y1] = line[k], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), L = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2) || 1, sag = (hash(k, 7, 913) - 0.3) * 4;
-    for (let q = 3; q <= n - 3; q++) { const t = q / n, b = sag * 4 * t * (1 - t), x = Math.round(x0 + (x1 - x0) * t - ((y1 - y0) / L) * b), y = Math.round(y0 + (y1 - y0) * t + ((x1 - x0) / L) * b), i = y * w + x;
-      if (x < 0 || y < 0 || x >= w || y >= h || m.wall[i] || m.water[i] || m.path[i]) continue; floor.set('mist', 6, FL(PART.PAPER)).px(x, y); }
-  }
+  for (let k = 1; k < line.length; k++) cord(ctx, line[k - 1][0], line[k - 1][1], line[k][0], line[k][1], (hash(k, 7, 913) - 0.3) * 4, 6, (i) => m.wall[i] || m.water[i] || m.path[i]);
   chalkX(ctx, F.chalk.x, F.chalk.y);
-  // and beside the X the same notice as the barricade's, smaller, nailed to the trunk at its two top corners
-  // weathered: rain-greyed (paper 5 and 4, a stain running down from the left nail), hung a little crooked off its two nails (the
-  // lower half slips a pixel left), the bottom right corner torn away, a shadow under its foot where it stands off the bark
-  { const map = ['aaaaaaaaa.', 'bbbbbbbbbc', 'aaaaaaaaac', 'sdd.dddaac', 'saaaaaaaac', 'sddddd.aac', 'saaaaaaaac', 'aaaaaeeeac', 'aaaaeeeeac', 'aaaaaeeec.', 'cccccccc..', 'kkkkkkkk..'];
-    const lg = { a: ['paper', 6], b: ['soot', 2], c: ['paper', 5], d: ['paper', 4], e: ['soot', 3], s: ['paper', 5], k: ['bark', 1] }, x0 = F.chalk.x + 13, y0 = F.chalk.y - 4;
-    map.forEach((row, j) => [...row].forEach((c, i) => { if (c === '.') return; const x = x0 + i - (j >= 6 ? 1 : 0), y = y0 + j, k = y * w + x; if (!m.core[k]) return; floor.set(lg[c][0], lg[c][1], { n: N_SOUTH, z: floor.z[k], em: 0, part: c === 'k' ? PART.PROP : PART.PAPER }).px(x, y); }));
-    for (const x of [x0 + 1, x0 + 7]) floor.set('iron', 2, { n: N_SOUTH, z: floor.z[(y0 + 1) * w + x], em: 0, part: PART.METAL }).px(x, y0 + 1).px(x, y0 + 2); }
+  // the X stands alone. A smaller copy of the barricade's notice was nailed beside it, and every reader took the pair for interface (a
+  // cross beside a page: 'close and notes', 'a quest marker', 'crossed swords and a scroll'). The notice that matters is on the barricade
   door(ctx, F.door.x, F.door.y);
   sapling(ctx, F.sapling.x, F.sapling.y);
   S.push({ id: 'woodpile', kind: 'woodpile', buf: woodpile(seed), gx: F.woodpile.x, gy: F.woodpile.y });
@@ -41,21 +33,26 @@ export function paintThreat(ctx) {
   for (const s of S) if (['woodpile', 'washing', 'kettle', 'sapling'].includes(s.kind) || /^stake-h/.test(s.id)) { const b = s.buf || s.anim.cels[0]; dress.markBuf(b, s.gx, s.gy - (s.z || 0)); }
 }
 
-/** two chalk strokes, 2 px thick, on the trunk's face (mist 6: pale, under Bram's white, and a step lighter breaks that check; in the oak's shade three blind readers took it for a ghosted icon, which is still open); only where the trunk is */
+/**
+ * The X on the oak: two strokes of the Authority's limewash on the trunk's face, the Timberline's mark at the oak's size (13 rows, 3 px
+ * thick, where the standing tree's is 9 rows and 2). Blunt ends, the second stroke started a row low. The wash lies two steps darker
+ * in the bark's grooves, so the bark's own lines run through the mark (left out of the grooves altogether, a groove through the
+ * crossing cut the X into four ticks), and it has run a little from the foot of each stroke and from the crossing: it is on the tree,
+ * not over the picture. It was two long strokes thinning to a pixel, which three blind
+ * readers took for a ghosted icon and an outside read for crossed swords: thin and tapered is a blade, thick and blunt is a mark.
+ * mist 6: pale, under Bram's white (a step lighter breaks that check). Only where the trunk is.
+ */
 function chalkX(ctx, cx, cy) {
-  // drawn by a hand, not ruled: the first stroke long and leaning, the second shorter and steeper, crossing off centre; the chalk
-  // thins as it runs out, skips the bark's grooves (darker floor steps), and is paler on the ridges it rubbed hardest
-  const { floor, m, w } = ctx;
-  const strokes = [[cx - 8, cy - 8, cx + 6, cy + 6, [2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 1, 1, 1]], [cx + 6, cy - 7, cx - 4, cy + 7, [2, 2, 2, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1]]];
-  for (const [x0, y0, x1, y1, th] of strokes) {
-    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-    for (let q = 0; q <= n; q++) {
-      const x = Math.round(x0 + ((x1 - x0) * q) / n), y = Math.round(y0 + ((y1 - y0) * q) / n), t = th[Math.min(q, th.length - 1)];
-      for (let k = 0; k < t; k++) { const X = x + k, i = y * w + X; if (!m.core[i]) continue; const groove = floor.step[i] <= 2;
-        if (groove && q > 1 && q < n - 1 && k === 0 && t === 1) continue; // a skip where the stick jumped a groove
-        floor.set('mist', groove || q === 0 || q === n ? 5 : 6, { n: nid(0, 0.95, 0.2), z: floor.z[i], em: 0, part: PART.PAPER }).px(X, y); }
-    }
+  const { floor, m, w } = ctx, o = (i) => ({ n: nid(0, 0.95, 0.2), z: floor.z[i], em: 0, part: PART.PAPER });
+  for (let q = 0; q < 13; q++) for (const [x0, dir] of [[cx - 7, 1], [cx + 5, -1]]) {
+    if (dir < 0 && q === 0) continue;
+    const end = q === (dir < 0 ? 1 : 0) || q === 12, y = cy - 6 + q;
+    for (let k = end ? 1 : 0; k < 3; k++) { const x = x0 + dir * q + k, i = y * w + x; if (!m.core[i]) continue;
+      if (floor.part[i] === PART.PAPER) continue; /* where the strokes cross, the first one's tones stand */
+      floor.set('mist', floor.step[i] <= 2 ? 4 : end ? 5 : 6, o(i)).px(x, y); }
   }
+  /* the runs: one pixel wide, a step darker, each its own length */
+  for (const [x, y0, n] of [[cx + 6, cy + 7, 3], [cx - 6, cy + 7, 2], [cx, cy + 3, 4]]) for (let q = 0; q < n; q++) { const i = (y0 + q) * w + x; if (m.core[i] && floor.part[i] !== PART.PAPER) floor.set('mist', q === n - 1 ? 4 : 5, o(i)).px(x, y0 + q); }
 }
 
 /** a round-topped door in the trunk's foot, between two roots: dark planks, a brass knob, a stone step, the ground worn bare before it */

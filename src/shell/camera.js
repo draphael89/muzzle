@@ -1,6 +1,6 @@
 // Camera: stepped at 60 Hz, drawn between steps. Top-left of the view in world px, float; the renderer carries the fraction as device pixels.
 // Dead zone 8 px, aim look-ahead 28 px, clamp to the room (a room smaller than the view is centred), authored pulls, a kick and a shake on top.
-// The shake and the kick are whole pixels: they move the picture, never smear it. Both may show up to 8 px past a room's edge: the renderer mirrors the floor there.
+// The shake and the kick are whole pixels: they move the picture, never smear it. Both may show up to 8 px past a room's edge: the renderer mirrors the finished picture there (post.js).
 // Lock: she is drawn on whole pixels, the camera on device pixels. While the camera goes with her, that difference would be a wobble of her on the screen, so the camera takes on her rounding
 // (lx, ly = how much, 0..1, by how far its speed is hers). Standing still or held by the room's edge it does not.
 import { clamp } from '../core/math.js';

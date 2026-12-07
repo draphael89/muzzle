@@ -56,7 +56,9 @@ export function timberBlades(ctx) {
 function blade(b, bl, x, y) {
   const o = { em: 0, part: PART.GRASS };
   if (bl.lie) { // flattened: a short stroke on the ground, combed east
-    if (hash(bl.x, bl.y, 77) < 0.45) return; const l = 3 + (bl.h > 8 ? 2 : bl.h > 4 ? 1 : 0); for (let k = 0; k < l; k++) b.set('grass', k === l - 1 ? 5 : 4, { ...o, n: N_UP, z: 0 }).px(x + k, y);
+    /* one stalk in four, each its own length and one row up or down from its neighbours: laid every other row at one length, the lane
+       read as ruled hatching */
+    if (hash(bl.x, bl.y, 77) < 0.74) return; const l = 2 + Math.floor(hash(bl.x, bl.y, 78) * 4), dy = hash(bl.x >> 2, bl.y, 79) < 0.5 ? 0 : 1; for (let k = 0; k < l; k++) b.set('grass', k === l - 1 ? 6 : 4, { ...o, n: N_UP, z: 0 }).px(x + k, y + dy);
     return;
   }
   for (let k = 0; k <= bl.h; k++) {
@@ -64,12 +66,12 @@ function blade(b, bl, x, y) {
     // the clump is one mass: a pixel's tone is where it sits in the clump's silhouette in this column (foot, body, lit crown), not where it
     // sits on its own blade, so rows of blades never stripe
     const f = bl.bot > bl.top ? (bl.bot - (bl.y - k)) / (bl.bot - bl.top) : t;
-    let st = f < 0.1 ? 2 : f < 0.32 ? 3 : f < 0.74 ? 4 : 5;
-    if (f >= 0.45 && bl.side > 0) st += 1; // the lit (west) flank of the clump
-    if (f >= 0.3 && bl.side < 0) st -= 1; // its shaded east flank
-    if (bl.dark && t > 0.3 && t < 0.85 && f > 0.3) st = 3; // a blade standing out of the mass in shadow
-    if (bl.lit && t > 0.45 && f > 0.4) st = Math.max(st, 5);
-    if (k === bl.h && f > 0.8 && bl.h > 6) st = 6;
+    /* three tones a clear step apart (shade, body, lit crown), the shade deeper up the east flank and the light further down the west:
+       five tones one step apart ran together into a soft olive blob, and a reader took the clumps for a blurred layer */
+    const lo = bl.side < 0 ? 0.46 : 0.28, hi = bl.side > 0 ? 0.52 : bl.side < 0 ? 0.86 : 0.72;
+    let st = f < lo ? 2 : f < hi ? 4 : 6;
+    if (bl.dark && t > 0.3 && t < 0.85 && f > lo) st = 3; // a blade standing out of the mass in shadow: one step under the body (two read as specks of dirt)
+    if (bl.lit && t > 0.45 && f > 0.4) st = 6;
     const rp = bl.ramp || 'grass', off = bl.dk || 0;
     b.set(f < 0.1 ? 'grass' : rp, Math.max(2, Math.min(7, st + (f < 0.1 ? 0 : off))), { ...o, n: f < 0.15 ? N_UP : nid(-0.15, 0.35, 0.92), z: k }).px(px, py);
   }

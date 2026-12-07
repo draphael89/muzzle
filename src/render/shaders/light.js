@@ -57,7 +57,7 @@ void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); Surf s=surf(p); vec2 w2=vec2(p+uCam)+.5;
   if(unlit(s.cls)||s.ramp==0) discard;
   vec3 P=vec3(w2.x-.5,w2.y-.5+s.z,s.z), D=vA.xyz-P; float d=length(D); vec3 Df=vec3(D.xy,D.z*uFlat); float df=length(Df); if(df>=vA.w) discard;
-  float q=1.-df/vA.w, hot=vP.x; if(vP.y>0.){ q=floor(q*(vP.y+1.))/vP.y; if(q<=0.) discard; } // a flash falls off in hard bands, and its outermost ring is cut: no faint skirt
+  float q=1.-df/vA.w, hot=vP.x; if(vP.y>0.){ q=min(1.,floor(q*(vP.y+1.)+(bayer(p+uCam)-.5)*.3)/vP.y); if(q<=0.) discard; } // a flash falls off in hard bands, and its outermost ring is cut: no faint skirt. Each band's edge is broken by an ordered dither fixed to the world's pixels: with clean circular edges two outside reads took the bands for 'translucent discs stamped onto the ground'. The dither spans 0.3 of a band: at 0.6 a blind reader called the fringe 'a screen-door checkerboard' in 4 of 4 moments
   float fq=mix(q*q*(3.-2.*q)*q,pow(q,uFall),hot);
   float nl; vec3 n=s.n;
   if(s.cls==C_PART) nl=.8; else { float w=s.cls==C_ACTOR?.45:mix(uWallWrap,uWrap,clamp(n.z,0.,1.)); nl=max(0.,(dot(n,D/max(d,1.))+w)/(1.+w)); }

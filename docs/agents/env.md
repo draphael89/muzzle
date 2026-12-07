@@ -298,3 +298,114 @@ An outside art director read twelve gate frames blind. Their complaint about the
 - The shade wedges from the campfire are the renderer's sprite shadows, outside env.
 - The light and dark turf bands have no visible cause.
 - The X and the notice are small, and the title sits right below them.
+
+## Round 5: grass, shadows, the burn, the ruts (2026-12-07, lead)
+
+Every change here answered a blind read, and every choice between two versions was made by one. The readers were
+fresh agents shown only a folder of frames and a brief; labels were drawn at random and kept outside the folder.
+
+### What changed, and the read behind it
+
+| Change | Where | The read |
+|---|---|---|
+| Tall grass as typed tufts in ranks: five tuft maps and three sprigs, a rank every 6 px rooted from the patch's top edge, blades 2 px wide, three flat tones; the patch outline a bean | `flora.js`, `hollow.js` | beat the dash-hatched patch blind ("a rendering glitch"); named correctly in 3 of 3 single frames |
+| Grass tones 6/4/2 to 5/3/2 | `flora.js` | three-way on one frame: 5/3/2 first ("looks like it grew there"), 6/4/2 second ("too loud"), 5/4/3 last ("a decal") |
+| Sun shadows 0.7 of a caster's height at noon (`shadowLen` per mood), a contact blob joined to the cast shadow, the campfire light casting none | `moods.js`, `light.js`, `paint.js` | 0.7 beat 1.73 and 1.0; darkness 0.8 against 1 was not seen at all |
+| Actors and thin props with the blob only | not kept | lost both pairs: "floaty", "pasted on" beside props that still cast |
+| The Hollow's path and hearth: turf tongues at the edges, stones in drifts, scuffs | `ground.js` `dirtGrain` | answered "one flat brown fill"; not named again in two reads |
+| The Timberline's open ground: a third, bleached tone | `timber-ground.js` | a step, not a fix: the next two reads still said "flat" and "airbrushed" |
+| Burnt ground: the same two pale tones in long drifts along the ranks, a rim charred in broken tongues, charred crowns | `flora.js` `grassAlts` | won its pair ("a scar pressed into the grass" against "a grey blob laid on top") |
+| Ruts: width that wanders and goes shallow, a brown cut with slate only by water, a pale lip on the far wall; standing water that mirrors the sky | `timber-ground.js` | won its pair; water at mist 5 read "lit from inside", so it sits at 4 |
+
+### Checks that decided something
+
+- Check 11's fifth sample moved 12 px south so every sample stands 8 px inside the bean outline.
+- "Notices and chalk under Bram's white" (limit 0.795) refused the chalk X at mist 7. It stays at 6.
+- `tools/edges.mjs` refused a burnt floor one step darker: Bram lost 5.9 points of edge against a mark of 5.
+
+### Lessons
+
+- When a reader calls a ground mark a marker stroke, look at its hue before its shape. The rut's core was the one
+  slate step on a brown ramp.
+- A tone a check holds is not for trading against a remark. Change the shapes and keep the tone (the burn).
+- A dark line all the way round a floor patch turns it into a slab. Char the rim in broken tongues.
+- A pair that differs in one thing cannot tell you whether that thing is named unprompted. A single frame with
+  "name each thing you see" can.
+- `sprite.cast` feeds the sun pass and every lamp. Dropping it drops both.
+
+### Still weak (honest)
+
+- Both rooms' open ground is a few flat tone shapes with smooth edges. Every single-frame reader has named it.
+- The grass patch was still called "pasted on" with "a hard outline" by one of two readers after the tone change.
+- The chalk X and the notice sit in the oak's shade beside the wordmark and read as ghosted icons.
+- The Timberline's east slash heap is a dark mass with sticks; its cut logs are plain rectangles.
+- `tools/edges.mjs` fails its contrast mark for Bram on burnt ground (0.19 against 0.206 needed) on this build and on
+  the two builds before the shadow change. It is not a verify row.
+
+## Round 6: the things one outside read called programmer art (2026-12-07, lead)
+
+The outside read of three opening views on `c0468bd` met three of P8's four marks and missed the fourth. It named
+six things: the HUD's black outlines, the staked line's string ('a raw line primitive'), the chalk mark and the
+notice on the trunk ('flat grey decals', read as crossed swords and a scroll), Bram's cast shadow, the Timberline's
+flat ground with nothing shading the feet of its stumps, and the bear's back. This round took them one at a time.
+Every choice between two versions was made by a fresh reader who saw only a folder of frames and a brief, with
+labels drawn at random and kept outside the folder.
+
+| Change | Where | What the reads said |
+|---|---|---|
+| The staked line is a cord: it sags between stakes, three tones along it (pale, a step under, the Authority's teal every fourth pixel), a row of shade on the floor under it. One painter for both rooms | `timber-ground.js` `cord` | not named again in two opening-view reads |
+| The trunk carries the X alone, as limewash: strokes 3 px thick with blunt ends, the wash two steps darker in the bark's grooves, three short runs. The trunk notice is gone (the notice that matters is on the barricade) | `hollow-threat.js` `chalkX` | with the notice beside it, redrawn and then shrunk, a reader still took the pair for 'debug markers'; alone, the next reader said 'someone has marked this tree, probably to fell it' |
+| Stumps shade their feet (the floor's own ramp a step down, a ragged ellipse); one twig in three is long | `timber-ground.js` `paintSawdust`, `dressCutover` | the stumps' feet not named again; the ground still 'flat khaki' |
+| HUD edges in the world's ink (`bark` 0) where they were `soot` | `src/ui/hud.js` | a thinner edge in each icon's own dark, with a cream paw, lost its pair 3 of 3: the paw and the empty cartridges fade on pale and on burnt ground. The outlined drawing stays; the HUD was not named in the next read |
+| The Timberline's light (key shadow 0.9, shadows 0.9 long) | not kept | lost both views: the campfire's glow 'cut off by a hard rectangle', shadows 'hard-edged flat parallelograms' |
+| The flash's light: the muzzle lamp 40 then 28 px over two ticks (was 64, 44, 44 over three), cream where it was orange, weaker; the strike-back lamp 34 px (was 44); every banded lamp's band edges broken by an ordered dither fixed to the world's pixels | `src/fx/index.js` `lights`, `src/render/shaders/light.js` | won 4 of 4 against the old lamp ('a large smooth disc ... painted with a soft brush, in another art style' against 'stays close to the muzzle and looks like pixel art'). The reader faulted the new one's 'checker patch', so the dither went from 0.6 of a band to 0.3 and won 4 of 4 again ('a screen-door checkerboard' against 'fades') |
+| The Timberline's grass clumps: three tones two steps apart (shade, body, lit crown), the shade deeper up the east flank; the trodden lane's lying stalks one in four, each its own length | `timber-grass.js` `blade` | answered 'blurry, low-contrast blobs, almost filtered'; won 3 of 3 ('ruled stripes look like a rendering artifact' against 'two real tufts') |
+
+One fix outside the art: a shake at the room's edge showed a strip of the void, because only the floor was mirrored
+past the edge and the edge hedges have no floor under them. The resolve pass now mirrors the finished picture
+(`src/render/shaders/post.js`). The gate-4 reader found it in one frame of six.
+
+### The read after the changes
+
+A fresh reader, three new opening views (the Hollow on seeds 49 and 51 with the lesson off, the Timberline on 51),
+the same brief as the outside read. Taken before the grass-clump change. Not an outside read.
+
+- Six things to walk to in each view; the way out found in 3 of 3; both places described as meant.
+- Not named: the HUD, the cord, the trunk's mark.
+- Still called programmer art: the open ground of both rooms ('two or three flat greens in big soft blobs with
+  stepped edges', 'looks like a noise threshold, not painted ground'; the Timberline's 'flat khaki ... an unfinished
+  placeholder fill'), the cast shadows of Bram and the scarecrow ('ragged splats that don't match their casters')
+  and the wood rack's ('a hard dark parallelogram at a different angle').
+- Least finished besides: the Hollow's dry grass ('a stamped texture inside a hard bean-shaped outline'), the
+  tent ('flat planes', 'vector-built next to the detailed stumps') and its lantern's 'smooth airbrushed wedge'.
+
+### Checks
+
+Seeds outside the verify row fail on `c0468bd` and still fail, for reasons this round did not touch: the Hollow on
+44 (a straight hedge line of 27 px), 47 and 52 (the fringe hides 7 rows), 50 (dressing on the path, a hedge line);
+the Timberline on 48 (one lone pixel). The seeds the row runs, and 41-51 otherwise, pass in both rooms.
+
+### Lessons
+
+- Two marks side by side on a wall read as interface. One mark with the wall's own lines running through it reads
+  as paint.
+- A lamp's shape is drawn like anything else. A clean circle on the ground is a disc whatever its colour: make it
+  small, short and pale, and break its edge with the world's own dither. Keep the broken band narrow; a wide one is
+  a screen door.
+- Five tones one step apart are a blur at play size. Three, two steps apart.
+- Strokes of one length on every other row are ruled hatching, whatever they are meant to be.
+- When a HUD's edge goes thin, its pale parts go with the ground. The dark edge is what holds on pale and on burnt
+  floor; the edge's colour can still be the world's.
+- A reader asked for the three least finished things will always name three. Count what stops being named.
+
+### Still weak (honest)
+
+- Both rooms' open ground: tone shapes thresholded from noise. Every single-frame reader in six rounds has named
+  it, and a new tone has never answered it. It needs ground laid by hand (wear, edges, small things on every
+  square), not another pass over the field.
+- Cast shadows of thin casters (Bram, the scarecrow) are ragged, and the wood rack's is a slab.
+- The Hollow's dry grass still has a hard rim; the Timberline's patches sit on 'a smooth bean-shaped plate', their
+  toothed shade is 'too even', and the tan clumps 'pop like stickers'.
+- The tent's planes and its lantern's wedge of light.
+- The bear's back and Bram's shadow were named from outside and not touched.
+

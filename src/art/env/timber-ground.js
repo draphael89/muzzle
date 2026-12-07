@@ -4,7 +4,7 @@
 import { PART, N_UP, N_BILL, nid, vnoise, smooth, seedOf, hash, rng, distTo, stampAt, TUFTS, clamp, dsin, dcos } from './kit.js';
 import { breakStairs } from './stair.js';
 import { modeFilter, dropIslands, jogRuns, segDist } from './ground.js';
-import { R } from '../palette.js';
+import { R, RAMP_NAMES } from '../palette.js';
 import { rutTracks, stakes, track } from '../../world/rooms/timberline.js';
 import { curve } from '../../world/rooms/shapes.js';
 
@@ -201,8 +201,9 @@ export function dressCutover(ctx) {
       pts.forEach(([x, y], k) => { floor.set(k === l - 1 ? 'wood' : 'bark', k === l - 1 ? 5 : tone, { n: N_UP, z: 0, em: 0, part: PART.LITTER }).px(x, y); dress.mark(x, y); }); };
     for (let y = 10; y < h - 10; y += 9) for (let x = 6 + ((y * 5) % 13); x < w - 6; x += 13) {
       const jx = x + rr.int(-5, 5), jy = y + rr.int(-4, 4); let near = 0; for (const [sx, sy, R0] of src) { const d = Math.hypot(jx - sx, jy - sy); if (d < R0) near = Math.max(near, 1 - d / R0); }
-      if (rr() > 0.06 + near * 0.5) continue;
-      if (rr() < 0.6) twig(jx, jy, rr() * 6.2832, 3 + rr.int(0, 3), rr() < 0.5 ? 2 : 3);
+      /* slash lies all over a clear-cut: the open ground carried one scrap in sixteen cells and read as 'base colour that was never painted' (outside read, and every blind reader since), so one in eight, and a third of the twigs are longer boughs */
+      if (rr() > 0.12 + near * 0.5) continue;
+      if (rr() < 0.6) twig(jx, jy, rr() * 6.2832, rr() < 0.33 ? 6 + rr.int(0, 3) : 3 + rr.int(0, 3), rr() < 0.5 ? 2 : 3);
       else { const tone = rr() < 0.5 ? 3 : 4; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]].slice(0, 2 + rr.int(0, 1))) if (free(jx + dx, jy + dy) && !dress.m[(jy + dy) * w + jx + dx]) { floor.set('bark', tone, { n: N_UP, z: 0, em: 0, part: PART.LITTER }).px(jx + dx, jy + dy); dress.mark(jx + dx, jy + dy); } }
     } }
   // last, the shade and lifts above can line up into a ruled edge: jog the floor's own values once more (only sedge against sedge changes)
@@ -220,7 +221,17 @@ export function dressCutover(ctx) {
  */
 export function paintSawdust(ctx) {
   const { w, h, m, floor, room, seed, dress } = ctx, F = room.features, s = seedOf(seed, 'sawdust'), K = F.sawpit, S = F.stack, B = F.oak.spine[0];
+  const sp = room.spawn;
   const fresh = room.stumps.filter((st) => st.kind === 'stump' && !st.old && st.size > 0 && (st.torn || st.log)); ctx.freshStumps = fresh;
+  /* the ground at every stump's foot: trodden and damp, a step darker, on the side away from the light and ragged at its rim, so a
+     stump stands in the ground and does not sit on it (outside read: nothing shaded the stumps' feet). Its own ramp a step down, classed
+     as litter so the floor checks leave it alone */
+  for (const st of room.stumps) { if (st.kind !== 'stump') continue; const rx = st.r + 3.5, ry = rx * 0.55, cx = st.x + 1.5, cy = st.y + 1.5;
+    for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+      if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; const i = y * w + x, p = floor.part[i]; if ((p !== PART.FLOOR && p !== PART.DIRT) || m.wall[i] || m.water[i] || m.yard[i] || m.path[i] || m.lane[i] || m.ruts[i] || m.beyond[i] || dress.m[i] || (x - sp.x) ** 2 + (y - sp.y) ** 2 <= 440) continue;
+      const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry; if (u * u + v * v + (vnoise(x / 3, y / 3, s + 40) - 0.5) * 0.7 > 1) continue;
+      floor.set(RAMP_NAMES[floor.ramp[i] - 1], Math.max(1, floor.step[i] - 1), FL(PART.LITTER)).px(x, y); dress.mark(x, y);
+    } }
   // [x, y, length, width at source, rise per px (the wind's slant), strength]
   const tongues = [[K.x + K.w / 2 - 4, K.y + 2, 24, 10, -0.12, 1], [S.x - 24, S.y + 5, 18, 6, -0.14, 0.8], [B[0] + 18, B[1] + 2, 20, 7, -0.12, 0.9],
     ...fresh.map((st) => [st.x + st.r - 2, st.y + 2, 6 + st.r * 0.8, 3 + st.r * 0.35, -0.13, 0.8])];
@@ -262,11 +273,25 @@ export function paintBeyond(ctx) {
 }
 
 /** the survey string: a taut line of pale cord on the ground from stake to stake (the order laid over everything) */
+/**
+ * One span of the survey cord, lying on the ground from stake foot to stake foot: a two-ply line, pale with a twist of the Authority's
+ * teal every fourth pixel, and the ground a step darker along its south side, so it is a thing with a thickness and not a ruled line
+ * (outside read: 'a raw line primitive'). It goes under whatever grows where it lies. skip(i) = where it may not be drawn.
+ */
+export function cord(ctx, x0, y0, x1, y1, sag, pale, skip) {
+  const { w, h, floor } = ctx, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), L = Math.hypot(x1 - x0, y1 - y0) || 1, on = new Set();
+  const at = (q) => { const t = q / n, b = sag * 4 * t * (1 - t); return [Math.round(x0 + (x1 - x0) * t - ((y1 - y0) / L) * b), Math.round(y0 + (y1 - y0) * t + ((x1 - x0) / L) * b)]; };
+  const ok = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !skip(y * w + x) && floor.part[y * w + x] !== PART.FLORA;
+  for (let q = 2; q <= n - 2; q++) { const [x, y] = at(q); if (ok(x, y)) on.add(y * w + x); }
+  /* the shade first, under the line: the floor's own ramp a step down, classed with the cord so the floor checks leave it alone */
+  for (const i of on) { const j = i + w; if (j >= w * h || on.has(j) || skip(j)) continue; const p = floor.part[j]; if (p !== PART.FLOOR && p !== PART.DIRT) continue;
+    floor.set(RAMP_NAMES[floor.ramp[j] - 1], Math.max(1, floor.step[j] - 1), { n: N_UP, z: 0, em: 0, part: PART.PAPER }).px(j % w, (j / w) | 0); }
+  for (let q = 2; q <= n - 2; q++) { const [x, y] = at(q); if (!on.has(y * w + x)) continue; const k = q % 4;
+    floor.set(k === 3 ? 'patina' : 'mist', k === 3 ? 5 : k === 1 ? pale - 1 : pale, { n: N_UP, z: 0, em: 0, part: PART.PAPER }).px(x, y); }
+}
+
 export function paintString(ctx) {
-  const { w, h, m, floor, room } = ctx, st = stakes(room.features);
-  for (let k = 1; k < st.length; k++) {
-    // never quite taut: each span lies slack by its own amount, bellied to one side
-    const [x0, y0] = st[k - 1], [x1, y1] = st[k], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), L = Math.hypot(x1 - x0, y1 - y0) || 1, sag = (hash(k, 3, 611) - 0.35) * 5;
-    for (let q = 3; q <= n - 3; q++) { const t = q / n, b = sag * 4 * t * (1 - t), x = Math.round(x0 + (x1 - x0) * t - ((y1 - y0) / L) * b), y = Math.round(y0 + (y1 - y0) * t + ((x1 - x0) / L) * b); if (x < 0 || y < 0 || x >= w || y >= h || m.wall[y * w + x] || m.water[y * w + x]) continue; floor.set('mist', 5, { n: N_UP, z: 0, em: 0, part: PART.PAPER }).px(x, y); }
-  }
+  const { m, room } = ctx, st = stakes(room.features);
+  /* never quite taut: each span lies slack by its own amount, bellied to one side */
+  for (let k = 1; k < st.length; k++) cord(ctx, st[k - 1][0], st[k - 1][1], st[k][0], st[k][1], (hash(k, 3, 611) - 0.35) * 5, 5, (i) => m.wall[i] || m.water[i]);
 }

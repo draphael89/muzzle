@@ -33,7 +33,11 @@ float stepped(float v,float n){ return floor(v*n+.5)/n; }
 // roll off above 1 by hue: the strongest channel is compressed, the others keep their ratio, so warm cores stay warm
 vec3 shoulder(vec3 L,float k){ float m=max3(L); return m<=1.?L:L*((1.+k*(1.-exp(-(m-1.)/k)))/m); }
 void main(){
-  ivec2 p=ivec2(gl_FragCoord.xy), wp=p+uCam; Surf s=surf(p); vec3 srgb=texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb, alb=toLin(srgb);
+  ivec2 p=ivec2(gl_FragCoord.xy), wp=p+uCam;
+  /* a kick or a shake looks a few px past the room's edge: the finished picture again, mirrored. The floor alone was mirrored before
+     (gbuffer.js), and a room edged by hedge sprites has no floor under them, so every shake at the edge showed a strip of the void */
+  { ivec2 rs=textureSize(uOcc,0); wp=ivec2(wp.x<0?-1-wp.x:wp.x>=rs.x?2*rs.x-1-wp.x:wp.x,wp.y<0?-1-wp.y:wp.y>=rs.y?2*rs.y-1-wp.y:wp.y); p=clamp(wp-uCam,ivec2(0),textureSize(uG0,0)-1); }
+  Surf s=surf(p); vec3 srgb=texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb, alb=toLin(srgb);
   vec2 w=vec2(wp); bool no=unlit(s.cls), empty=s.ramp==0, hero=s.obj==O_HERO, actor=s.cls==C_ACTOR;
   vec4 lb=texelFetch(uLight,p,0), sn=texelFetch(uSun,p,0); vec3 bloom=texture(uBloom,(gl_FragCoord.xy+vec2(uPar))/(vec2(textureSize(uBloom,0))*2.)).rgb*uBloomK;
   float ao=sn.a; /* 1, or the contact mark under a body that stands in shade (light.js KEY_FS); in the sun its mark is shadow, in sn.r */

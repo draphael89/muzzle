@@ -372,12 +372,12 @@ class Fx {
   }
   lights(sim) {
     this.cn = 0; const p = sim.player, px = p ? p.x : 0, py = p ? p.y : 0;
-    const M = this.muzzles; for (let i = 0; i < M.n; i++) if (M.life[i] > 0 && M.t[i] < 3) this.cand(100, 'muzzle', M.x[i], M.y[i] + LIFT, LIFT, M.t[i] < 1 ? 64 : 44, 'flame', M.t[i] < 1 ? 7 : 6, M.t[i] < 1 ? 1.5 : 0.6, 0); // r5-gun: the white fan's one tick lights hardest
+    const M = this.muzzles; for (let i = 0; i < M.n; i++) if (M.life[i] > 0 && M.t[i] < 2) this.cand(100, 'muzzle', M.x[i], M.y[i] + LIFT, LIFT, M.t[i] < 1 ? 40 : 28, 'petal', M.t[i] < 1 ? 7 : 6, M.t[i] < 1 ? 1.1 : 0.5, 0); /* r5-gun: the white fan's one tick lights hardest. Radius 64 then 44 over three ticks lit a disc 96 px across, which both orders of the before-and-after read called wrong in kind; 40 then 28 over two keeps the light by the muzzle */
     this.boom.lights(this); this.kill.lights(this); // r5-boom
     const S = this.stars;
     for (let i = 0; i < S.n; i++) {
       if (S.life[i] <= 0) continue; const k = S.kind[i], f = 1 - S.t[i] / S.life[i];
-      if (k === SK.PARRY) this.cand(110, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 44, 'gold', 6, 1.2 * f, 0); /* on pale ash a 60 px lamp at 1.8 stood as a gold disc with a stepped edge */
+      if (k === SK.PARRY) this.cand(110, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 34, 'gold', 6, 1.2 * f, 0); /* on pale ash a 60 px lamp at 1.8 stood as a gold disc with a stepped edge */
       else if (k === SK.LENS) this.cand(70, 'shot', S.x[i], S.y[i] + LIFT, LIFT, 30, 'danger', 6, 0.9 * f, 0);
       /* a blow of steel casts no light (fx-language: only fire and powder light the ground): its lamp drew a pale bubble round the contact */
       else if (this.fault === 'steellamp' && (k === SK.HIT || k === SK.HITBIG)) this.cand(80, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 40, 'glim', 6, 1.2 * f, 0);
