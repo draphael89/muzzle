@@ -11,7 +11,7 @@ import { Rng, rnd } from '../core/rng.js';
 import { R } from '../art/palette.js';
 import { TAU, PI, dcos, dsin, datan2 } from '../core/math.js';
 import { Pool } from './pool.js';
-import { ORB, ORB_POP, DIAMOND, GLINT, DIAMOND_TRAIL, DIAMOND_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT } from './cels.js';
+import { BURR, BURR_POP, BALL, BALL_POP, PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, CASING, STUN_STAR, PAPER, CLIP, LEAF, PETAL, ASHBIT } from './cels.js';
 import { FLASH, dirIndex, celAt, LIFE as MUZZLE_LIFE } from './muzzle.js';
 import { puff, brokenRing, celBroken, bars } from './paint.js';
 import { tileAtPx, blocksShot } from '../game/grid.js';
@@ -33,7 +33,7 @@ const BK = { PAPER: 0, CLIP: 1, LEAF: 2, PETAL: 3, ASH: 4, CASING: 5, DOT: 6 };
 const BCELS = [PAPER, CLIP, LEAF, PETAL, ASHBIT, CASING, null];
 // star kinds (cels at a place)
 const SK = { PARRY: 0, HIT: 1, HITBIG: 2, LENS: 3, LICK: 4, ORBPOP: 5, DIAPOP: 6, FLECK: 7, HURT: 8 };
-const SCELS = [PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, ORB_POP, DIAMOND_POP, null, HIT_STAR_BIG];
+const SCELS = [PARRY_STAR, HIT_STAR, HIT_STAR_BIG, LENS_FLASH, LICK, BURR_POP, BALL_POP, null, HIT_STAR_BIG];
 const SHOLD = [3, 1, 2, 1, 2, 1, 2, 1, 2]; // ticks per cel
 // puff tones: [ramp, lo, mid, hi]
 const PT = [[RID('smoke'), 4, 5, 6], [RID('loam'), 5, 6, 7], [RID('smoke'), 3, 4, 6], [RID('smoke'), 5, 6, 7], [RID('smoke'), 4, 5, 7]]; // round 3: no near-dark steps, so no puff reads as a stone
@@ -153,7 +153,7 @@ class Fx {
         break;
       }
       case 'dry': this.puffAt(PK.PALE, 1, x + this.r(-1, 1), y, 0, 1, 2, 0, -0.1, 10); this.star(SK.FLECK, x, y); break;
-      case 'scuff': { // blocked too near the chest: the orb goes out with a dull pop. No ring, no flash, no bell: it must not pass for a parry
+      case 'scuff': { // blocked too near the chest: the ball goes out with a dull pop. No ring, no flash, no bell: it must not pass for a parry
         this.star(SK.DIAPOP, x, y); this.puffAt(PK.PALE, 1, x, y, 0, 1, 3, 0, -0.06, 12);
         for (let k = 0; k < 3; k++) this.spark(x, y + LIFT, LIFT, d + this.r(-1.2, 1.2), this.r(0.8, 1.8), (this.r(5, 9)) | 0);
         this.kick(-dcos(d), -dsin(d), 1, 3); break;
@@ -336,8 +336,8 @@ class Fx {
     const SH = sim.shots;
     if (SH) for (let i = 0; i < SH.length; i++) {
       const s = SH[i]; if (!s.alive) continue; const dd = Math.abs(s.x - px) + Math.abs(s.y - py);
-      if (s.kind === 'hard') this.cand(50 - dd / 24, 'shot', s.x, s.y + LIFT, LIFT, 18, 'danger', 5, 0.35, 0);
-      else if (s.kind === 'gold') this.cand(56 - dd / 24, 'shot', s.x, s.y + LIFT, LIFT, 20, 'gold', 6, 0.45, 0);
+      if (s.kind === 'hard') this.cand(50 - dd / 24, 'shot', s.x, s.y + LIFT, LIFT, 14, 'danger', 5, 0.22, 0);
+      else if (s.kind === 'gold') this.cand(56 - dd / 24, 'shot', s.x, s.y + LIFT, LIFT, 18, 'glim', 6, 0.32, 0); // the ball lights the ground in its own pale blue
       else if (s.kind === 'slug') this.cand(58, 'spark', s.x, s.y + LIFT, LIFT, 22, 'glim', 6, 0.6, 0);
     }
     // the top CAP.lights by priority, written into the reused records
@@ -618,12 +618,13 @@ class Fx {
     const S = sim.shots; if (!S) return; const wt = this.wt;
     for (let i = 0; i < S.length; i++) {
       const s = S[i]; if (!s.alive || s.friendly) continue; const b = s.stop > 0 ? 0 : 1 - alpha, x = Math.round(s.x - s.vx * b), y = Math.round(s.y - s.vy * b), ph = wt + (s.id | 0) * 5;
-      if (s.kind === 'gold') {
-        const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy), ux = sp > 0.01 ? s.vx / sp : 0, uy = sp > 0.01 ? s.vy / sp : 1;
-        const flown = this.trN[i] * sp; if (flown >= 13) F.cel(DIAMOND_TRAIL[1], x - ux * 12, y - uy * 12); if (flown >= 8) F.cel(DIAMOND_TRAIL[0], x - ux * 7, y - uy * 7);
-        F.cel(DIAMOND, x, y);
-        const g = ph % 24; if (g < GLINT.length * 2) { const q = GLINT[g >> 1]; F.set('gold', 7, 255).px(x + q[0], y + q[1]).px(x + q[0] + 1, y + q[1]); }
-      } else F.cel(ORB[(ph >> 3) & 1], x, y);
+      if (s.kind === 'gold') { // the one to strike back (the sim's kind is still 'gold'): a pale ball in a turning gold ring, two quiet dots behind it
+        const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy), ux = sp > 0.01 ? s.vx / sp : 0, uy = sp > 0.01 ? s.vy / sp : 1, flown = this.trN[i] * sp;
+        if (flown >= 18) F.set('glim', 4, 30).px(Math.round(x - ux * 17), Math.round(y - uy * 17));
+        if (flown >= 13) { const tx = Math.round(x - ux * 13), ty = Math.round(y - uy * 13); F.set('glim', 5, 40).rect(tx - 1, ty - 1, 2, 2); }
+        F.cel(BALL, x, y);
+        F.set('gold', 6, 80).ring(x, y, 9, 8, 5, (ph >> 1) % 13);
+      } else F.cel(BURR[(ph >> 2) & 1], x, y);
     }
   }
 }

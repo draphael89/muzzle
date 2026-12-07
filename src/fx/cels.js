@@ -24,26 +24,31 @@ export function cel(rows, G, anchor = 'c', ox, oy) {
 }
 const set = (G, anchor, ...maps) => maps.map((m) => cel(m, G, anchor));
 
-// ---------------------------------------------------------------- hostile shots (danger, gold) — the most important read in the game
+// ---------------------------------------------------------------- hostile shots — the most important read in the game
+// Gate 1 (2026-12-06): an outside reader called the old gold diamond "dodge" and the old round pink orb "strike back" in six frames of
+// six. Round and pink is the genre's parry ball; pointed and fire-coloured is a hazard. So the looks were turned round, and a blind
+// screen of three repaints read this pair surest. The shapes do the work: a thing with spikes and a dark heart is not to be touched;
+// a clean pale ball, bigger, lit like a pearl, inside a turning gold ring, is the one to hit. Low emissive: a shot is a drawn thing,
+// not a lamp, so it gets no soft halo.
 const DG = { r: ['danger', 1, 40], s: ['danger', 2, 70], m: ['danger', 4, 140], M: ['danger', 5, 180], N: ['danger', 6, 210], W: ['danger', 7, 255] };
-/** hard orb: round, dark rim, magenta body, white core. Two cels of a pulse; the silhouette never changes */
-export const ORB = set(DG, 'c',
-  ['..rrrr..', '.rmmmmr.', 'rmmMMmmr', 'rmMWWMmr', 'rmMWWMmr', 'rmmMMmmr', '.rmmmmr.', '..rrrr..'],
-  ['..ssss..', '.smMMms.', 'smMNNMms', 'sMNWWNMs', 'sMNWWNMs', 'smMNNMms', '.smMMms.', '..ssss..']);
-/** an orb that hit a wall or ran out: it hollows and breaks */
-export const ORB_POP = set(DG, 'c',
-  ['..mmmm..', '.mN..Nm.', 'mN....Nm', 'm......m', 'm......m', 'mN....Nm', '.mN..Nm.', '..mmmm..'],
-  ['.m....m.', 'm.N..N.m', '........', '.N....N.', '.N....N.', '........', 'm.N..N.m', '.m....m.'],
-  ['s......s', '........', '........', '........', '........', '........', '........', 's......s']);
-const GG = { e: ['gold', 0, 30], d: ['gold', 2, 80], g: ['gold', 4, 150], G: ['gold', 5, 190], Y: ['gold', 6, 220], W: ['gold', 7, 255] };
-/** gold diamond: taller than wide, dark edge, lit upper-left facets */
-export const DIAMOND = cel(['...e...', '..eYe..', '.eYYge.', '.eYWge.', 'eYWYGde', '.eYGde.', '.eGdde.', '..ede..', '...e...'], GG, 'c');
-/** the travelling glint: (dx, dy) from the centre per glint cel, down the lit edge */
-export const GLINT = [[0, -3], [-1, -2], [-1, -1], [-2, 0], [-1, 1], [0, 2]];
-export const DIAMOND_TRAIL = [cel(['.e.', 'eYe', 'eGe', 'ede', '.e.'], GG, 'c'), cel(['.e.', 'eGe', 'ede', '.e.'], GG, 'c')];
-export const DIAMOND_POP = set(GG, 'c',
-  ['...Y...', '..Y.Y..', '..g.g..', '.g...g.', 'g.....g', '.g...g.', '..g.g..', '..d.d..', '...d...'],
-  ['...g...', '.......', '..d.d..', '.......', 'd.....d', '.......', '..d.d..', '.......', '...d...']);
+const DB = { r: ['danger', 0, 20], s: ['danger', 1, 30], m: ['danger', 3, 50], M: ['danger', 4, 70], N: ['danger', 5, 100] };
+/** the burr (kind hard: dodge it): a dark heart, a hot rim, eight spikes; two cels a turn apart, so it spins */
+export const BURR = set(DB, 'c',
+  ['......N......', '......M......', '..N..mMm..N..', '...M.MMM.M...', '....MMMMM....', '..mMMsrsMMm..', 'NMMMMrrrMMMMN', '..mMMsrsMMm..', '....MMMMM....', '...M.MMM.M...', '..N..mMm..N..', '......M......', '......N......'],
+  ['.............', '.N...m.m...N.', '..M..MMM..M..', '...MMMMMMM...', '...MMMMMMM...', '.mMMMsrsMMMm.', '..MMMrrrMMM..', '.mMMMsrsMMMm.', '...MMMMMMM...', '...MMMMMMM...', '..M..MMM..M..', '.N...m.m...N.', '.............']);
+/** a burr that hit a wall or ran out: the body opens, the spikes fly, four specks are left */
+export const BURR_POP = set(DB, 'c',
+  ['......N......', '.............', '..N..mMm..N..', '....M...M....', '...M.....M...', '..m.......m..', 'N.M...s...M.N', '..m.......m..', '...M.....M...', '....M...M....', '..N..mMm..N..', '.............', '......N......'],
+  ['......m......', '.N.........N.', '.............', '.............', '....m...m....', '.............', 'm...........m', '.............', '....m...m....', '.............', '.............', '.N.........N.', '......m......'],
+  ['.............', 's...........s', '.............', '.............', '.............', '.............', '.............', '.............', '.............', '.............', '.............', 's...........s', '.............']);
+const WH = { d: ['glim', 3, 40], g: ['glim', 4, 60], G: ['glim', 5, 70], Y: ['glim', 6, 90], W: ['glim', 7, 110] };
+/** the ball (kind gold: strike it back): round, pale, a white glint upper left, a blue shade lower right, no dark edge. Bigger than the burr's body */
+export const BALL = cel(['...gGGg...', '.gGYYYYGg.', '.GYWWYYYG.', 'gYWWWYYYGg', 'GYWWYYYYGg', 'GYYYYYYGGd', 'gYYYYYGGgd', '.GYYYGGgd.', '.gGGGggdd.', '...gddd...'], WH, 'c');
+/** a ball that hit a wall, ran out or was scuffed: it hollows to a shell, the shell breaks, four specks are left */
+export const BALL_POP = set(WH, 'c',
+  ['...gGGg...', '.gG....Gg.', '.G.W....G.', 'g........g', 'G........g', 'G........d', 'g........d', '.G......d.', '.gG....dd.', '...gddd...'],
+  ['...g..g...', '.g......g.', '..........', 'g........g', '..........', '..........', 'g........d', '..........', '.g......d.', '...g..d...'],
+  ['..........', '.g......g.', '..........', '..........', '..........', '..........', '..........', '..........', '.d......d.', '..........']);
 
 // ---------------------------------------------------------------- stars (glim: hits; gold -> glim: the parry)
 const SG = { W: ['glim', 7, 255], w: ['glim', 6, 200], i: ['glim', 4, 140], j: ['glim', 3, 80], Y: ['gold', 7, 255], y: ['gold', 6, 230], g: ['gold', 5, 200], d: ['gold', 3, 120] };

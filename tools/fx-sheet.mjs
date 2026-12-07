@@ -66,10 +66,10 @@ function burnDisc(sim, x, y, r, rng, lo = 40, hi = 150) {
 
 // ------------------------------------------------------------------ the scripted rows (one PNG each). allow = reserved ramps this effect may draw
 const ROWS = [
-  { name: 'shots', allow: ['danger', 'gold'], ticks: 24, every: 3, w: 40, h: 40, grounds: ['floor', 'dark', 'light'], luma: true,
+  { name: 'shots', allow: ['danger', 'gold', 'glim'], ticks: 24, every: 3, w: 40, h: 40, grounds: ['floor', 'dark', 'light'], luma: true,
     setup(s) { shot(s, 'hard', 100, 80, 0, 1.7); shot(s, 'gold', 100, 100, 0, 1.7); },
     cam: (s, t) => [96 + t * 1.7, 94] },
-  { name: 'shots-volley', allow: ['danger', 'gold'], ticks: 30, every: 3, w: 96, h: 64, grounds: ['floor', 'dark'], luma: true,
+  { name: 'shots-volley', allow: ['danger', 'gold', 'glim'], ticks: 30, every: 3, w: 96, h: 64, grounds: ['floor', 'dark'], luma: true,
     setup(s) { for (let j = 0; j < 3; j++) shot(s, j === 1 ? 'gold' : 'hard', 110, 96, (j - 1) * 18 * DEG + 0.4, 1.7); } , cam: (s, t) => [135 + t * 1.2, 106 + t * 0.6] },
   { name: 'parry', allow: ['gold', 'glim'], ticks: 28, every: 1, from: 4, w: 64, h: 48, grounds: ['floor', 'dark'],
     setup(s) { s.g = shot(s, 'gold', 100, 96, 0, 1.7); },
@@ -112,7 +112,7 @@ const ROWS = [
     }, cam: () => [118, 90] },
   { name: 'shove', allow: ['glim'], ticks: 22, every: 1, w: 80, h: 48, grounds: ['floor'],
     tick(s, t) { if (t === 1) ev(s, 'shove', { x: 100, y: 100, dir: 0 }); if (t === 5) ev(s, 'shove_hit', { x: 126, y: 90, dir: 0, id: 0, d: 1 }); }, cam: () => [114, 92] },
-  { name: 'tell', allow: ['danger', 'gold'], ticks: 44, every: 2, w: 140, h: 56, grounds: ['floor', 'dark'],
+  { name: 'tell', allow: ['danger', 'gold', 'glim'], ticks: 44, every: 2, w: 140, h: 56, grounds: ['floor', 'dark'],
     setup(s) { s.e = enemy(s, 'surveyor', 90, 100, { state: 'aim', aimA: 0.1 }); },
     tick(s, t) {
       const e = s.enemies[s.e];
