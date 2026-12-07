@@ -52,80 +52,68 @@ export const TORSO = {
 };
 export const APRON = {};
 export const TANK = {
-  // three-quarter back: the gauge edge-on at the right shoulder, the label on the back; sw1-sw3 typed
-  rest: { a: [6, 14], sy: 8, v: [6, -1], g: [10, 3], gm: 'edge', d: [12, 12], m: [
-    '...gGGgggh...',
-    '.gGgggggghhh.',
-    'gGgggggggghhh',
-    'Gggggggggghhh',
-    'gGgggggggghhh',
-    'BBBBBBBBBBBbb',
-    'GgWWWWgggghhh',
-    'gGWWWWggghhhh',
-    'ggggggggggghh',
-    'ggggggggggghh',
-    'BBBBBBBBBBBbb',
-    'gggggggggghhh',
-    '.ggggggggghh.',
-    '..gggggghhh..',
-    '...hhhhhhh...',
+  // round 2, three-quarter back: the tin is on the camera side, low and to the left of him; his head and both ears stand clear above
+  // it. The straps come up off its top over his shoulders, the brass clasp on the band, the gauge edge-on at its right, the valve on its
+  // right shoulder. sw1-sw3 typed: the tin bulges round the band.
+  rest: { a: [4, 10], v: [5, 0], g: [8, 3], gm: 'edge', d: [7, 9], m: [
+    '...o...o.',
+    '..ggghq..',
+    '.gggggghq',
+    'ggggggghq',
+    'tBBtttttq',
+    'tbbtttttq',
+    'ggggggghq',
+    'ggggggghq',
+    'ggggggghq',
+    '.gggggghq',
+    '..qqqqq..',
   ] },
-  sw1: { a: [7, 15], sy: 8, v: [7, -1], g: [10, 3], gm: 'edge', d: [13, 13], m: [
-    '....gGGgggh....',
-    '..gGgggggghhh..',
-    '.gGggggggggghh.',
-    'Gggggggggggghhh',
-    'gGggggggggghhhh',
-    'ggggggggggggghh',
-    '.BBBBBBBBBBBbb.',
-    'GggWWWWgggghhhh',
-    'gGWWWWgggghhhhh',
-    'ggggggggggggghh',
-    'ggggggggggggghh',
-    '.BBBBBBBBBBBbb.',
-    'gggggggggggghhh',
-    '.ggggggggggghh.',
-    '...gggggghhh...',
-    '....hhhhhhh....',
+  sw1: { a: [6, 11], v: [9, 1], g: [11, 3], gm: 'edge', d: [10, 10], m: [
+    '....o...o....',
+    '..oogggggghq.',
+    '.gogggggghhq.',
+    'ggggggggghhhq',
+    'ggggggggghhhq',
+    '.ttBBttttttq.',
+    '.ttbbttttttq.',
+    'ggggggggghhhq',
+    'ggggggggghhhq',
+    'ggggggggghhhq',
+    '.gggggggghhq.',
+    '...qqqqqqq...',
   ] },
-  sw2: { a: [8, 16], sy: 8, v: [8, -1], g: [10, 3], gm: 'edge', d: [14, 14], m: [
-    '.....gGGgggh.....',
-    '..gGggggggghhh...',
-    '.gGgggggggggghh..',
-    'gGgggggggggggghh.',
-    'Gggggggggggggghhh',
-    'gGgggggggggggghhh',
-    '.BBBBBBBBBBBBBbb.',
-    'GgggWWWWgggggghhh',
-    'gGggWWWWggggghhhh',
-    'ggggggggggggggghh',
-    'ggggggggggggggghh',
-    'ggggggggggggggghh',
-    '.BBBBBBBBBBBBBbb.',
-    'ggggggggggggggghh',
-    '.gggggggggggghhh.',
-    '...gggggggghhh...',
-    '.....hhhhhhh.....',
+  sw2: { a: [7, 13], v: [11, 1], g: [13, 4], gm: 'edge', d: [12, 12], m: [
+    '.....o...o.....',
+    '...oogggggghq..',
+    '.gogggggggghhq.',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    '..ttBBtttttqq..',
+    '..ttbbtttttqq..',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    '.gggggggggghhq.',
+    '...gggggghhq...',
+    '....qqqqqqq....',
   ] },
-  sw3: { a: [9, 17], sy: 9, v: [9, -1], g: [10, 3], gm: 'edge', d: [15, 15], m: [
-    '......gGGgggh......',
-    '...gGggggggghhhh...',
-    '.gGgggggggggggghh..',
-    '.Gggggggggggggghhh.',
-    'gGggggggggggggggghh',
-    'Gggggggggggggggghhh',
-    'gGgggggggggggggghhh',
-    '..BBBBBBBBBBBBBbb..',
-    'GggggWWWWggggggghhh',
-    'gGgggWWWWgggggghhhh',
-    'ggggggggggggggggghh',
-    'ggggggggggggggggghh',
-    'ggggggggggggggggghh',
-    '..BBBBBBBBBBBBBbb..',
-    'ggggggggggggggggghh',
-    '.gggggggggggggghhh.',
-    '...gggggggggghhh...',
-    '......hhhhhhh......',
+  sw3: { a: [8, 14], v: [12, 1], g: [15, 5], gm: 'edge', d: [14, 13], m: [
+    '......o...o......',
+    '....oogggggghq...',
+    '..gogggggggghhq..',
+    '.ggggggggggghhhq.',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    '...ttBBttttttq...',
+    '...ttbbttttttq...',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    '.ggggggggggghhhq.',
+    '..gggggggggghhq..',
+    '....qqqqqqqqq....',
   ] },
 };
 export const FOOT = {
@@ -136,7 +124,7 @@ export const PAW = { grip: { a: [0, 0], m: ['pp', 'pp'] } };
 
 export const STAND = {
   head: [2, -12], torso: [0, -5],
-  tank: [-1, -5], level: 5, tilt: 0, valve: 'rest', gauge: 'ok',
+  tank: [-2, -3], level: 5, tilt: 0, valve: 'rest', gauge: 'ok',
   legs: [{ far: true, hip: [-2, -6], knee: [-2, -4], ankle: [-2, -3], f: 'flat' }, { hip: [2, -6], knee: [2, -4], ankle: [2, -2], f: 'flat' }],
   arms: [{ far: true, sh: [-3, -10], el: [-5, -8], paw: [-4, -6] }, { sh: [4, -10], el: [6, -8], paw: [6, -6] }],
   hose: [[5, -6], [7, -5], [8, -3], [7, -2]],
@@ -153,20 +141,22 @@ const st = STAND;
 export const idle = [0, 1, 2, 3].map((i) => {
   const b = [0, 1, 0, 0][i], t = [0, 0, 1, 0][i];
   return {
-    head: [2, -12 + b, ['rest', 'rest', 'look', 'rest'][i]], torso: [0, -5 + b], tank: [-1, -5 + t], tilt: [0, -1, 1, 0][i], gauge: ['ok', 'ok', 'up', 'up'][i],
+    head: [2, -12 + b, ['rest', 'rest', 'look', 'rest'][i]], torso: [0, -5 + b], tank: [-2, -3 + t], tilt: [0, -1, 1, 0][i], gauge: ['ok', 'ok', 'up', 'up'][i],
     hose: [[5, -6 + t], [7, -5], [8, -3], [7, -2]],
     tail: [[-2, -4], [-5, -2], [-9, -1], [-12, 0 - [0, 1, 1, 0][i]], [-14 + [0, 1, 3, -2][i], -2 - [0, 2, 1, 0][i]]],
   };
 });
 
 // run, up and to the right: heels flick up alternately, the tank bounces a beat behind, the tail streams down and to the left.
-const RB = [0, 2, -1, 0, 2, -1], RT = [-2, 1, 2, -2, 1, 2], STEP = [[1, -1], [0, 0], [-1, 1], [-2, -1], [-1, -3], [1, -3]];
+// round 2: both feet 2 px clear of the ground on the stretch cels (2 and 5)
+const RB = [0, 2, -2, 0, 2, -2], RT = [-2, 1, 2, -2, 1, 2], STEP = [[1, 0], [0, 0], [-1, -2], [-2, -3], [-1, -3], [1, -2]];
 const WAVE = [0, 1, 1, 0, -1, -1], AMP = [0, 0, 1, 2, 2];
 export const run = [0, 1, 2, 3, 4, 5].map((i) => {
   const b = RB[i], tb = RT[i], nf = STEP[i], ff = STEP[(i + 3) % 6], na = [2 + nf[0], -2 + nf[1]], fa = [-2 + ff[0], -3 + ff[1]];
   return {
-    head: [3, -11 + [-1, 0, 2, -1, 0, 2][i]], torso: [1, -4 + b], tank: [-1, -5 + tb], tilt: [-1, -2, -1, -1, -2, -1][i], gauge: 'ok',
-    legs: [L([-1, -5 + b], [-1, Math.min(-4, fa[1] - 1)], fa, fa[1] < -3 ? 'heel' : 'flat', true), L([2, -5 + b], [2, Math.min(-3, na[1] - 1)], na, na[1] < -2 ? 'heel' : 'flat')],
+    head: [3, -11 + [-1, 0, 2, -1, 0, 2][i]], torso: [1, -4 + b], tank: [-2, -3 + tb], tilt: [-1, -2, -1, -1, -2, -1][i], gauge: 'ok',
+    legs: [{ ...L([-1, -5 + b], [-1, Math.min(-4, fa[1] - 1, -5 + b + 1)], fa, fa[1] < -3 ? 'heel' : 'flat', true), heel: fa[1] < -3 }, { ...L([2, -5 + b], [2, Math.min(-3, na[1] - 1, -5 + b + 1)], na, na[1] < -2 ? 'heel' : 'flat'), heel: na[1] < -2 }],
+    order: ['head', 'armF', 'armN', 'legF', 'legN', 'torso', 'hose', 'tank', 'strings', 'tail', 'heels'],
     hose: [[5, -6 + tb], [7, -5 + b], [8, -3 + b], [7, -2]],
     tail: [[-2, -4], [-5, -2], [-9, -1], [-12, 0], [-15, 1]].map((q, j) => [q[0] + WAVE[(i - j + 6) % 6] * AMP[j], q[1] + WAVE[(i - j + 6) % 6] * AMP[j]]),
     shadow: [[-5, -2, 10, 2]],
@@ -181,7 +171,7 @@ export const whistle = [0, 1, 2, 3, 4, 5].map((i) => {
   return {
     order: cover ? ['head', 'legF', 'legN', 'torso', 'hose', 'tank', 'tail', 'armF', 'armN'] : undefined,
     head: i === 0 ? [1, -11] : i <= 2 ? [2, -12 + d, 'look'] : i === 3 ? [2, -11] : [2, -11, 'cover'],
-    torso: [0, -5 + d], tank: [[-1, -3], [-1, -5], [-1, -5 + d], [-1, -5 + d], [-1, -5 + d], [-3, -5 + d]][i].concat(['rest', [0, 0, 1, 2, 3, 3][i]]),
+    torso: [0, -5 + d], tank: [[-2, -1], [-2, -3], [-2, -3 + d], [-2, -3 + d], [-2, -3 + d], [-4, -3 + d]][i].concat(['rest', [0, 0, 1, 2, 3, 3][i]]),
     level: [6, 6, 6, 7, 8, 8][i], tilt: [2, 0, 0, 0, 0, 0][i], boil: [0, 1, 2, 1, 2, 1][i],
     valve: ['rest', 'rest', 'hot', 'hot2', 'hot', 'hot2'][i], gauge: ['up', 'red', 'red', 'red', 'red', 'red'][i],
     legs: i === 0 ? [L([-2, -5], [-3, -3], [-3, -1], 'heel', true), L([2, -5], [3, -3], [3, -1], 'heel')] : st.legs,
@@ -193,11 +183,11 @@ export const whistle = [0, 1, 2, 3, 4, 5].map((i) => {
 
 // hurt: 0 the flash: thrown back down and to the left; 1 bowled over backwards onto the tank, feet kicking up beyond it.
 export const hurt = [
-  { head: [0, -10, 'cover'], torso: [-2, -3], tank: [-3, -2], tilt: 2, fx: 'flash',
+  { head: [0, -10, 'cover'], torso: [-2, -3], tank: [-4, 0], tilt: 2, fx: 'flash',
     legs: [L([-4, -3], [-5, -2], [-5, 0], 'heel', true), L([0, -3], [1, -2], [1, 0], 'heel')],
     hose: [[3, -3], [5, -1], [4, 1]], tail: [[-4, -2], [-7, 0], [-11, 1], [-14, 1], [-16, -1]], shadow: [[-7, 0, 11, 2]] },
   { order: ['legF', 'legN', 'torso', 'hose', 'tank', 'head', 'tail'],
-    head: [1, -11, 'look'], torso: [0, -6], tank: [-2, 0], tilt: -2, valve: 'open',
+    head: [1, -11, 'look'], torso: [0, -6], tank: [-3, 2], tilt: -2, valve: 'open',
     legs: [L([-2, -8], [-2, -11], [-2, -13], 'heel', true), L([2, -8], [4, -11], [5, -12], 'heel')],
     hose: [[4, -1], [6, 1], [5, 2]], tail: [[-3, 0], [-6, 2], [-10, 2], [-13, 1], [-15, -1]], shadow: [[-8, 0, 14, 3]] },
 ];
@@ -205,7 +195,7 @@ export const hurt = [
 // stun: sat down facing away, the tank set down behind him: ears, stars, the valve cap rattling, the needle jumping.
 export const stun = [0, 1].map((i) => ({
   order: ['head', 'torso', 'hose', 'tank', 'tail', 'stars'],
-  head: [2, -9 + i], torso: [0, -2], tank: [-1, 0], tilt: i ? 1 : -1, valve: i ? 'open' : 'rest', gauge: i ? 'red' : 'up',
+  head: [2, -9 + i], torso: [0, -2], tank: [-2, 2], tilt: i ? 1 : -1, valve: i ? 'open' : 'rest', gauge: i ? 'red' : 'up',
   hose: [[5, -1], [7, 0], [6, 2]], tail: [[-3, 0], [-6, 2], [-10, 2], [-13, 1], [-15 + i * 2, -1]],
   stars: [2, -21, i ? 'b' : 'a'], shadow: [[-8, -1, 14, 3]],
 }));

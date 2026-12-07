@@ -17,9 +17,9 @@ export const VALVE = {
   ] },
   hot2: { a: [2, 5], m: [
     'X...X',
-    '.XhX.',
-    'XhhhX',
-    '.XhX.',
+    '.XoX.',
+    'XoooX',
+    '.XoX.',
     '.BBb.',
     '..b..',
   ] },

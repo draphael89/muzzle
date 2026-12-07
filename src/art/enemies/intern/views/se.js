@@ -2,7 +2,7 @@
 // with the snout pointing down the screen, the near (left) ear is the larger, the tank shows its far shoulder up and to the left of the
 // head with the gauge turned edge-on, and the far foot stands a pixel higher.
 export const view = 'SE';
-export const ORDER = ['tail', 'tank', 'strings', 'legF', 'legN', 'torso', 'apron', 'hose', 'armF', 'armN', 'nozzle', 'head', 'stars'];
+export const ORDER = ['tail', 'tank', 'legF', 'legN', 'torso', 'apron', 'strings', 'hose', 'armF', 'armN', 'nozzle', 'head', 'stars'];
 
 export const HEAD = {
   rest: { a: [5, 9], m: [
@@ -80,6 +80,12 @@ export const TORSO = {
     '..kkkkk..',
   ] },
 };
+// the straps, per torso map, relative to the torso's anchor: the near one over his right shoulder and down the chest, the far one a
+// short stub on the far shoulder
+export const STRAP = {
+  rest: [[[2, -7], [3, -4], [2, -2]], [[-3, -7], [-3, -5]]],
+  hunch: [[[2, -5], [3, -3], [2, -1]], [[-3, -5], [-3, -4]]],
+};
 export const APRON = {
   hang: { a: [5, 0], m: [
     '..t.AAA.t.',
@@ -107,80 +113,63 @@ export const APRON = {
   ] },
 };
 export const TANK = {
-  // three-quarter front: the gauge edge-on at the left shoulder, one strap over the front; sw1-sw3 typed, bulging past the bands
-  rest: { a: [6, 14], sy: 8, v: [6, -1], g: [1, 3], gm: 'edge', d: [11, 12], m: [
-    '...gGGgggh...',
-    '.gGgggagghhh.',
-    'gGgggggagghhh',
-    'Gggggggagghhh',
-    'gGgggggagghhh',
-    'BBBBBBBBBBBbb',
-    'Gggggggggghhh',
-    'gGggggggghhhh',
-    'ggggggggggghh',
-    'ggggggggggghh',
-    'BBBBBBBBBBBbb',
-    'gggggggggghhh',
-    '.ggggggggghh.',
-    '..gggggghhh..',
-    '...hhhhhhh...',
+  // round 2, three-quarter front: the tin sits low behind him, its far (left) side showing past his back, the gauge edge-on on that
+  // side and the valve on its far shoulder, clear of his ears. One wide teal band. sw1-sw3 typed: the tin bulges round the band.
+  rest: { a: [5, 9], v: [2, 0], g: [0, 1], gm: 'edge', d: [10, 7], m: [
+    '.ggggggghq.',
+    'ggggggggghq',
+    'ggggggggghq',
+    'ttttttttttq',
+    'ttttttttttq',
+    'ggggggggghq',
+    'ggggggggghq',
+    'ggggggggghq',
+    '.gggggggqq.',
+    '..qqqqqqq..',
   ] },
-  sw1: { a: [7, 15], sy: 8, v: [7, -1], g: [1, 3], gm: 'edge', d: [12, 13], m: [
-    '....gGGgggh....',
-    '..gGgggagghhh..',
-    '.gGgggggaggghh.',
-    'Gggggggggagghhh',
-    'gGgggggggaghhhh',
-    'gggggggggaggghh',
-    '.BBBBBBBBBBBbb.',
-    'Ggggggggggghhhh',
-    'gGgggggggghhhhh',
-    'ggggggggggggghh',
-    'ggggggggggggghh',
-    '.BBBBBBBBBBBbb.',
-    'gggggggggggghhh',
-    '.ggggggggggghh.',
-    '...gggggghhh...',
-    '....hhhhhhh....',
+  sw1: { a: [6, 10], v: [2, 0], g: [0, 2], gm: 'edge', d: [12, 8], m: [
+    '..gggggggq...',
+    '.ggggggggghq.',
+    'gggggggggghhq',
+    'gggggggggghhq',
+    '.tttttttttqq.',
+    '.tttttttttqq.',
+    'gggggggggghhq',
+    'gggggggggghhq',
+    'gggggggggghhq',
+    '.ggggggggghq.',
+    '...qqqqqqq...',
   ] },
-  sw2: { a: [8, 16], sy: 8, v: [8, -1], g: [1, 3], gm: 'edge', d: [13, 14], m: [
-    '.....gGGgggh.....',
-    '..gGggggagghhh...',
-    '.gGggggggaggghh..',
-    'gGggggggggaggghh.',
-    'Gggggggggggagghhh',
-    'gGgggggggggagghhh',
-    '.BBBBBBBBBBBBBbb.',
-    'Gggggggggggggghhh',
-    'gGggggggggggghhhh',
-    'ggggggggggggggghh',
-    'ggggggggggggggghh',
-    'ggggggggggggggghh',
-    '.BBBBBBBBBBBBBbb.',
-    'ggggggggggggggghh',
-    '.gggggggggggghhh.',
-    '...gggggggghhh...',
-    '.....hhhhhhh.....',
+  sw2: { a: [7, 12], v: [3, 0], g: [0, 2], gm: 'edge', d: [14, 9], m: [
+    '...ggggggghq...',
+    '.gggggggggghhq.',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    '..ttttttttttq..',
+    '..ttttttttttq..',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    'gggggggggghhhqq',
+    '.gggggggggghhq.',
+    '...gggggghhq...',
+    '....qqqqqqq....',
   ] },
-  sw3: { a: [9, 17], sy: 9, v: [9, -1], g: [1, 3], gm: 'edge', d: [14, 15], m: [
-    '......gGGgggh......',
-    '...gGgggggaghhhh...',
-    '.gGggggggggaggghh..',
-    '.Gggggggggggagghhh.',
-    'gGgggggggggggaggghh',
-    'Gggggggggggggagghhh',
-    'gGgggggggggggagghhh',
-    '..BBBBBBBBBBBBBbb..',
-    'Gggggggggggggggghhh',
-    'gGggggggggggggghhhh',
-    'ggggggggggggggggghh',
-    'ggggggggggggggggghh',
-    'ggggggggggggggggghh',
-    '..BBBBBBBBBBBBBbb..',
-    'ggggggggggggggggghh',
-    '.gggggggggggggghhh.',
-    '...gggggggggghhh...',
-    '......hhhhhhh......',
+  sw3: { a: [8, 13], v: [3, 0], g: [0, 3], gm: 'edge', d: [16, 10], m: [
+    '....ggggggghq....',
+    '..gggggggggghhq..',
+    '.ggggggggggghhhq.',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    '...tttttttttqq...',
+    '...tttttttttqq...',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    'gggggggggggghhhqq',
+    '.ggggggggggghhhq.',
+    '..gggggggggghhq..',
+    '....qqqqqqqqq....',
   ] },
 };
 export const FOOT = {
@@ -192,7 +181,7 @@ export const PAW = { grip: { a: [0, 0], m: ['PP', 'pp'] } };
 
 export const STAND = {
   head: [1, -11], torso: [0, -5], apron: [1, -12, 'hang'],
-  tank: [-2, -8], level: 5, tilt: 0, valve: 'rest', gauge: 'ok',
+  tank: [-4, -5], level: 5, tilt: 0, valve: 'rest', gauge: 'ok',
   legs: [{ far: true, hip: [-2, -6], knee: [-2, -4], ankle: [-3, -3], f: 'flat' }, { hip: [2, -6], knee: [3, -4], ankle: [2, -2], f: 'flat' }],
   arms: [{ far: true, sh: [-3, -10], el: [-5, -8], paw: [-4, -6], f: 'grip' }, { sh: [4, -10], el: [6, -8], paw: [5, -6], f: 'grip' }],
   nozzle: [6, -5, 'dr'],
@@ -212,7 +201,7 @@ export const idle = [0, 1, 2, 3].map((i) => {
   const b = [0, 1, 0, 0][i], t = [0, 0, 1, 0][i];
   return {
     head: [1, -11 + b, ['rest', 'rest', 'look', 'rest'][i]], torso: [0, -5 + b], apron: [1, -12 + b, ['hang', 'hang', 'sway', 'sway'][i]],
-    tank: [-2, -8 + t], tilt: [0, -1, 1, 0][i], gauge: ['ok', 'ok', 'up', 'up'][i],
+    tank: [-4, -5 + t], tilt: [0, -1, 1, 0][i], gauge: ['ok', 'ok', 'up', 'up'][i],
     arms: st.arms.map((a) => ({ ...a, sh: up(a.sh, b), el: up(a.el, b), paw: up(a.paw, b) })), nozzle: [6, -5 + b, 'dr'],
     hose: [[3, -10 + t], [6, -9 + b], [7, -7 + b], [6, -5 + b]],
     tail: [[-2, -4], [-6, -4], [-10, -5], [-13, -7 - [0, 1, 1, 0][i]], [-14 + [0, 1, 3, -2][i], -10 - [0, 2, 1, 0][i]]],
@@ -221,17 +210,17 @@ export const idle = [0, 1, 2, 3].map((i) => {
 
 // run, down and to the right: 0 contact (the near foot lands ahead, low), 1 gather (lowest, the tank still up), 2 stretch (both feet up,
 // the tank lands), 3..5 the far foot. The tail streams up and to the left with a wave running down it.
-const STEP = [[1, 1], [0, 0], [-1, -1], [-2, -3], [-1, -3], [1, -1]];
-const RB = [0, 2, -1, 0, 2, -1], RT = [-2, 1, 2, -2, 1, 2], WAVE = [0, 1, 1, 0, -1, -1], AMP = [0, 0, 1, 2, 2];
+const STEP = [[1, 0], [0, 0], [-1, -2], [-2, -3], [-1, -3], [1, -2]]; // round 2: both feet 2 px clear of the ground on the stretch cels
+const RB = [0, 2, -2, 0, 2, -2], RT = [-2, 1, 2, -2, 1, 2], WAVE = [0, 1, 1, 0, -1, -1], AMP = [0, 0, 1, 2, 2];
 export const run = [0, 1, 2, 3, 4, 5].map((i) => {
   const b = RB[i], tb = RT[i], nf = STEP[i], ff = STEP[(i + 3) % 6], pump = [1, 0, -1, -1, 0, 1][i];
   const na = [2 + nf[0], -2 + nf[1]], fa = [-3 + ff[0], -3 + ff[1]];
   return {
-    head: [2, -9 + [-1, 0, 2, -1, 0, 2][i]], torso: [1, -4 + b, 'hunch'], apron: [2, -10 + b, ['sway', 'hang', 'hang', 'sway', 'hang', 'hang'][i]],
-    tank: [-2, -9 + tb], tilt: [-1, -2, -1, -1, -2, -1][i], gauge: 'ok',
-    legs: [L([-1, -5 + b], [-1, Math.min(-4, fa[1] - 1)], fa, fa[1] < -3 ? 'toe' : 'flat', true), L([2, -5 + b], [3, Math.min(-3, na[1] - 1)], na, na[1] < -2 ? 'toe' : 'flat')],
-    arms: [{ far: true, sh: [-2, -8 + b], el: [-3, -6 + b - pump], paw: [-1, -5 + b - pump], f: 'grip' }, { sh: [5, -8 + b], el: [7, -6 + b + pump], paw: [7, -4 + b + pump], f: 'grip' }],
-    nozzle: [8, -3 + b + pump, 'dr'], hose: [[3, -10 + tb], [6, -8 + b], [7, -6 + b], [7, -4 + b + pump]],
+    head: [2, -9 + [-1, 0, 2, -1, 0, 2][i]], torso: [1, -4 + b, 'hunch'], apron: [2, -12 + b, ['sway', 'hang', 'hang', 'sway', 'hang', 'hang'][i]],
+    tank: [-4, -6 + tb], tilt: [-1, -2, -1, -1, -2, -1][i], gauge: 'ok',
+    legs: [L([-1, -5 + b], [-1, Math.min(-4, fa[1] - 1, -5 + b + 1)], fa, fa[1] < -3 ? 'toe' : 'flat', true), L([2, -5 + b], [3, Math.min(-3, na[1] - 1, -5 + b + 1)], na, na[1] < -2 ? 'toe' : 'flat')],
+    arms: [{ far: true, sh: [-2, -8 + b], el: [-3, -6 + b - pump], paw: [-1, -5 + b - pump], f: 'grip' }, { sh: [5, -8 + b], el: [7, -6 + b + pump], paw: [7, -6 + b + pump], f: 'grip' }],
+    nozzle: [8, -5 + b + pump, 'dr'], hose: [[3, -10 + tb], [6, -8 + b], [7, -7 + b], [7, -6 + b + pump]],
     tail: [[-2, -4], [-6, -5], [-10, -7], [-13, -9], [-16, -12]].map((q, j) => [q[0] - WAVE[(i - j + 6) % 6] * AMP[j], q[1] + WAVE[(i - j + 6) % 6] * AMP[j]]),
     shadow: [[-4, -2, 10, 2]],
   };
@@ -250,7 +239,7 @@ export const whistle = [0, 1, 2, 3, 4, 5].map((i) => {
     order: i >= 2 ? ['tail', 'tank', 'legF', 'legN', 'torso', 'apron', 'hose', 'nozzle', 'head', 'armF', 'armN'] : undefined,
     head: i === 0 ? [0, -12, 'up'] : i <= 2 ? [1, -11 + d, 'look'] : i === 3 ? [1, -9, 'rest'] : [1, -8, 'cover'],
     torso: [0, -5 + d], apron: [1, -12 + d, ['sway', 'hang', 'hang', 'sway', 'hang', 'sway'][i]],
-    tank: [[0, -7], [-2, -8], [-2, -8 + d], [-2, -8 + d], [-2, -8 + d], [-4, -8 + d]][i].concat(['rest', [0, 0, 1, 2, 3, 3][i]]),
+    tank: [[-2, -4], [-4, -5], [-4, -5 + d], [-4, -5 + d], [-4, -5 + d], [-6, -5 + d]][i].concat(['rest', [0, 0, 1, 2, 3, 3][i]]),
     level: [6, 6, 6, 7, 8, 8][i], tilt: [2, 0, 0, 0, 0, 0][i], boil: [0, 1, 2, 1, 2, 1][i],
     valve: ['rest', 'rest', 'hot', 'hot2', 'hot', 'hot2'][i], gauge: ['up', 'red', 'red', 'red', 'red', 'red'][i],
     legs: i === 0 ? [L([-2, -6], [-2, -3], [-2, -1], 'sole', true), L([2, -6], [4, -3], [4, 0], 'sole')]
@@ -263,12 +252,12 @@ export const whistle = [0, 1, 2, 3, 4, 5].map((i) => {
 
 // hurt: 0 the flash: thrown back up and to the left, chin up, paws flung; 1 bowled over backwards onto the tank, feet in the air.
 export const hurt = [
-  { head: [-2, -13, 'up'], torso: [-2, -7], apron: [-1, -14, 'sway'], tank: [-4, -10], tilt: 2, fx: 'flash',
+  { head: [-2, -13, 'up'], torso: [-2, -7], apron: [-1, -14, 'sway'], tank: [-6, -7], tilt: 2, fx: 'flash',
     legs: [L([-4, -8], [-4, -6], [-5, -4], 'toe', true), L([0, -8], [1, -6], [1, -4], 'toe')],
     arms: [{ far: true, sh: [-5, -12], el: [-8, -14], paw: [-8, -16], f: 'grip' }, { sh: [2, -12], el: [5, -14], paw: [6, -16], f: 'grip' }],
     nozzle: [5, -7, 'dr'], hose: [[1, -12], [4, -10], [5, -7]], tail: [[-4, -6], [-8, -7], [-11, -9], [-13, -12], [-13, -15]], shadow: [[-6, -3, 9, 2]] },
   { order: ['tail', 'tank', 'torso', 'apron', 'hose', 'nozzle', 'armF', 'armN', 'head', 'legF', 'legN'],
-    head: [0, -8, 'up'], torso: [0, -3], apron: [1, -10, 'hang'], tank: [-2, -4], tilt: -2, valve: 'open',
+    head: [0, -8, 'up'], torso: [0, -3], apron: [1, -10, 'hang'], tank: [-4, -1], tilt: -2, valve: 'open',
     legs: [L([-2, -4], [-3, -3], [-3, -1], 'sole', true), L([2, -4], [5, -3], [5, -1], 'sole')],
     arms: [{ far: true, sh: [-3, -8], el: [-6, -7], paw: [-7, -5], f: 'grip' }, { sh: [4, -8], el: [7, -7], paw: [8, -5], f: 'grip' }],
     nozzle: [9, -3, 'dr'], hose: [[3, -6], [7, -5], [9, -3]], tail: [[-2, -3], [-6, -3], [-10, -3], [-13, -5], [-14, -8]], shadow: [[-8, -2, 15, 3]] },
@@ -277,7 +266,7 @@ export const hurt = [
 // stun: sat down, the tank set down behind him; stars wheel; the valve cap rattles, the needle jumps, the liquid rocks.
 export const stun = [0, 1].map((i) => ({
   order: ['tail', 'tank', 'torso', 'apron', 'hose', 'nozzle', 'legF', 'legN', 'armF', 'armN', 'head', 'stars'],
-  head: [1, -8 + i, 'daze'], torso: [0, -2], apron: [1, -9, i ? 'sway' : 'hang'], tank: [-2, -4], tilt: i ? 1 : -1, valve: i ? 'open' : 'rest', gauge: i ? 'red' : 'up',
+  head: [1, -8 + i, 'daze'], torso: [0, -2], apron: [1, -9, i ? 'sway' : 'hang'], tank: [-4, -1], tilt: i ? 1 : -1, valve: i ? 'open' : 'rest', gauge: i ? 'red' : 'up',
   legs: [L([-2, -3], [-2, -2], [-3, -1], 'sole', true), L([2, -3], [4, -2], [5, 0], 'sole')],
   arms: [{ far: true, sh: [-3, -7], el: [-5, -5], paw: [-4, -3], f: 'grip' }, { sh: [4, -7], el: [6, -5], paw: [6, -3], f: 'grip' }],
   nozzle: [8, -1, 'd'], hose: [[3, -6], [7, -4], [8, -1]], tail: [[-2, -3], [-6, -3], [-10, -4], [-13, -6], [-14 + i * 2, -9]],

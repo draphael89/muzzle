@@ -46,7 +46,7 @@ function pour(T, level, tilt = 0, boil = 0) {
 const FLASH = Object.fromEntries(Object.keys(R).map((n) => { let s = 7; while (s > 0 && RAMP_LCH[R[n]][s][0] > 0.78) s--; return [R[n], s]; }));
 function flash(b) { for (let i = 0; i < b.ramp.length; i++) if (b.ramp[i] && b.ramp[i] !== R.danger) b.step[i] = FLASH[b.ramp[i]]; }
 /** soot: fur, flesh and apron take tones two steps down their own ramps (the typed soot patches come from the die maps) */
-const SOOTED = new Set([R.dun, R.flesh, R.mist]);
+const SOOTED = new Set([R.dun, R.flesh]);
 function soot(b) { for (let i = 0; i < b.ramp.length; i++) if (SOOTED.has(b.ramp[i])) b.step[i] = Math.max(1, b.step[i] - 2); }
 
 // ---- the parts -----------------------------------------------------------------------------------------------------------------------
@@ -68,13 +68,14 @@ function drawTail(t, pts) {
   const n = pts.length, W = pts.map((_, i) => 1.5 - (1.0 * i) / (n - 1));
   limb(K, t, pts, W, W.map((w) => w * 0.9), 'P', 'p', P.tail, 0.4);
 }
-function drawHose(t, pts) { limb(K, t, pts, pts.map(() => 1.05), pts.map(() => 0.95), 'g', 'h', P.hose, 0.2); }
-function drawStrings(t, s) { for (const pts of s) limb(K, t, pts, pts.map((_, i) => (i ? 0.8 : 1.0)), pts.map(() => 0.7), 't', null, P.string); }
+function drawHose(t, pts) { limb(K, t, pts, pts.map(() => 0.9), pts.map(() => 0.6), 'o', null, P.hose, 0.2); }
+/** the pack's two straps (round 2; round 1 drew the apron strings here): black rubber over the shoulder, re-drawn per cel from points */
+function drawStrings(t, s) { for (const pts of s) limb(K, t, pts, pts.map(() => 0.8), pts.map(() => 0.6), 'o', null, P.string); }
 
 function drawTank(t, p, V) {
-  const q = p.tank, T = pour(tankMap(q, V), p.level, p.tilt || 0, p.boil || 0);
+  const q = p.tank, T = tankMap(q, V); // round 2: an opaque tin, so no liquid is poured (pour() is kept for a sight glass, unused)
   const mir = q[4] === 'm', w = T.m[0].length;
-  stampAt(t, T, q[0], q[1], { part: P.tank, mirror: mir, parts: { ...GP, B: P.band, b: P.band, L: P.liquid, l: P.liquid, m: P.liquid } });
+  stampAt(t, T, q[0], q[1], { part: P.tank, mirror: mir, parts: { ...GP, B: P.band, b: P.band, t: P.band, o: P.string } });
   const at = (s) => (mir ? [q[0] + T.a[0] - s[0], q[1] - T.a[1] + s[1]] : [q[0] - T.a[0] + s[0], q[1] - T.a[1] + s[1]]);
   if (T.g && p.gauge !== null) { const [gx, gy] = at(T.g), G = GAUGE[T.gm || 'side'][p.gauge || 'ok']; stampAt(t, G, gx, gy, { part: P.gauge }); }
   if (T.v && p.valve !== null) { const [vx, vy] = at(T.v); stampAt(t, VALVE[p.valve || 'rest'], vx, vy, { part: P.valve, parts: { X: P.valve, h: P.valve } }); }
@@ -88,6 +89,26 @@ export function tankSockets(p, V) {
   return { valve: at(T.v), hoseRoot: at(T.d) };
 }
 
+/** the straps of a pose: its own typed points, or the view's STRAP points for the torso map it wears, carried with the torso (typed per
+ *  torso map in whole px, so they sit on the shoulder in every cel without being re-typed per cel) */
+function straps(p, V) {
+  if (p.strings !== undefined) return p.strings;
+  const S = V.STRAP && p.torso && V.STRAP[p.torso[2] || 'rest'];
+  return S ? S.map((pts) => pts.map(([x, y]) => [p.torso[0] + x, p.torso[1] + y])) : null;
+}
+/** the hose leaves the tin at its own hose root (the map's d), wherever the tin is this cel; the rest of its points are the pose's */
+function hoseFrom(p, V) {
+  const r = p.tank && tankSockets(p, V).hoseRoot;
+  return r ? [r, ...p.hose.slice(1)] : p.hose;
+}
+const TANKY = new Set([P.tank, P.band]);
+/** a 1 px dark seam wherever the tank shows beside the head drawn over it, so the cream tin and the head never merge (and the tank never
+ *  reads as a hat). Only tank pixels touching the head change: it is a seam, not an outline. */
+function gap(b) {
+  const w = b.w, hit = [], [r, s] = [K.T.o[0], K.T.o[1]];
+  for (let i = w; i < b.ramp.length - w; i++) if (b.ramp[i] && TANKY.has(b.part[i]) && [1, -1, w, -w].some((d) => b.ramp[i + d] && b.part[i + d] === P.head)) hit.push(i);
+  for (const i of hit) { b.set(r, s, { n: K.T.o[2], part: P.string }); b.px(i % w, (i / w) | 0); }
+}
 export function drawBody(p, V) {
   const b = layer(K);
   const part = (fn, seam = false) => { const t = layer(K); fn(t); over(K, b, t, { seam }); };
@@ -95,15 +116,17 @@ export function drawBody(p, V) {
   for (const k of p.order || V.ORDER) {
     if (k === 'tail' && p.tail) part((t) => drawTail(t, p.tail));
     else if (k === 'tank' && p.tank) part((t) => drawTank(t, p, V));
-    else if (k === 'hose' && p.hose) part((t) => drawHose(t, p.hose));
+    else if (k === 'hose' && p.hose) part((t) => drawHose(t, hoseFrom(p, V)));
     else if (k === 'legF') p.legs.filter((l) => l.far).forEach((l) => part((t) => drawLeg(t, l, V), true));
     else if (k === 'legN') p.legs.filter((l) => !l.far).forEach((l) => part((t) => drawLeg(t, l, V), true));
+    // heels: from behind, a foot kicked up behind him comes towards the camera, over the tin: only the feet of legs marked heel are stamped
+    else if (k === 'heels') p.legs.filter((l) => l.heel && l.f).forEach((l) => part((t) => stampAt(t, V.FOOT[l.f], l.ankle[0], l.ankle[1], { part: P.foot, mirror: l.mirror })))
     else if (k === 'armF') p.arms.filter((a) => a.far).forEach((a) => part((t) => drawArm(t, a, V), true));
     else if (k === 'armN') p.arms.filter((a) => !a.far).forEach((a) => part((t) => drawArm(t, a, V), true));
     else if (k === 'torso') map(V.TORSO, p.torso, P.torso);
     else if (k === 'apron') map(V.APRON, p.apron, P.apron);
-    else if (k === 'head') map(V.HEAD, p.head, P.head);
-    else if (k === 'strings' && p.strings) part((t) => drawStrings(t, p.strings));
+    else if (k === 'head') { map(V.HEAD, p.head, P.head); gap(b); }
+    else if (k === 'strings') { const s = straps(p, V); if (s) part((t) => drawStrings(t, s)); }
     else if (k === 'nozzle' && p.nozzle) part((t) => stampAt(t, NOZZLE[p.nozzle[2]], p.nozzle[0], p.nozzle[1], { part: P.nozzle }));
     else if (k === 'whole' && p.whole) part((t) => stampAt(t, p.whole.map, p.whole.at[0], p.whole.at[1], { part: P.torso, mirror: p.whole.mirror, parts: { ...GP, S: P.torso } }));
     else if (k === 'stars' && p.stars) part((t) => stampAt(t, STARS[p.stars[2]], p.stars[0], p.stars[1], { part: P.star }));
