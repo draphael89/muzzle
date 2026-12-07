@@ -1409,6 +1409,44 @@ group('roll cut', rollCutCheck, [
   { name: 'the cut ignores the roll\'s tail', fault: { patch: (sim) => wrapStep(sim, (s) => { const p = s.player; if (p.state === 'swing' && p.buf === 'roll') p.rollCd = 0; }) } },
 ]);
 
+// 20c. a blocked swing stops (P3): Bram and the boar each hold feel.block.stop ticks, Bram is pushed back block.push px along the line from the
+// boar to him, the swing does nothing more to the boar, and one shield event
+function blockRun(f, push) {
+  const sim = mk(f.over, { room: openRoom(), loadout: { hp: 999 } }); if (f.patch) f.patch(sim);
+  const p = sim.player, ei = sim.spawn('bulwark', p.x + 24, p.y), e = sim.enemies[ei]; e.face = Math.PI; sim.C.bulwark.speed = 0; sim.C.bulwark.turn = 0; sim.C.bulwark.plantRange = 0;
+  if (push !== undefined) sim.C.feel.block.push = push;
+  p.ammo = 0; const log = [], pt = [], et = [], xs = [];
+  for (let k = 0; k < 40; k++) { for (const q of sim.step(I(sim, { swing: k === 0, ax: e.x, ay: e.y - e.lift }))) log.push({ ...q }); pt.push(p.state === 'swing' ? p.t : -1); et.push(e.t); xs.push(p.x); }
+  return { sim, p, e, log, pt, et, xs };
+}
+function blockCheck(fault) {
+  const f = fault || {}, K = ref.feel.block, S = ref.hedge_cleaver.swings[0], r = blockRun(f), { log, pt, et, e } = r;
+  const sh = all(log, 'shield'); eq(sh.length, 1, 'shield events'); eq(sh[0].k, 'swing', 'shield k'); const bt = sh[0].tick;
+  eq(bt, S.wind + 1, 'the shield meets the blade on its first active tick');
+  eq(e.hp, ref.bulwark.hp, 'the blocked swing does no damage'); eq(r.p.ammo, 0, 'and makes no shell'); eq(all(log, 'swing_hit').length, 0, 'swing_hit events');
+  // held: the tick counters stand still for exactly stop ticks after the block tick, for both
+  const held = (arr) => { let n = 0; for (let k = bt; k < arr.length && arr[k] === arr[bt - 1]; k++) n++; return n; };
+  eq(held(pt), K.stop, 'ticks Bram holds after the block'); eq(held(et), K.stop, 'ticks the boar holds after the block');
+  // pushed back push px (the same run with push 0 is the reference: the swing's own step and walk are the same in both)
+  const z = blockRun(f, 0), dx = r.xs[r.xs.length - 1] - z.xs[z.xs.length - 1];
+  near(dx, -K.push, 0.01, 'Bram pushed back along the line from the boar (px, against push 0)');
+  // the push begins after the stop
+  for (let k = bt; k < bt + K.stop; k++) eq(r.xs[k], z.xs[k], `no push during the stop (tick ${k + 1})`);
+  { // a stop that began 2 ticks before the block does not swallow it (feel.always)
+    const g = { over: f.over, patch: (sim) => { if (f.patch) f.patch(sim); wrapStep(sim, (s) => { if (s.tick === S.wind - 1) { s.player.stopAt = s.tick; for (const q of s.enemies) if (q.alive) q.stopAt = s.tick; } }); } };
+    const q = blockRun(g); eq(held(q.pt), K.stop, 'Bram holds after a block 2 ticks after another stop'); eq(held(q.et), K.stop, 'the boar holds after a block 2 ticks after another stop');
+  }
+  return `stop ${K.stop} both, push ${K.push} over ${K.pushT}, one shield event, never swallowed by the gap`;
+}
+group('block', blockCheck, [
+  { name: 'block stop 2', fault: { over: { feel: { block: { stop: 2 } } } } },
+  { name: 'block push 6', fault: { over: { feel: { block: { push: 6 } } } } },
+  { name: 'no block (eb6a6c9)', fault: { over: { feel: { block: { stop: 0, push: 0 } } } } },
+  { name: 'only Bram holds', fault: { patch: (sim) => wrapStep(sim, (s, ev) => { if (ev.some((q) => q.type === 'shield')) for (const e of s.enemies) if (e.alive && e.kind === 'bulwark') e.stop = 0; }) } },
+  { name: 'the gap may swallow the block (not in feel.always)', fault: { over: { feel: { always: [] } } } },
+  { name: 'the swing strikes the shield again', fault: { patch: (sim) => wrapStep(sim, (s) => { for (const e of s.enemies) if (e.alive && e.kind === 'bulwark') e.hitBy = 0; }) } },
+]);
+
 // =====================================================================================================================
 const rows = []; let failed = 0, xfailed = 0;
 const t0 = Date.now();

@@ -17,7 +17,7 @@ export function makePlayer(sim, x, y, loadout) {
     roll: 0, rollX: 0, rollY: 0, rollCd: 0, immune: 0, shotImmune: false, rollImm: false, shoveImm: false, flash: 0, stop: 0, stopAt: -99,
     fireCd: 0, recoilT: 0, recoilN: 0, recoilX: 0, recoilY: 0,
     shoveCd: 0, shoveX: 0, shoveY: 0, shoveSerial: 0,
-    buf: '', bufT: 0, fireT: 0, dead: false,
+    buf: '', bufT: 0, fireT: 0, dead: false, blockE: -1, // blockE: a Bulwark whose shield met this step's swing (the block's stop and push are applied in resolve), -1 none
     kbX: 0, kbY: 0, kbPx: 0, kbN: 0, kbT: 0,
   };
 }
@@ -138,7 +138,7 @@ function swingHits(sim, p, w, S) {
     const ey = e.y - e.lift;
     if (sdSector(e.x, ey, p.x, cy, w.angle - w.half, 2 * w.half, w.reach) - e.r > 0) continue;
     e.hitBy = p.swingSerial; any = true;
-    if (shieldBlocks(sim, i, datan2(ey - cy, e.x - p.x), e.x, ey, 'swing')) continue; // the blade meets the Bulwark's shield: no damage, no spark, no shell
+    if (shieldBlocks(sim, i, datan2(ey - cy, e.x - p.x), e.x, ey, 'swing')) { e.blockPend = true; if (p.blockE < 0) p.blockE = i; continue; } // the blade meets the Bulwark's shield: no damage, no spark, no shell; the swing stops (resolve). hitBy keeps the rest of this swing off him
     const h = queueHit(sim, i, S.dmg, S.feel, datan2(ey - cy, e.x - p.x), e.x, ey, 'swing'); if (!h) return;
     h.hand = true; h.spark = true; h.shells = H.shellThirdsPerHit;
     sim.stats.swingHits++;

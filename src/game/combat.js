@@ -26,11 +26,11 @@ export function queueSpark(sim, x, y, ei, src, depth) {
 }
 
 // --- hit-stop, knockback, flash ---
-/** longest wins, stops never add, a new stop may begin at most every feel.stopGap ticks */
-export function applyStop(sim, o, s) {
+/** longest wins, stops never add, a new stop may begin at most every feel.stopGap ticks (force: a stop the gap may not swallow, feel.always) */
+export function applyStop(sim, o, s, force) {
   if (s <= 0) return false;
   if (o.stop > 0) { if (s > o.stop) o.stop = s; return true; }
-  if (sim.tick - o.stopAt < sim.C.feel.stopGap) return false;
+  if (!force && sim.tick - o.stopAt < sim.C.feel.stopGap) return false;
   o.stop = s; o.stopAt = sim.tick; return true;
 }
 export function setKnock(o, dir, px, ticks) {
@@ -197,8 +197,18 @@ export function resolve(sim) {
     if (h.spark) { h.type = SPARK; h.depth = 1; spark(sim, h); }
   }
   sim.hitN = 0;
+  if (sim.player.blockE >= 0) block(sim);
   if (bramStop > 0) applyStop(sim, sim.player, bramStop);
   if (sim.pend.on) { sim.pend.on = false; hurtPlayer(sim); }
+}
+/** a swing met a closed shield this step: Bram and the bearer hold feel.block.stop ticks (both from the next step, so they hold the same ticks;
+ *  the gap rule may not swallow it), and Bram is pushed back block.push px over block.pushT along the line from the bearer to him, after the stop */
+function block(sim) {
+  const p = sim.player, K = sim.C.feel.block, b = sim.enemies[p.blockE];
+  const force = sim.C.feel.always.indexOf('block') >= 0;
+  for (let i = 0; i < sim.enemies.length; i++) { const e = sim.enemies[i]; if (!e.blockPend) continue; e.blockPend = false; if (e.alive && e.state !== 'die') applyStop(sim, e, K.stop, force); }
+  p.blockE = -1; if (p.dead) return;
+  applyStop(sim, p, K.stop, force); setKnock(p, datan2(p.y - b.y, p.x - b.x), K.push, K.pushT);
 }
 export function stun(sim, ei, ticks) {
   const e = sim.enemies[ei], K = sim.C[e.kind]; if (!K || !K.stun || !K.clips.stun || e.state === 'whistle' && e.kind === 'intern' || e.state === 'vault') return; // a whistling Intern is committed; a vaulting Bailiff is in the air

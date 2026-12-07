@@ -899,3 +899,9 @@ Each contract is a commit with its own test group and planted faults.
   swing pressed in recovery waits for the swing to end (a chained swing still begins from `nextFrom`). Group `roll cut`. A bot that
   rolls, cuts the roll into a swing on tick 12 and the swing into a roll as soon as it may is immune 44.6% of the time (the tail is
   what holds it there; the mash alone is 39.4%).
+- **A blocked swing stops** (`feel.block`: stop 3, push 3 over 3). `swingHits` marks the Bulwark (`e.blockPend`) and Bram
+  (`p.blockE`) when `shieldBlocks` turns the blade; `resolve` then holds both for `block.stop` (so both are held on the same next three
+  steps; the player steps before the enemies, so a stop set inside `swingHits` would have held the boar one tick early) and knocks Bram
+  `block.push` px along the line from the boar to him, which runs after his stop. `hitBy` already kept the rest of that swing off the
+  boar, and `shield` fires once. **`applyStop(sim, o, s, force)`**: a forced stop is never swallowed by the 4-tick gap (still the
+  longest wins, never adds). Which stops are forced is data, `feel.always` (`['block']` here). Group `block`.

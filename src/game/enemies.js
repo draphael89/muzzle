@@ -15,7 +15,7 @@ export function makeEnemy() {
     flash: 0, stop: 0, stopAt: -99, aimX: 0, aimY: 0, aimA: 0, lockTick: 0, locked: false, id: 0, gen: 0, fixed: false, token: '', side: 1, stunT: 0,
     hitBy: 0, shoveBy: 0, shoveWall: 0, powderShot: 0, powderShotN: 0, burnT: 0, teleSeen: 0, kbX: 0, kbY: 0, kbPx: 0, kbN: 0, kbT: 0,
     crowd: 0, crowded: false, volT: 0, // crowd: move ticks in a row with Bram inside keepMin; crowded: this plant came from crowding; volT: ticks since the volley while it holds the token
-    face: 0, oil: 0, vx0: 0, vy0: 0, vx1: 0, vy1: 0, vaultCd: 0, // face: the Bulwark's shield heading (radians); oil: px the Intern ran since his last drip; vx0..vy1: the Bailiff's vault from and to (feet)
+    face: 0, oil: 0, vx0: 0, vy0: 0, vx1: 0, vy1: 0, vaultCd: 0, blockPend: false, // blockPend: his shield met a swing this step (held in resolve) // face: the Bulwark's shield heading (radians); oil: px the Intern ran since his last drip; vx0..vy1: the Bailiff's vault from and to (feet)
   };
 }
 export function spawnEnemy(sim, kind, x, y) {
