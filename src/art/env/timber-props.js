@@ -57,12 +57,27 @@ export function stump(seed, st) {
     }
     // the face, shifted by the lean: rings round an off-centre heart, a bark rim lit on its far edge
     const fcy = fy - top, fx = cx + sh(top), cu = (r() - 0.5) * 0.5, cv = (r() - 0.5) * 0.45, rings = st.big ? 9 : R0 > 10 ? 6 + r() * 3 : R0 > 6 ? 3.5 + r() * 2 : 2 + r();
-    const old = st.old || (!st.big && r() < 0.2), [lo, hi] = old ? [4, 5] : [5, 6];
+    const old = st.old || (!st.big && hash(st.x, st.y, 77) < 0.34), [lo, hi] = old ? [4, 5] : [5, 6];
+    // each face its own: fresh (a few broken growth lines), weathered (grey, checked from the heart, no rings), split (a crack across),
+    // rotten (a dark soft heart). The outline is lumpy, the bark rim thick on one side and worn thin on the other.
+    const styleH = hash(st.x, st.y, 913), style = old ? 'weathered' : styleH < 0.45 ? 'fresh' : styleH < 0.68 ? 'split' : styleH < 0.86 ? 'rot' : 'fresh';
+    const lump = (a) => 1 - 0.09 * vnoise(a * 1.4, 0.5, st.x + st.y) - 0.05 * vnoise(a * 3.1, 2.5, st.y), rimA = r() * 6.2832, nChk = 2 + Math.floor(r() * 3), chk = Array.from({ length: nChk }, () => r() * 6.2832), crackA = r() * 3.1416, rotR = 0.22 + r() * 0.2;
+    const showRing = Array.from({ length: 12 }, () => r() < 0.5);
     for (let y = fcy - ry; y <= fcy + ry; y++) for (let x = fx - R0; x <= fx + R0; x++) {
-      const u = (x + 0.5 - fx) / R0, v = (y + 0.5 - fcy) / (ry + 0.3), d = Math.sqrt(u * u + v * v); if (d > 1) continue;
-      let rp = 'wood', s2;
-      if (d > 0.84) { rp = 'bark'; s2 = u + v < -0.5 ? 5 : 3; }
-      else { const dh = Math.sqrt((u - cu) ** 2 + (v - cv) ** 2); const ring = Math.floor(dh * rings + (vnoise(u * 3, v * 3, st.x) - 0.5) * 0.7); s2 = ring % 2 ? lo : hi; if (dh < 0.13) s2 = lo - 1; }
+      const u = (x + 0.5 - fx) / R0, v = (y + 0.5 - fcy) / (ry + 0.3), a = Math.atan2(v, u) + 3.1416, d = Math.sqrt(u * u + v * v) / lump(a); if (d > 1) continue;
+      const rimW = 0.1 + 0.1 * (1 + dcos(a - rimA)); let rp = 'wood', s2;
+      if (d > 1 - rimW) { rp = 'bark'; s2 = u + v < -0.5 ? 5 : 3; }
+      else {
+        const du = u - cu, dv = v - cv, dh = Math.sqrt(du * du + dv * dv), ah = Math.atan2(dv, du) + 3.1416; s2 = hi;
+        if (style === 'weathered') { rp = 'dun'; s2 = dh < 0.55 ? 5 : 6; for (const c of chk) { let da = Math.abs(ah - c); if (da > 3.1416) da = 6.2832 - da; if (da * dh * R0 < 0.6 && dh > 0.12 && dh < 0.8) s2 = 3; } } // silvered by a winter, checked open
+        else {
+          const t = dh * rings + (vnoise(u * 3, v * 3, st.x) - 0.5) * 0.6, k = Math.round(t), sector = Math.floor((ah / 6.2832) * 5 + k) % 5;
+          if (k > 0 && Math.abs(t - k) < 0.16 && showRing[k % 12] && sector !== 0) s2 = lo;
+          if (style === 'split') { const cr = Math.abs(du * dsin(crackA) - dv * dcos(crackA)); if (cr * R0 < 0.55 && dh < 0.9) s2 = lo - 2; }
+          if (style === 'rot' && dh < rotR * (0.8 + 0.4 * vnoise(ah, 1, st.x))) s2 = dh < rotR * 0.5 ? 2 : 3, rp = dh < rotR * 0.5 ? 'loam' : 'wood';
+        }
+        if (dh < 0.1 && style !== 'rot') s2 = style === 'weathered' ? 3 : lo - 1;
+      }
       b.set(rp, s2, P_(N_UP, top)).px(x, y);
     }
     if (st.big) for (let x = fx - R0 + 3; x <= fx + R0 - 3; x++) { const y = fcy + Math.round(ry * 0.35) + ((x * 7) % 11 === 0 ? 1 : 0); b.set('wood', 3, P_(N_SOUTH, top)).px(x, y); } // the felling step
@@ -250,7 +265,7 @@ export function lanternAnim() {
   return once('lantern-anim', () => {
     const base = ['..a..', '.aaa.', 'abbba', '.cdc.', '.cec.', '.cdc.', 'abbba', '.aba.'];
     const flames = [['.cec.', '.cec.', '.cec.'], ['.ccc.', '.cec.', '.cec.'], ['.cec.', '.cec.', '.ccc.']]; // the wick's flame, a column that dips
-    const lg = { a: ['iron', 2, { n: N_BILL, z: -1, em: 0, part: PART.METAL }], b: ['iron', 4, { n: N_BILL, z: -1, em: 0, part: PART.METAL }], c: ['petal', 6, { n: N_BILL, z: -1, em: 200, part: PART.GLOW }], d: ['petal', 7, { n: N_BILL, z: -1, em: 235, part: PART.GLOW }], e: ['flame', 6, { n: N_BILL, z: -1, em: 255, part: PART.FLAME }] };
+    const lg = { a: ['iron', 2, { n: N_BILL, z: -1, em: 0, part: PART.METAL }], b: ['iron', 4, { n: N_BILL, z: -1, em: 0, part: PART.METAL }], c: ['petal', 6, { n: N_BILL, z: -1, em: 110, part: PART.GLOW }], d: ['petal', 7, { n: N_BILL, z: -1, em: 150, part: PART.GLOW }], e: ['flame', 6, { n: N_BILL, z: -1, em: 255, part: PART.FLAME }] };
     const cels = flames.map((f) => fromMap([...base.slice(0, 3), ...f, ...base.slice(6)], lg, 2, 7));
     return { cels, hold: [9, 7, 11] };
   });
@@ -326,15 +341,19 @@ export function logStack(seed, S) {
       const u = q / R0, zt = lz + R0 * Math.sqrt(Math.max(0, 1 - u * u)), x = lx + q, y = F + gy - Math.round(zt); let s = u < -0.4 ? 5 : u < 0.3 ? 4 : 3; if ((q + 40) % 5 === 0 && Math.abs(u) < 0.8) s--; if (gy === -D) s = Math.min(s, 3);
       b.set('bark', s, { n: nid(u * 0.8, -0.2, 0.6), z: Math.round(zt), em: 0, part: PART.PROP }).px(x, y);
     }
+    // every end its own log: its own girth, its heart off centre, a few broken growth lines, some greyed where they lay longest, a split
     logs.forEach(([lx, lz], k) => {
-      for (let j = -R0; j <= R0; j++) for (let q = -R0; q <= R0; q++) {
-        const d = Math.sqrt(q * q + j * j) / (R0 + 0.3); if (d > 1) continue; const x = lx + q, y = F - lz + j;
-        let rp = 'wood', s; if (d > 0.84) { rp = 'bark'; s = q + j < -6 ? 4 : 2; } else { const ring = Math.floor(d * 5 + (hash(q, j, k) < 0.1 ? 1 : 0)); s = ring % 2 ? 5 : 6; if (d < 0.16) s = 4; }
+      const Rk = R0 - (r() < 0.5 ? 1 : 0) - (r() < 0.2 ? 1 : 0), cu = (r() - 0.5) * 0.5, cv = (r() - 0.5) * 0.5, rings = 2.5 + r() * 3, grey = r() < 0.3, [lo, hi] = grey ? [4, 5] : [5, 6], split = r() < 0.3 ? r() * 3.1416 : -1;
+      for (let j = -Rk; j <= Rk; j++) for (let q = -Rk; q <= Rk; q++) {
+        const d = Math.sqrt(q * q + j * j) / (Rk + 0.3); if (d > 1) continue; const x = lx + q, y = F - lz + j;
+        let rp = grey ? 'dun' : 'wood', s = hi;
+        if (d > 0.84) { rp = 'bark'; s = q + j < -6 ? 4 : 2; }
+        else { const u = q / Rk - cu, v = j / Rk - cv, dh = Math.sqrt(u * u + v * v), t = dh * rings, kk = Math.round(t); if (kk > 0 && Math.abs(t - kk) < 0.17 && hash(kk, k, Math.floor(Math.atan2(v, u) * 1.6)) < 0.7) s = lo; if (dh < 0.13) s = lo - 1;
+          if (split >= 0 && Math.abs(u * Math.sin(split) - v * Math.cos(split)) * Rk < 0.55 && dh < 0.85) s = lo - 2; }
         b.set(rp, s, { n: N_SOUTH, z: lz - j, em: 0, part: PART.PROP }).px(x, y);
       }
-      // the stamp: the Authority's mark burnt in, a small square with a bar, a little off centre
-      const sx = lx - 2 + (k % 2), sy = F - lz - 1 + ((k >> 1) % 2);
-      stampAt(b, ['aaa', 'a.a', 'aaa'], leg({ a: 'soot 3' }, { n: N_SOUTH, z: lz, em: 0, part: PART.PAPER }), sx, sy); // burnt in: a brand, not paint
+      // the stamp: the Authority's mark burnt in, a small square, on most ends and never in the same place
+      if (r() < 0.45) { const sx = lx - 3 + r.int(0, 3), sy = F - lz - 3 + r.int(0, 3); stampAt(b, ['aaa', 'a.a', 'aaa'], leg({ a: 'soot 3' }, { n: N_SOUTH, z: lz, em: 0, part: PART.PAPER }), sx, sy); } // burnt in: a brand, not paint
     });
     // the chain: links over the front, from the foot at each side up to the top log, iron 2 and 5 alternating
     const chain = (xa, za, xb, zb) => { const n = Math.max(Math.abs(xb - xa), Math.abs(zb - za)); for (let q = 0; q <= n; q++) { const x = Math.round(xa + ((xb - xa) * q) / n), z = Math.round(za + ((zb - za) * q) / n); b.set('iron', q % 3 === 0 ? 2 : 5, { n: N_SOUTH, z: z + 1, em: 0, part: PART.METAL }).px(x, F - z); } };

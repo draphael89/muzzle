@@ -66,8 +66,8 @@ function paintCanopy(ctx) {
 
 function lightData(ctx) {
   const { room, m, w, h } = ctx, F = room.features, T0 = F.tent;
-  ctx.lights.push({ kind: 'lantern', x: T0.x + (T0.w >> 1) - 9, y: T0.y + 2, z: 22, r: 60, color: ['flame', 6], power: 0.8, flicker: 0.1, shadow: true });
-  ctx.lights.push({ kind: 'fire', x: F.kettle.x, y: F.kettle.y, z: 6, r: 50, color: ['flame', 5], power: 0.75, flicker: 0.35, shadow: true });
+  ctx.lights.push({ kind: 'lantern', x: T0.x + (T0.w >> 1) - 9, y: T0.y + 2, z: 18, r: 70, color: ['flame', 6], power: 0.9, flicker: 0.1, shadow: true });
+  ctx.lights.push({ kind: 'fire', x: F.kettle.x, y: F.kettle.y, z: 6, r: 46, color: ['flame', 5], power: 0.6, flicker: 0.35, shadow: true });
   // shade from the sculpted masses as a height field; props as boxes
   const fh = new Uint8Array(w * h), fid = new Uint8Array(w * h), HH = ctx.hedgeH, SH = ctx.slashH, OH = ctx.felledH;
   for (let i = 0; i < w * h; i++) {

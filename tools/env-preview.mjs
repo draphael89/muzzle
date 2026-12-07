@@ -13,6 +13,8 @@ import { TILE, SOLID } from '../src/world/room.js';
 import { paintRoom } from '../src/art/env/paint.js';
 import { PART, PART_NAME } from '../src/art/env/parts.js';
 import { checkRoom, digest, propLint } from '../src/art/env/checks.js';
+import { masks } from '../src/art/env/rooms.js';
+import { curve } from '../src/world/rooms/shapes.js';
 import { MAT, CELL } from '../src/world/room.js';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; }, flag = (k) => args.includes('--' + k);
@@ -145,6 +147,10 @@ const TPLANTS = {
   'straight-mud': each((b) => { for (let x = 120; x < 160; x++) b.set('mire', 4, { part: PART.DIRT, n: 0, z: 0, em: 0 }).px(x, 200); }),
   'gold': each((b) => { b.set('gold', 5, { part: PART.FLORA, n: 0, z: 0, em: 0 }).px(100, 100); }),
   'speckle-prop': (P) => { const s = P.sprites.find((q) => q.id === 'table'); const b = s.buf.clone(); for (let k = 0; k < 14; k++) b.set('petal', 7, { part: PART.PROP }).px(4 + (k % 7) * 4, 7 + Math.floor(k / 7) * 2); s.buf = b; },
+  'stair-edge': each((b) => { for (let j = 0; j < 30; j++) for (let x = 470; x < 470 + 30 - j; x++) b.set('mire', 6, { part: PART.DIRT, n: 0, z: 0, em: 0 }).px(x, 260 + j); }), // a 45-degree patch edge, one pixel a step
+  'alike-stumps': (P, rm) => { const S = rm.stumps.filter((q) => q.kind === 'stump'), A = S[0], B = S.slice(1).sort((p, q) => Math.hypot(p.x - A.x, p.y - A.y) - Math.hypot(q.x - A.x, q.y - A.y))[0]; Object.assign(B, { size: A.size, lean: A.lean, mark: A.mark }); },
+  'even-lane': each((b, P, rm) => { const m = masks(rm); for (let i = 0; i < b.part.length; i++) if (m.path[i] || b.part[i] === PART.DIRT || b.part[i] === PART.WATER || b.part[i] === PART.SHORE) b.set('sedge', 5, { part: PART.STUBBLE, n: 0, z: 0, em: 0 }).px(i % P.w, (i / P.w) | 0);
+    for (const [x, y] of [...curve(rm.features.lane.line, false, 12), ...curve(rm.features.ruts.line, false, 12)]) for (let dy = -15; dy <= 15; dy++) for (let dx = -15; dx <= 15; dx++) if (dx * dx + dy * dy <= 225) b.set('mire', 3, { part: PART.DIRT, n: 0, z: 0, em: 0 }).px(Math.round(x + dx), Math.round(y + dy)); }), // a track of one width
 };
 if (roomId === 'timberline') { for (const k of Object.keys(PLANTS)) delete PLANTS[k]; Object.assign(PLANTS, TPLANTS); }
 if (flag('check') || opt('plant', null)) {

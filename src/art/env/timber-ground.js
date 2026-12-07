@@ -25,13 +25,15 @@ const MAXSTAIR = 12; // px: the longest staircase a floor boundary may keep (the
 export function cutoverPlan(ctx) {
   const { w, h, m, room, seed } = ctx, s = seedOf(seed, 'cutover'), F = room.features, t = new Uint8Array(w * h).fill(5);
   const wallD = distTo(w, h, (i) => m.hedge[i] || m.slash[i] || m.crown[i]);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, D = 7 + 16 * vnoise(x / 64, y / 52, s + 1); if (wallD[i] < D) t[i] = 4; }
-  const r = rng(s + 2), stamp = (x0, y0, k, mir) => { const mp = SCUFF[k]; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][mir ? mp[0].length - 1 - q : q] === '#') { const X = x0 + q, Y = y0 + j; if (X >= 0 && Y >= 0 && X < w && Y < h) t[Y * w + X] = 4; } };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, D = 7 + 16 * vnoise(x / 64, y / 52, s + 1); if (wallD[i] < D) t[i] = 4;
+    // broad drifts of paler, drier sedge out in the open, well clear of the darker ground under the hedges
+    else if (wallD[i] > D + 10 && vnoise(x / 58, y / 40, s + 13) + 0.18 * vnoise(x / 17, y / 13, s + 14) > 0.66) t[i] = 6; }
+  const r = rng(s + 2), stamp = (x0, y0, k, mir) => { const mp = SCUFF[k]; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][mir ? mp[0].length - 1 - q : q] === '#') { const X = x0 + q, Y = y0 + j; if (X >= 0 && Y >= 0 && X < w && Y < h) t[Y * w + X] = 3; } };
   // work spots: [x, y, solid rx, ry, fade reach, scuffs]
   const T0 = F.tent, K = F.sawpit, S = F.stack, B = F.oak.spine[0];
   const spots = [[T0.x - 8, T0.y + 6, 13, 6, 26, 46], [F.kettle.x, F.kettle.y + 2, 12, 7, 24, 40], [F.table.x, F.table.y + 4, 8, 4, 16, 16], [K.x, K.y + K.h / 2 + 5, 26, 6, 26, 50], [K.x - K.w / 2 - 6, K.y, 6, 9, 16, 16], [S.x - 6, S.y + 6, 30, 6, 22, 40], [B[0] + 10, B[1] + 8, 14, 6, 22, 30]];
   for (const [cx, cy, rx, ry, reach, n] of spots) {
-    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const u = (x - cx) / rx, v = (y - cy) / ry; if (u * u + v * v <= 1 && x >= 0 && y >= 0 && x < w && y < h) t[y * w + x] = 4; }
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const u = (x - cx) / rx, v = (y - cy) / ry; if (u * u + v * v <= 1 && x >= 0 && y >= 0 && x < w && y < h) t[y * w + x] = 3; }
     for (let k = 0; k < n; k++) { // scuffs: thick at the rim, thinning out to the reach
       const a = r() * 6.2832, d = Math.pow(r(), 1.6), x = Math.round(cx + dcos(a) * (rx + d * reach) - 2), y = Math.round(cy + dsin(a) * (ry + d * reach * 0.55) - 1);
       stamp(x, y, r.int(0, SCUFF.length - 1), r() < 0.5);
@@ -58,7 +60,7 @@ function trackRaster(ctx) {
 function inQuad(q, x, y) { let c = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = q[i], [xj, yj] = q[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; }
 
 export function paintCutover(ctx) {
-  const { w, h, m, floor, room, seed } = ctx, plan = cutoverPlan(ctx), F = room.features, sm = seedOf(seed, 'mire'); ctx.turf = plan;
+  const { w, h, m, floor, room, seed } = ctx, plan = cutoverPlan(ctx), F = room.features, sm = seedOf(seed, 'mire'); ctx.turf = plan.map((v) => (v === 3 ? 4 : v));
   const edgeD = distTo(w, h, (i) => !(m.path[i] || m.pit[i])), wet = distTo(w, h, (i) => m.water[i]), TR = trackRaster(ctx);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x;
@@ -74,7 +76,8 @@ export function paintCutover(ctx) {
       }
       if (wet[i] < 2.2 && !(rp === 'sedge')) st = Math.min(st, 3);
       floor.set(rp, st, FL(part));
-    } else floor.set('sedge', plan[i], FL());
+    } else if (plan[i] === 3) floor.set('mire', 6, FL(PART.DIRT)); // trodden bare round the work
+    else floor.set('sedge', plan[i], FL());
     floor.px(x, y);
   }
   // rain standing in the beds: dark water with the dull sky in it, a bright edge along its far (north) shore
@@ -100,6 +103,11 @@ export function quietEdges(ctx) {
 /** the drag grooves: where logs were snigged, their two edges scraped the dead grass down to the earth; broken where the log rode up */
 function dragGrooves(ctx) {
   const { w, h, m, floor, room, seed } = ctx, s = seedOf(seed, 'cutover'), F = room.features;
+  // the scrape the log leaves: a band of bared earth, broken where the turf held
+  //   its half-width wanders from 1 to 4 px along the way, so neither edge runs straight
+  const dd = new Float32Array(w * h).fill(99);
+  for (const d of F.drags) { const c = curve(d, false, 40); for (const [cx, cy] of c) for (let y = Math.floor(cy - 5); y <= cy + 5; y++) for (let x = Math.floor(cx - 5); x <= cx + 5; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue; const q = Math.hypot(x + 0.5 - cx, y + 0.5 - cy), i = y * w + x; if (q < dd[i]) dd[i] = q; } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (dd[i] > 5 || m.path[i] || m.wall[i] || m.water[i] || floor.part[i] !== PART.FLOOR || floor.ramp[i] !== R.sedge) continue; if (dd[i] < 0.4 + 2.4 * vnoise(x / 13, y / 11, s + 7) + 2.6 * Math.max(0, vnoise(x / 3, y / 2.5, s + 9) - 0.35)) floor.set('mire', 6, FL(PART.DIRT)).px(x, y); }
   for (const d of F.drags) for (const off of [-2.5, 2.5]) {
     const c = curve(d, false, 30); let on = true, run = 0;
     for (let k = 1; k < c.length; k++) {
@@ -107,7 +115,7 @@ function dragGrooves(ctx) {
       if (--run <= 0) { on = !on || hash(k, off > 0 ? 1 : 2, s + 3) < 0.75; run = on ? 8 + Math.floor(hash(k, 3, s + 4) * 22) : 2 + Math.floor(hash(k, 5, s + 4) * 5); }
       if (!on) continue; const wob = (vnoise(k / 9, off, s + 5) - 0.5) * 1.2;
       const x = Math.round(c[k][0] - (dy / l) * (off + wob)), y = Math.round(c[k][1] + (dx / l) * (off + wob));
-      for (const X of [x, x + 1]) { const i = y * w + X; if (X < 0 || y < 0 || X >= w || y >= h || m.path[i] || m.wall[i] || m.water[i] || floor.part[i] !== PART.FLOOR || floor.ramp[i] !== R.sedge) continue; floor.set('mire', 6, FL(PART.DIRT)).px(X, y); }
+      for (const X of [x, x + 1]) { const i = y * w + X; if (X < 0 || y < 0 || X >= w || y >= h || m.path[i] || m.wall[i] || m.water[i] || (floor.part[i] !== PART.FLOOR && floor.part[i] !== PART.DIRT) || (floor.ramp[i] !== R.sedge && floor.ramp[i] !== R.mire)) continue; floor.set('mire', 4, FL(PART.DIRT)).px(X, y); }
     }
   }
 }

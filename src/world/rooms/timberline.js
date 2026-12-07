@@ -59,7 +59,7 @@ export const FEATURES = Object.freeze({
   ],
   // rain lying in the wheel beds where they dip: x, y (near the track), length along the bed, which bed (0 west/north, 1 east/south,
   // 2 both and the verge between: the one broad pool), how far it spills past the bed
-  puddles: [[422, 283, 30, 2, 1.6], [489, 231, 16, 1, 0.6], [548, 203, 34, 0, 1.2], [401, 322, 12, 1, 0.9], [606, 184, 22, 1, 0.8], [470, 244, 10, 0, 0.5]],
+  puddles: [[424, 283, 28, 0, 1.3], [418, 288, 14, 1, 0.8], [401, 322, 9, 1, 0.9], [497, 228, 30, 1, 0.7], [553, 201, 11, 0, 1.1], [566, 196, 7, 0, 0.5], [612, 181, 18, 1, 0.9]],
   // the drag trails: where logs were snigged from the felled oak to the sawpit and from the felling lines to the stack (two grooves each)
   drags: [P([[214, 214], [262, 198], [330, 178], [398, 157], [452, 138]]), P([[440, 70], [478, 84], [516, 100], [548, 112]]), P([[226, 100], [300, 92], [376, 66], [440, 70]])],
   // the felling: the crew worked in from the lane in three ragged lines, and a few old stumps stand west from an earlier cut

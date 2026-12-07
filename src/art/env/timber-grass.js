@@ -18,6 +18,8 @@ function layout(ctx) {
     for (let k = 0, tries = 0; k < n && tries < 80; tries++) {
       const x = r.range(x0 + 6, x1 - 6), y = r.range(y0 + 5, y1 - 4); if (!inPoly(poly, x, y)) continue;
       const big = k === 0 || r() < 0.3, c = { x, y, rx: big ? r.range(15, 21) : r.range(9, 14), ry: big ? r.range(9, 12) : r.range(6, 8), h: big ? r.range(11, 15) : r.range(6, 10) };
+      // each clump its own: green or straw-dry; a tussock thick with spikes or a soft dome; a darker, wetter foot or none
+      const kind = r(); c.ramp = kind < 0.55 ? 'grass' : 'fawn'; c.dk = c.ramp === 'grass' && r() < 0.4 ? -1 : 0; c.spikeP = 0.04 + r() * 0.26; c.ragA = 0.08 + r() * 0.34; c.lean = r() < 0.3 ? 2 : 1;
       if (mine.some((q) => Math.abs(q.x - x) < 9 && Math.abs(q.y - y) < 6)) continue; mine.push(c); k++;
     }
     clumps.push(...mine);
@@ -39,9 +41,9 @@ export function timberBlades(ctx) {
     let best = null, c = 0; for (const k of clumps) { const u = (x - k.x) / k.rx, v = (y - k.y) / k.ry, q = 1 - (u * u + v * v); if (q > 0 && q * k.h > c * (best ? best.h : 0)) { c = q; best = k; } }
     const lie = cutD(x, y) < 2.6 + vnoise(x / 4, y / 4, s + 3) * 1.4;
     if (!best) { if (lie && hash(x, y, s) < 0.3) out.push({ x, y, h: 2 + Math.floor(hash(x, y, s + 1) * 3), k: -1, lean: 1, side: 0, lie, head: false, dark: false, lit: false, cell: Math.floor(y / CELL) * room.cw + Math.floor(x / CELL) }); continue; }
-    const dome = Math.sqrt(c), rag = 0.86 + 0.14 * vnoise(x / 3, best.y, s + 4), spike = hash(x, y, s + 5) < 0.12 ? 2 + Math.floor(hash(x, y, s + 6) * 3) : 0;
+    const dome = Math.sqrt(c), rag = 1 - best.ragA + best.ragA * vnoise(x / 2.5, best.y, s + 4), spike = hash(x, y, s + 5) < best.spikeP ? 2 + Math.floor(hash(x, y, s + 6) * 4) : 0;
     const h = Math.max(2, Math.round(best.h * (0.3 + 0.7 * dome) * rag) + spike);
-    out.push({ x, y, h, k: clumps.indexOf(best), lean: 1 + (hash(x, y, s + 7) < 0.35 ? 1 : 0), side: x < best.x - best.rx * 0.25 ? 1 : x > best.x + best.rx * 0.35 ? -1 : 0, lie, head: spike > 0 && hash(x, y, s + 8) < 0.5, dark: hash(x >> 1, y >> 2, s + 9) < 0.16, lit: hash(x >> 1, y >> 2, s + 10) < 0.13, cell: Math.floor(y / CELL) * room.cw + Math.floor(x / CELL) });
+    out.push({ x, y, h, k: clumps.indexOf(best), ramp: best.ramp, dk: best.dk, lean: best.lean + (hash(x, y, s + 7) < 0.3 ? 1 : 0) - (best.lean === 2 && hash(x, y, s + 11) < 0.3 ? 1 : 0), side: x < best.x - best.rx * 0.25 ? 1 : x > best.x + best.rx * 0.35 ? -1 : 0, lie, head: spike > 0 && hash(x, y, s + 8) < 0.5, dark: hash(x >> 1, y >> 2, s + 9) < 0.16, lit: hash(x >> 1, y >> 2, s + 10) < 0.13, cell: Math.floor(y / CELL) * room.cw + Math.floor(x / CELL) });
   }
   const top = new Map(), bot = new Map(), kk = (bl) => bl.k * 4096 + bl.x;
   for (const bl of out) { if (bl.k < 0 || bl.lie) continue; const key = kk(bl); top.set(key, Math.min(top.has(key) ? top.get(key) : 1e9, bl.y - bl.h)); bot.set(key, Math.max(bot.get(key) || 0, bl.y)); }
@@ -68,9 +70,10 @@ function blade(b, bl, x, y) {
     if (bl.dark && t > 0.3 && t < 0.85 && f > 0.3) st = 3; // a blade standing out of the mass in shadow
     if (bl.lit && t > 0.45 && f > 0.4) st = Math.max(st, 5);
     if (k === bl.h && f > 0.8 && bl.h > 6) st = 6;
-    b.set('grass', Math.max(2, Math.min(6, st)), { ...o, n: f < 0.15 ? N_UP : nid(-0.15, 0.35, 0.92), z: k }).px(px, py);
+    const rp = bl.ramp || 'grass', off = bl.dk || 0;
+    b.set(f < 0.1 ? 'grass' : rp, Math.max(2, Math.min(7, st + (f < 0.1 ? 0 : off))), { ...o, n: f < 0.15 ? N_UP : nid(-0.15, 0.35, 0.92), z: k }).px(px, py);
   }
-  if (bl.head) { const hx = x + Math.round(bl.lean * 1.6), hy = y - bl.h; b.set('grass', 6, { ...o, n: N_UP, z: bl.h + 1 }).px(hx + 1, hy - 1).px(hx + 1, hy); }
+  if (bl.head) { const hx = x + Math.round(bl.lean * 1.6), hy = y - bl.h; b.set(bl.ramp === 'fawn' ? 'fawn' : 'grass', 6, { ...o, n: N_UP, z: bl.h + 1 }).px(hx + 1, hy - 1).px(hx + 1, hy); }
 }
 
 export function paintTimberGrass(ctx) {

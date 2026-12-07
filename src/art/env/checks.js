@@ -146,6 +146,18 @@ function timberChecks(room, P, m, add) {
     for (const s of P.sprites) for (const b of s.anim ? s.anim.cels : [s.buf]) for (let i = 0; i < b.ramp.length; i++) if (LIGHT.includes(b.ramp[i])) { const L = Lof(b.ramp[i], b.step[i]); if (L > mx) { mx = L; who = s.id; } }
     for (let i = 0; i < w * h; i++) if (LIGHT.includes(F.ramp[i])) { const L = Lof(F.ramp[i], F.step[i]); if (L > mx) { mx = L; who = 'floor'; } }
     add("chalk and canvas under Bram's white (< his shaded white)", mx <= top, `brightest ${mx.toFixed(3)} (${who}); Bram's white ${Lof(R.blaze, 6).toFixed(3)}, shaded ${Lof(R.blaze, 4).toFixed(3)}`); }
+  // 18. no staircase edges on the floor: the longest run of regular steps along any tone boundary (walked floor and dirt, dressing excluded)
+  //     under 16 px. The floor before this pass measured 26-38 px on seeds 1-8 (its rut banks), so it trips this.
+  { const key = (i) => (F.part[i] === PART.FLOOR || F.part[i] === PART.DIRT) && !P.dress[i] ? F.ramp[i] * 8 + F.step[i] : 0, st = longestStair(key, w, h);
+    add('no staircase edge on the floor >= 16 px', st.px < 16, `longest ${st.px} px (${st.steps} steps of ${st.run}) at ${st.at}`); }
+  // 19. stumps not alike: no two stumps within 80 px share size class, lean and mark (root plates, brush and cordwood are not stumps)
+  { const S = (room.stumps || []).filter((q) => q.kind === 'stump'); let bad = null, n = 0;
+    for (let a = 0; a < S.length; a++) for (let b = a + 1; b < S.length; b++) { const A = S[a], B = S[b]; if (Math.hypot(A.x - B.x, A.y - B.y) > 80) continue; n++; if (A.size === B.size && A.lean === B.lean && A.mark === B.mark) bad = bad || `${A.x},${A.y} and ${B.x},${B.y}`; }
+    add('no two stumps within 80 px alike (size, lean, mark)', S.length >= 8 && !bad, `${S.length} stumps, ${n} close pairs${bad ? '; alike: ' + bad : ''}`); }
+  // 20. the lane's width varies: across its centre line the widest is at least 1.4x the narrowest
+  //     measured between the 10th and 90th percentile, so a bend or the fork alone cannot pass it
+  { const ws = trackWidths(room, P, m).map((t) => t.wd).sort((a, b) => a - b), lo = ws[Math.floor(ws.length * 0.1)], hi = ws[Math.floor(ws.length * 0.9)];
+    add('lane width varies >= 40% along its length', ws.length >= 20 && hi >= 1.4 * lo, `${ws.length} samples, p10 ${lo} px, p90 ${hi} px (x${(hi / lo).toFixed(2)}); full range ${ws[0]}-${ws[ws.length - 1]}`); }
 }
 
 /** the longest staircase on the floor's tone boundaries (see stair.js) */
