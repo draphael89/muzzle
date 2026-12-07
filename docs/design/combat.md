@@ -122,7 +122,9 @@ the same two marks so they read as one outfit at a glance: **a brass badge or he
 (an armband, a sash or a collar). None wears red, orange or white (those are Bram's), none goes above L .78, brass stays under a
 third of the body, and the danger colour shows only in the cels of a tell.
 
-All holds are ticks at 60 Hz. The art throws at load if its cels disagree with these tables, as the Surveyor's does.
+All holds are ticks at 60 Hz. The art throws at load if its cels disagree with these tables, as the Surveyor's does. The tables are
+frozen while the painters and the sim are both building on them: a state that maps to a clip lasts the sum of that clip's holds. If
+a length turns out wrong in play, it is reported to the lead and changed in one place, here, never in the sim or the art alone.
 
 ### The Eminent Domain Bulwark: a boar
 
@@ -191,7 +193,7 @@ for 45 ticks. Needs an attack token like the Surveyor. 70 health, radius 7.
 | `walk` | 5, 5, 5, 5, 5, 5 | a loose lope, coat tails swinging a beat late, ears trailing |
 | `vault` | 4, 5, 6, 4 | gathers, springs with the coat spread, clears, lands in a crouch |
 | `whistle` | 6, 6, 6 | pistols cross at his chest, head back, blows: cheeks puffed, ears flung up |
-| `fire` | 2, 6, 2, 6, 2, 8 | left pistol, recoil, right pistol, recoil, both level for the third, a long recoil with the coat thrown back |
+| `fire` | 2, 12, 2, 12, 2, 8 | left pistol, recoil, right pistol, recoil, both level for the third, a long recoil with the coat thrown back. The shots leave on the first tick of cels 0, 2 and 4: ticks 0, 14 and 28 |
 | `rest` | 22, 23 | blows the smoke off one barrel, glances for the next hedge |
 | `hurt` | 3, 7 | a flash, then folded over the hit with his ears up |
 | `stun` | 8, 8 | swaying, pistols hanging |
