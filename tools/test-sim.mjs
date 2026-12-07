@@ -1590,6 +1590,35 @@ group('stops', stopsCheck, [
   { name: 'no gap at all (every stop forced)', fault: { over: { feel: { stopGap: 0 } } } },
 ]);
 
+// 20g. thrown: a body killed by anything but Bram's own hand is thrown too. Killed by a blast it holds kill.farStop ticks and then goes
+// kill.blastKnock px out of the blast from its centre; the body at the centre of its own detonation goes the same distance away from
+// Bram; killed by a shot it goes kill.shotKnock px along the shot. Before, all three dropped where they stood, under the blast
+function thrownCheck(fault) {
+  const f = fault || {}, K = ref.feel.hits.kill, out = [];
+  { // a powdered body goes off and kills itself and its neighbour
+    const sim = mk(f.over, { room: openRoom() }), p = sim.player, ai = sim.spawn('surveyor', p.x + 80, p.y), bi = sim.spawn('surveyor', p.x + 104, p.y), a = sim.enemies[ai], b = sim.enemies[bi];
+    sim.C.surveyor.speed = 0; a.powder = 3; a.hp = 1; b.hp = 1; const ax0 = a.x, bx0 = b.x, by0 = b.y; let bs = -1, as = -1;
+    sim.spark(a.x, a.y - a.lift, ai);
+    for (let k = 1; k <= 120; k++) for (const q of sim.step(I(sim, { ax: 0, ay: 0 }))) if (q.type === 'enemy_die') { if (q.id === bi) bs = b.stop; if (q.id === ai) as = a.stop; }
+    need(bs >= 0 && as >= 0, 'the blast killed neither or only one of the two bodies'); eq(bs, K.farStop, 'the stop of a body killed by a blast'); need(as >= K.farStop, `the stop of the body at the centre of its own blast: ${as}`);
+    const db = b.x - bx0, da = a.x - ax0; need(Math.abs(db - K.blastKnock) <= 1.5 && Math.abs(b.y - by0) <= 1.5, `a body killed by a blast went ${db.toFixed(1)} px out of it (${(b.y - by0).toFixed(1)} across), not ${K.blastKnock}`);
+    need(Math.abs(da - K.blastKnock) <= 1.5, `the body at the centre of its own blast went ${da.toFixed(1)} px away from Bram, not ${K.blastKnock}`);
+    out.push(`a blast throws its dead ${K.blastKnock} px after a hold of ${K.farStop}`);
+  }
+  { // a shot kills: the body goes along it
+    const sim = mk(f.over, { room: openRoom() }), p = sim.player, ei = sim.spawn('surveyor', p.x + 60, p.y), e = sim.enemies[ei]; sim.C.surveyor.speed = 0; e.hp = 1; const x0 = e.x; let died = false;
+    for (let k = 1; k <= 120; k++) for (const q of sim.step(I(sim, { fire: k === 1, ax: e.x, ay: e.y - e.lift }))) if (q.type === 'enemy_die' && q.id === ei) died = true;
+    need(died, 'the shot never killed'); const d = e.x - x0; need(d >= K.shotKnock * 0.8 && d <= K.shotKnock + 1.5, `a body killed by a shot went ${d.toFixed(1)} px along it, not about ${K.shotKnock}`);
+    out.push(`a shot ${K.shotKnock} px`);
+  }
+  return out.join(', ');
+}
+group('thrown', thrownCheck, [
+  { name: 'a blast leaves its dead where they stood (the rule before)', fault: { over: { feel: { hits: { kill: { blastKnock: 0 } } } } } },
+  { name: 'a shot leaves its dead where it stood (the rule before)', fault: { over: { feel: { hits: { kill: { shotKnock: 0 } } } } } },
+  { name: 'no hold before the throw', fault: { over: { feel: { hits: { kill: { farStop: 0 } } } } } },
+]);
+
 // =====================================================================================================================
 const rows = []; let failed = 0, xfailed = 0;
 const t0 = Date.now();

@@ -154,9 +154,9 @@ export class Boom {
 
   /** the blast's lamp: radius at most 1.3 r, gone by tick 6. Its power stops short of bleaching the ground: at 2.2 the turf under a blast went as pale as the core and the white mass lost its edge */
   /** is (x, y) under the body of a blast in its strong ticks? What is small (a spark, a fleck, the star of a blow) is not drawn over a mass */
-  covers(x, y) {
+  covers(x, y, upto = 6) {
     const B = this.blasts;
-    for (let i = 0; i < B.n; i++) { if (B.life[i] <= 0 || B.t[i] > 6) continue; const r = B.r[i], dx = (x - B.x[i]) / (r * 0.62), dy = (y - (B.y[i] - MASS_UP[sizeOf(r)])) / (r * 0.46); if (dx * dx + dy * dy < 1) return true; }
+    for (let i = 0; i < B.n; i++) { if (B.life[i] <= 0 || B.t[i] > upto) continue; const r = B.r[i], dx = (x - B.x[i]) / (r * 0.62), dy = (y - (B.y[i] - MASS_UP[sizeOf(r)])) / (r * 0.46); if (dx * dx + dy * dy < 1) return true; }
     return false;
   }
 

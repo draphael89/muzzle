@@ -6,7 +6,7 @@ uniform sampler2D uRamp,uFxR,uFxS,uFxE; uniform ivec2 uPar,uFxOff; uniform int u
 void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*2-uPar, lim=textureSize(uG0,0); vec3 c=vec3(0.);
   for(int i=0;i<4;i++){ ivec2 p=b+ivec2(i&1,i>>1); if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,lim))) continue;
     if(uFxOn==1){ ivec2 q=p-uFxOff; if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,textureSize(uFxR,0)))){ int r=int(texelFetch(uFxR,q,0).r*255.+.5); if(r>0){ float e=texelFetch(uFxE,q,0).r; c+=toLin(texelFetch(uRamp,ivec2(int(texelFetch(uFxS,q,0).r*255.+.5),r),0).rgb)*e*e*.8; continue; } } }
-    Surf s=surf(p); if(s.em<=0.||flashed(s)) continue; vec3 a=toLin(texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb); // a body flashed white is a hard white shape with no halo: the glow round it read as a bubble
+    Surf s=surf(p); if(s.em<=0.||flashed(s)||inked(s)) continue; vec3 a=toLin(texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb); // a body flashed white is a hard white shape with no halo: the glow round it read as a bubble
     float k=s.em*s.em; c+=a*k; }
   o=vec4(c*.25,1.); }`;
 export const DOWN_FS = HEAD + `uniform sampler2D uSrc; uniform vec2 uPx; out vec4 o; void main(){ vec2 c=gl_FragCoord.xy*uPx; vec2 t=uPx*.5;
@@ -69,8 +69,9 @@ void main(){
     if(uDebug==13){ ivec2 q=p-uFxOff; vec3 f=vec3(0.); if(uFxOn==1&&all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,textureSize(uFxR,0)))) f=texelFetch(uRamp,ivec2(int(texelFetch(uFxS,q,0).r*255.+.5),int(texelFetch(uFxR,q,0).r*255.+.5)),0).rgb; o=vec4(f,1.); return; }
     if(uDebug==14){ o=vec4(toSrgb(no?vec3(0.):Wc*.5),1.); return; }
   }
-  vec3 c; bool white=flashed(s);
+  vec3 c; bool ink=inked(s), white=flashed(s)||ink;
   if(empty) c=uVoid;
+  else if(ink) c=s.step==S_INK2?toLin(texelFetch(uRamp,ivec2(4,R_SCARF),0).rgb):s.step==S_INK3?toLin(texelFetch(uRamp,ivec2(7,R_FLASH),0).rgb):vec3(.012,.010,.016);
   else if(white||no) c=alb;
   else { float dom=warm*smoothstep(.06,.6,lum(Wc)/(lum(L)+.04)); c=mix(alb,wa,dom)*L+wa*Wc; if(s.em>.02) c=max(c,alb*s.em*1.2); } // where a fire outshines the day, the daylit surface greys too, or warm on sunlit green reads lime. By how much it outshines: no disc edge
   // contact key: where a body meets the hero's, the other body gives up a 1 px dark line; two foes part more softly. No outline anywhere else
@@ -85,7 +86,7 @@ void main(){
   vec4 gh=texelFetch(uGhost,p,0); if(gh.r>.25){ vec3 gc=toLin(texelFetch(uRamp,ivec2(min(7,s.step+(gh.r>.75?3:1)),s.ramp),0).rgb); c=gh.g>.5?mix(max(c*1.25,gc*.9),vec3(.75,.72,.6),gh.r>.75?.55:.15):mix(max(c*1.15,gc*.7),vec3(.3,.34,.3),gh.r>.75?.35:.1); }
   if(uDebug==8){ o=vec4(toSrgb(c),1.); return; }
   bool fx=false;
-  if(uFxOn==1){ ivec2 q=p-uFxOff; if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,textureSize(uFxR,0)))){ int r=int(texelFetch(uFxR,q,0).r*255.+.5); if(r>0){ fx=true; c=toLin(texelFetch(uRamp,ivec2(int(texelFetch(uFxS,q,0).r*255.+.5),r),0).rgb)+bloom*.35; } } }
+  if(uFxOn==1){ ivec2 q=p-uFxOff; if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,textureSize(uFxR,0)))){ int r=int(texelFetch(uFxR,q,0).r*255.+.5); if(r>0&&!ink){ fx=true; c=toLin(texelFetch(uRamp,ivec2(int(texelFetch(uFxS,q,0).r*255.+.5),r),0).rgb)+bloom*.35; } } }
   // grade
   vec2 dv=(gl_FragCoord.xy/uView-.5)*vec2(1.12,1.); float rr=length(dv), vig=1.-uVignette*smoothstep(.4,.85,rr);
   c*=fx?mix(1.,vig,.4):vig; c=c*uGain+uLift; c=max(vec3(0.),mix(vec3(lum(c)),c,uSat));

@@ -850,6 +850,24 @@ function checkSlamRim(fault) {
   if (worst > 0.25) throw new Error(`${Math.round(worst * 100)}% of the slam's pale pixels touch bare ground (${at}); a quarter at most: the strokes need their dark bed`);
   return `at most ${Math.round(worst * 100)}% of the slam's pale pixels touch bare ground (${at}; ${pale} pale pixels over 8 facings, 2 ticks)`;
 }
+/** who stands in a blast's white mass is named for the cut-out (fx.out.ink, inkBram): a body in it for the mass's first five ticks, one outside it never, Bram for the two ticks of the core */
+function checkCutOut(fault) {
+  const sim = fakeSim(), fx = createFx({ seed: 3, fault }), a = enemy(sim, 'bulwark', 110, 100), b = enemy(sim, 'bailiff', 200, 100); sim.player.x = 104; sim.player.y = 106;
+  let inA = 0, inB = 0, bram = 0, late = 0;
+  for (let t = 0; t < 14; t++) {
+    sim.tick++; sim.worldSteps++; sim.events.length = 0; simStep(sim);
+    if (t === 0) ev(sim, 'detonate', { x: 110, y: 100, n: 2, d: 1, r: 40, id: a });
+    fx.consume(sim); const O = fx.out;
+    if (t <= 4) inA += O.ink[a]; else late += O.ink[a];
+    if (t <= 1) bram += O.inkBram; else late += O.inkBram;
+    inB += O.ink[b];
+  }
+  if (inA !== 5) throw new Error(`a body in the blast's mass is named for the cut-out on ${inA} of its first five ticks`);
+  if (bram !== 2) throw new Error(`Bram in the blast's core is named for the cut-out on ${bram} of its two ticks`);
+  if (inB) throw new Error(`a body 90 px from the blast is named for the cut-out on ${inB} ticks`);
+  if (late) throw new Error(`the cut-out outlasts the white of the mass by ${late} ticks`);
+  return 'a body in the mass is cut out for its five white ticks, Bram for the two of the core, a body 90 px off never';
+}
 /** a busy fight of the ranks only: deterministic, no growth, hero never covered, nothing left by tick 700 but the floor's marks */
 function ranksBusy(fault, onTick) {
   const sim = fakeSim(), fx = createFx({ seed: 13, fault }), rng = new Rng(4, 'ranks'), G = new Overlay(220, 170), F = new Overlay(220, 170);
@@ -895,7 +913,7 @@ function checkRanksCover(fault) {
   if (lost) throw new Error(`a hostile shot's heart was overdrawn ${lost} times`);
   return `ranks effects cover at most ${(worst * 100).toFixed(1)}% of Bram's body box (${at || 'never'}); hostile shots never overdrawn`;
 }
-const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover'], ['slam is open', checkSlamOpen, 'wedge'], ['slam strokes in a bed', checkSlamRim, 'norim']];
+const RANKS_TESTS = [['event coverage', checkCoverage, 'uncovered'], ['ranks pieces', checkRankPieces, 'speck'], ['ranks determinism', checkRanksDeterminism, 'random'], ['ranks no growth', checkRanksAlloc, 'grow'], ['ranks hero cover', checkRanksCover, 'cover'], ['slam is open', checkSlamOpen, 'wedge'], ['slam strokes in a bed', checkSlamRim, 'norim'], ['blast cut-out', checkCutOut, 'noink']];
 // ------------------------------------------------------------------ r5-ranks end
 // ------------------------------------------------------------------ r5-gun: the blunderbuss (round 5, src/fx/gun.js, cels-gun.js). One block; every check has a planted fault
 const GUN = (() => { // r5-gun

@@ -33,15 +33,21 @@ float hash(ivec2 p){ uint h=uint(p.x)*374761393u^uint(p.y)*668265263u; h=(h^(h>>
 `;
 /** the full hit flash is the hero's white (blaze), never gold: gold here means "strike this back". Marked by emissive 255 on an actor; resolve draws it flat */
 export const FLASH = `
-const int R_FLASH=${R.blaze},S_FLASH=7,S_FLASH2=5;
+const int R_FLASH=${R.blaze},S_FLASH=7,S_FLASH2=3,R_SCARF=${R.scarf},S_INK=0,S_INK2=1,S_INK3=2;
 `;
-/** a flash of FLASH_TWO..1 is two-tone: LIT[ramp] = the first step of that ramp that counts as lit (8 = none) */
+/** a flash of FLASH_TWO..1 is two-tone: LIT[ramp] = the first step of that ramp that counts as lit (8 = none). The shadow tone is blaze 3,
+ *  a plain grey-mauve: at blaze 5 the two tones were cream on white, and a fresh reader still saw one white shape ("a missing sprite") */
 export const FLASH_TWO = 0.74;
 const LIT = Array.from({ length: 64 }, (_, r) => { const q = RAMP_RGB[r]; if (!q) return 8; for (let s = 0; s < 8; s++) if (0.2126 * q[s][0] + 0.7152 * q[s][1] + 0.0722 * q[s][2] >= 84) return s; return 8; });
 export const FLASH_LIT = `const int LIT[64]=int[64](${LIT.join(',')});
 `;
 export const FLASHED = FLASH + `bool flashed(Surf s){ return s.ramp==R_FLASH&&(s.step==S_FLASH||s.step==S_FLASH2)&&s.cls==C_ACTOR&&s.em>.998; }
+bool inked(Surf s){ return s.ramp==R_FLASH&&s.step<=S_INK3&&s.cls==C_ACTOR&&s.em>.998; }
 `;
+/**
+ * A flash below zero is the cut-out: a body struck inside a blast's white mass is drawn as one flat dark shape, above the effects (the
+ * hero keeps his scarf, S_INK2, and the white of his face, S_INK3: beside a victim his cut-out is still his). White on the white mass was no shape at all: three blind strips of a blast kill could not say who died
+ */
 /** whole-pixel wind offset at a world pixel: -1, 0 or 1, coherent over about 30 px, drifting east. uWT is the wind's tick, advanced in steps (pack.js stepped) */
 export const SWAY = `
 uniform sampler2D uNoise; uniform float uWind,uWT;

@@ -121,6 +121,7 @@ export function tankBlast(sim, ei, warn) {
     const rr = K.r + B.hurtR; if (!p.dead && !p.rollImm && dist2(p.x, p.y, e.x, e.y) <= rr * rr) offerHurt(sim, K.bramDmg, datan2(p.y - e.y, p.x - e.x), 'blast', warn);
   }
   killEnemy(sim, ei, 0, false);
+  applyStop(sim, e, thrown(sim, e, 'detonation', 0), always(sim, 'kill')); // his own tank: he is thrown out of it like any body out of its own blast
 }
 /** a spark: on a body with powder it detonates; at a place inside a cloud the cloud goes off */
 function spark(sim, h) {
@@ -147,6 +148,18 @@ export function killEnemy(sim, ei, dir, hand) {
   if (hand) { applyStop(sim, e, K.stop, always(sim, 'kill')); trauma(sim, K.trauma); e.flash = K.flash; setKnock(e, dir, K.knock, K.knockT); }
   sim.lastKill.x = e.x; sim.lastKill.y = e.y; // where the clear is said, if this was the last (decided at the end of the step: outcome())
   return hand ? K.stop : 0;
+}
+/**
+ * A body killed by anything but Bram's own hand is thrown too (it used to drop where it stood, under the blast that killed it, and three
+ * blind strips of a blast kill could not say who had died): out of the blast from its centre, or along the shot. The body at the centre
+ * of its own detonation (feel 'detonation': powder, or the Intern's tank) goes away from Bram. It holds feel.hits.kill.farStop ticks first, white (or dark inside the blast: the draw's
+ * business), then flies. Returns the stop.
+ */
+function thrown(sim, e, feel, dir) {
+  const K = sim.C.feel.hits.kill, p = sim.player, blast = feel === 'blast' || feel === 'detonation';
+  if (K.flash > e.flash) e.flash = K.flash;
+  if (!e.fixed) setKnock(e, feel === 'detonation' ? datan2(e.y - p.y, e.x - p.x) : dir, blast ? K.blastKnock : K.shotKnock, blast ? K.blastKnockT : K.shotKnockT);
+  return blast ? K.farStop : 0;
 }
 /**
  * The step's outcome, decided once all of its damage is in (the end of the world step). A dead Bram is a defeat whatever else fell in
@@ -190,7 +203,7 @@ export function resolve(sim) {
     e.flash = f.flash > e.flash ? f.flash : e.flash; trauma(sim, f.trauma);
     let st = f.stop, killed = false;
     if (e.hp <= 0 && sim.C[e.kind].fuse) e.hp = 1; // the Intern: lethal damage only lights his fuse
-    if (e.hp <= 0 && e.kind !== 'dummy') { const ks = killEnemy(sim, h.e, h.dir, h.hand); if (ks > st) st = ks; killed = ks > 0; }
+    if (e.hp <= 0 && e.kind !== 'dummy') { const ks = killEnemy(sim, h.e, h.dir, h.hand); if (ks > st) st = ks; killed = ks > 0; if (!h.hand) { const ts = thrown(sim, e, h.feel, h.dir); if (ts > st) st = ts; killed = true; } }
     else if (!e.fixed && e.state !== 'vault') setKnock(e, h.dir, h.knock >= 0 ? h.knock : f.knock, h.knock >= 0 ? h.knockT : f.knockT);
     if (h.src === 'shove' && h.knock >= 0 && e.shoveWall === 2) e.shoveWall = 1; // round 4 fix: the shove's push is now running (before, shoveWall was cleared on the tick it was set, so the wall bonus never came)
     if (e.state !== 'die') react(sim, h.e, h, dmg); // the new kinds: hurt, the shove turning the Bulwark, the Intern knocked mid-whistle

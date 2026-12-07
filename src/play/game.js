@@ -60,10 +60,12 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     else { const moving = p.vx * p.vx + p.vy * p.vy > 0.04, name = moving ? 'run' : 'idle'; if (h.clip !== name) idleT = 0; idleT++; clip = name; t = idleT; }
     h.clip = clip; h.cel = celAt(ART.bram.clips[clip], t < 1 ? 1 : t); h.facing = ART.bram.facingOf(aim);
     h.aim = aim; h.kick = kickT < KICK.length && clip !== 'roll' ? KICK[kickT] : 0;
-    // white for three real ticks (the freeze used to hold it for fifteen), then he blinks three ticks on, three off, for as long as he
+    // one real tick flat white, then two in two tones that keep his stripes and his aim (this line held him flat white for three and so
+    // overrode the fx's own 1 + 2: the "fused with the blow that hit him" of two blind reads was never mended on screen), then he blinks
+    // three ticks on, three off, for as long as he
     // cannot be hurt. The blink is a lift of 0.6, which keeps his colours and his pose: at 0.85 it is the white of a hit, and a blind
     // read saw him "hit ten times in a row" with his aim gone. (At 0.6 on every second tick two reads saw no blink; a third saw it.)
-    h.flash = hurtT < 3 ? 1 : p.immune > 0 && !p.dead && (((sim.tick / 3) | 0) & 1) ? 0.6 : 0;
+    h.flash = hurtT < 1 ? 1 : hurtT < 3 ? 0.9 : p.immune > 0 && !p.dead && (((sim.tick / 3) | 0) & 1) ? 0.6 : 0;
   }
 
   function showFoes() {
@@ -72,7 +74,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
       if (a.on && (!e.alive || a.gen !== e.gen) && LIES[a.kind] && a.clip === 'die') lay(a);
       if (!e.alive) { a.on = false; continue; }
       if (!a.on || a.gen !== e.gen) { a.on = true; a.gen = e.gen; a.kind = e.kind; a.px = e.x; a.py = e.y; a.blob = BLOB[e.kind] || BLOB.surveyor; a.hurtT = 99; a.dissolve = 0; }
-      a.x = e.x + (e.stop > 0 ? ((sim.tick & 1) ? 1 : -1) : 0); a.y = e.y; a.facing = e.kind === 'dummy' ? 0 : e.facing; a.flash = e.flash > 0 ? (fx ? fx.flashTone : 1) : 0; // held by a blow, he shudders a pixel each way (draw only): two outside reads saw a struck enemy stand stiff
+      a.x = e.x + (e.stop > 0 ? ((sim.tick & 1) ? 1 : -1) : 0); a.y = e.y; a.facing = e.kind === 'dummy' ? 0 : e.facing; a.flash = e.flash > 0 ? (fx ? fx.flashTone : 1) : 0; /* the first tick of a blow is the flat white, from the fx (below) */ // held by a blow, he shudders a pixel each way (draw only): two outside reads saw a struck enemy stand stiff
       const clips = ART[e.kind].clips; let clip = E_CLIP[e.state] || 'idle', t = e.anim && e.anim.t > 0 ? e.anim.t : e.t;
       if (LIES[e.kind]) { clip = e.anim.clip; t = e.anim.t; } // the animals: the sim names the clip (hurt and stun are its states), the art has every one
       else if (e.kind === 'dummy') { clip = a.hurtT < 15 ? (a.big ? 'blast' : 'hit') : 'idle'; t = a.hurtT < 15 ? a.hurtT + 1 : sim.tick; }
@@ -135,6 +137,11 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
       S.shake.trauma = 0; S.shake.kickX = O.shake.x; S.shake.kickY = O.shake.y; S.lights = O.lights; S.post = O.post; S.bloomRing = O.bloomRing;
       if (O.flashBram > hero.flash) hero.flash = O.flashBram;
       for (let i = 0; i < foe.length; i++) if (foe[i].on && O.flash[i] > foe[i].flash) foe[i].flash = O.flash[i];
+      // inside a blast's white mass a body it killed is cut out dark, above the fire (white on the white mass it was no shape at all, and
+      // three blind strips could not say who had died), and Bram is for the two ticks of the core, with his scarf and his stripes. Only
+      // the dying: when every struck body in the mass went dark, a reader could not tell the one that died from the one that was hurt
+      if (O.inkBram) hero.flash = -1;
+      for (let i = 0; i < foe.length; i++) if (foe[i].on && O.ink[i] && foe[i].flash > 0.7 && sim.enemies[i].state === 'die') foe[i].flash = -1;
       if (p.hp <= 2 && !p.dead) { const low = 5 + (3 - p.hp) * 3; if (O.post.vignette < low) O.post.vignette = low; } // one or two hips left: the edges close in
     } else { S.shake.trauma = sim.fx.trauma; S.post.vignette = p.hp <= 2 && !p.dead ? 5 + (3 - p.hp) * 3 : 0; }
     if (audio) audio.consume(sim);

@@ -10,7 +10,9 @@ export default {
     slug: { stop: 0, trauma: 0.05, knock: 10, knockT: 5, flash: 2 }, // knock 4 -> 10: a ball struck back lands like it
     detonation: { stop: 3, trauma: 0.3, knock: 14, knockT: 6, flash: 4 },
     parry: { stop: 4, trauma: 0.22, knock: 0, knockT: 0, flash: 3, world: 1 },
-    kill: { stop: 5, trauma: 0.28, knock: 28, knockT: 8, flash: 4 }, // kill by Bram's own hand. knock 20 over 6 -> 28 over 8: the body is thrown
+    // kill by Bram's own hand. knock 20 over 6 -> 28 over 8: the body is thrown. A kill by anything else throws it too: out of the blast that
+    // killed it (blastKnock over blastKnockT, after a hold of farStop ticks) or along the shot (shotKnock over shotKnockT)
+    kill: { stop: 5, trauma: 0.28, knock: 28, knockT: 8, flash: 4, farStop: 3, blastKnock: 44, blastKnockT: 14, shotKnock: 18, shotKnockT: 8 },
   },
   stopGap: 4, // a new stop may begin at most every this many ticks, per entity
   always: ['block', 'kill', 'parry'], // stops the gap never swallows (P3, combat.md "Frame contracts"): a blocked swing, a killing blow (on the body and on Bram), a parry (on Bram and the shot)

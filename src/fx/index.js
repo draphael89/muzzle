@@ -26,6 +26,8 @@ import { Kill } from './kill.js'; // r5-boom
 
 export const CAP = { sparks: 192, embers: 128, bits: 256, puffs: 128, stars: 32, rings: 16, blasts: 24, decals: 16, muzzles: 6, kicks: 8, lights: 24, cand: 96, particles: 1536, trail: 12, tails: 96 };
 /** ticks of white flash per hit feel (combat.md feel table) */
+/** px from an enemy's feet to the middle of its body: the point asked whether it stands in a blast's mass */
+const INK_UP = { surveyor: 20, bulwark: 15, bailiff: 16, intern: 12, dummy: 14 };
 const FLASH_T = { light: 3, third: 4, shove: 5, pellet: 2, burn: 2, blast: 2, detonation: 4, parry: 3, kill: 4, slug: 4, test: 2 };
 /** px from an enemy's feet to the top of its head, until the foes art exports a socket (NOT WIRED) */
 const HEAD = { surveyor: 42, dummy: 30, pitcher: 26 };
@@ -63,8 +65,12 @@ function cellHash(i) { let h = Math.imul(i ^ 0x5bd1e995, 2654435761); h ^= h >>>
 class Fx {
   constructor(seed, fault) {
     this.seed = seed; this.fault = fault; this.rng = new Rng(seed, 'fx-vis');
-    /** a struck enemy's white: 1 = one flat shape, 0.9 = two tones (lit and shadow clusters kept, so the pose is still seen) */
-    this.flashTone = 1;
+    /**
+     * a struck enemy's white after its first tick: 0.9 = two tones (lit and shadow clusters kept, so the pose is still seen), 1 = one flat
+     * shape throughout (the look before; tools/clip.mjs --flash 1). The first tick of a blow is always the flat shape; a burn never is. A
+     * fresh reader called the flat white held for 2 to 5 ticks "missing sprites or a debug fill", three times in four frames
+     */
+    this.flashTone = 0.9;
     this.sparks = new Pool(CAP.sparks, 'x y z vx vy vz g drag big');
     this.embers = new Pool(CAP.embers, 'x y z vx vz');
     this.bits = new Pool(CAP.bits, 'kind x y z vx vy vz g drag ph spin rest flip');
@@ -87,7 +93,7 @@ class Fx {
     this.cPow = new Float32Array(C); this.cFl = new Float32Array(C); this.cStep = new Uint8Array(C); this.cKind = new Array(C).fill('fire'); this.cRamp = new Array(C).fill('flame'); this.cUsed = new Uint8Array(C);
     this.lightRec = Array.from({ length: CAP.lights }, () => ({ kind: 'fire', x: 0, y: 0, z: 0, r: 0, color: ['flame', 5], power: 0, flicker: 0, shadow: false }));
     this.out = {
-      lights: [], post: { vignette: 0, hurt: 0, flash: 0, danger: 0, freezeTint: 0 }, shake: { x: 0, y: 0 }, bloomRing: null, flash: new Float32Array(0), flashBram: 0,
+      lights: [], post: { vignette: 0, hurt: 0, flash: 0, danger: 0, freezeTint: 0 }, shake: { x: 0, y: 0 }, bloomRing: null, flash: new Float32Array(0), flashBram: 0, ink: new Uint8Array(0), inkBram: 0,
       particles: { n: 0, cap: CAP.particles, x: new Float32Array(CAP.particles), y: new Float32Array(CAP.particles), z: new Float32Array(CAP.particles), size: new Float32Array(CAP.particles), ramp: new Uint8Array(CAP.particles), step: new Uint8Array(CAP.particles), em: new Uint8Array(CAP.particles) },
     };
     this.ring = { x: 0, y: 0, r: 0 }; this.cr = new Int32Array(4);
@@ -103,7 +109,8 @@ class Fx {
     this.wt = 0; this.lastWS = -1; this.hurtT = 0; this.flashT = 0; this.flashL = 1; this.flashV = 0; this.flashB = 0; this.bloomT = -1; this.bloomX = 0; this.bloomY = 0;
     this.out.lights.length = 0; this.out.bloomRing = null; this.out.shake.x = this.out.shake.y = 0; this.out.flashBram = 0; this.out.particles.n = 0;
     const P = this.out.post; P.vignette = P.hurt = P.flash = P.danger = P.freezeTint = 0;
-    if (this.ne) { this.eFlash.fill(0); this.tellOn.fill(0); this.stunT.fill(0); this.numT.fill(-1); this.lockT.fill(0); this.pipT.fill(0); this.out.flash.fill(0); }
+    if (this.ne) { this.eFlash.fill(0); this.tellOn.fill(0); this.stunT.fill(0); this.numT.fill(-1); this.lockT.fill(0); this.pipT.fill(0); this.out.flash.fill(0); this.out.ink.fill(0); this.eNew.fill(0); }
+    this.out.inkBram = 0;
     if (this.ns) this.trId.fill(-1);
     this.burnN = 0; this.clusterN = 0; this.prevN = 0;
     this.bodyN = 0;
@@ -116,6 +123,7 @@ class Fx {
     if (ne !== this.ne) {
       this.ne = ne; this.eFlash = new Float32Array(ne); this.tellOn = new Uint8Array(ne); this.tellStart = new Float64Array(ne); this.tellLock = new Float64Array(ne); this.tellDir = new Float32Array(ne);
       this.lockT = new Float32Array(ne); this.stunT = new Float32Array(ne); this.numT = new Float32Array(ne).fill(-1); this.numV = new Float32Array(ne); this.pipT = new Float32Array(ne); this.out.flash = new Float32Array(ne);
+      this.out.ink = new Uint8Array(ne); this.eNew = new Uint8Array(ne);
     }
     const ns = sim.shots ? sim.shots.length : 0, T = CAP.trail;
     if (ns !== this.ns) { this.ns = ns; this.trId = new Float64Array(ns).fill(-1); this.trN = new Uint8Array(ns); this.trH = new Uint8Array(ns); this.trX = new Float32Array(ns * T); this.trY = new Float32Array(ns * T); this.mzId = new Float64Array(ns).fill(-1); this.mzX = new Float32Array(ns); this.mzY = new Float32Array(ns); this.mzT = new Float64Array(ns); }
@@ -233,7 +241,7 @@ class Fx {
       case 'enemy_lock': if (e.id >= 0 && e.id < this.ne) { this.lockT[e.id] = 2; this.tellDir[e.id] = d; } break;
       case 'enemy_fire': if (e.id >= 0 && e.id < this.ne) this.tellOn[e.id] = 0; if (this.ranks.fire(e, sim)) break; /* r5-ranks: a Bailiff's pistol is drawn by ranks.js */ this.star(SK.LENS, x, y); this.puffAt(PK.S, 1, x + dcos(d) * 6, y + dsin(d) * 5, dcos(d) * 0.3, 0, 1); break;
       case 'enemy_state': if (e.id >= 0 && e.id < this.ne && e.k !== 'aim') this.tellOn[e.id] = 0; break;
-      case 'enemy_hurt': if (e.id >= 0 && e.id < this.ne) { const f = FLASH_T[e.k] || 2; if (f > this.eFlash[e.id]) this.eFlash[e.id] = f; } break;
+      case 'enemy_hurt': if (e.id >= 0 && e.id < this.ne) { const f = FLASH_T[e.k] || 2; if (f > this.eFlash[e.id]) this.eFlash[e.id] = f; if (e.k !== 'burn') this.eNew[e.id] = 1; } break;
       case 'enemy_stun': if (e.id >= 0 && e.id < this.ne) this.stunT[e.id] = e.n; break;
       case 'enemy_die': {
         if (e.id >= 0 && e.id < this.ne) { this.tellOn[e.id] = 0; this.stunT[e.id] = 0; }
@@ -338,7 +346,11 @@ class Fx {
     O.shake.x = Math.max(-6, Math.min(6, Math.round(sx))); O.shake.y = Math.max(-6, Math.min(6, Math.round(sy)));
     if (this.hurtT > 0) this.hurtT--; if (this.flashT > 0) this.flashT--;
     const h = this.hurtT > 16 ? 1 : this.hurtT / 16; O.post.hurt = h; O.post.vignette = Math.round(h * 18 * 100) / 100; O.post.flash = this.flashT > 0 ? this.flashV * (this.flashT / this.flashL) : 0;
-    for (let i = 0; i < this.ne; i++) { const f = this.eFlash[i]; O.flash[i] = f <= 0 ? 0 : f > 1 ? this.flashTone : 0.6; }
+    for (let i = 0; i < this.ne; i++) { const f = this.eFlash[i]; O.flash[i] = f <= 0 ? 0 : this.eNew[i] ? 1 : f > 1 ? this.flashTone : 0.6; this.eNew[i] = 0; }
+    /* who stands in a blast's white mass (its first five ticks): the glue cuts a struck body there out dark, and Bram for the two core ticks */
+    { const E = sim && sim.enemies, p = sim && sim.player; O.inkBram = p && !p.dead && this.boom.covers(p.x, p.y - 12, 1) ? 1 : 0;
+      for (let i = 0; i < this.ne; i++) { const e = E ? E[i] : null; O.ink[i] = e && e.alive && this.boom.covers(e.x, e.y - (INK_UP[e.kind] || 14), 4) ? 1 : 0; }
+      if (this.fault === 'noink') { O.inkBram = 0; O.ink.fill(0); } }
     /* a hit on Bram: one tick flat white, then two in two tones that keep his stripes and his aim (three flat white ticks fused him with the pale blow that hit him: both blind reads) */
     O.flashBram = this.flashB > 2 ? 1 : this.flashB > 0 ? 0.9 : 0; if (this.flashB > 0) this.flashB--; // real ticks, not world steps: the freeze used to hold him white for 15
     if (this.shatT >= 0) { if (this.shatNew) this.shatNew = 0; else if (++this.shatT > 8) this.shatT = -1; }

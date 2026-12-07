@@ -85,7 +85,8 @@ void main(){
   int st=s.g>>4, cls=s.g&15, ramp=s.r; float em=float(s.b);
   if((vFlags&1)!=0) cls=C_ACTOR;
   if(vD.x>0.){ if(vD.x<254.5) ramp=int(vD.x); st=int(floor(mix(float(st),vD.y,vD.z)+.5)); } /* tint ramp 255 = the sprite keeps its own ramps and only its steps move */
-  if(vC.z>.99){ ramp=R_FLASH; st=S_FLASH; em=255.; cls=C_ACTOR; } // a full flash is one flat shape
+  if(vC.z<-.5){ st=vObj!=O_HERO?S_INK:ramp==R_SCARF?S_INK2:(ramp==R_FLASH&&st>=4)?S_INK3:S_INK; ramp=R_FLASH; em=255.; cls=C_ACTOR; } // the cut-out: one flat dark shape (common.js inked)
+  else if(vC.z>.99){ ramp=R_FLASH; st=S_FLASH; em=255.; cls=C_ACTOR; } // a full flash is one flat shape
   else if(vC.z>${FLASH_TWO}){ st=st>=LIT[ramp&63]?S_FLASH:S_FLASH2; ramp=R_FLASH; em=255.; cls=C_ACTOR; } // two-tone: lit and shadow clusters, so the pose is seen
   else if(vC.z>0.){ st=int(floor(mix(float(st),7.,vC.z)+.5)); em=max(em,vC.z*200.); }
   o0=vec4(float(ramp),float((st<<4)|cls),em,float(vObj))/255.; vec4 t=texelFetch(uA1,ivec3(vAt+q,vPage),0); t.b=clamp(t.b+vC.x/255.,0.,1.); t.a=1.; o1=t;
