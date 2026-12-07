@@ -2,7 +2,7 @@
 // For each module: every clip, cel and facing 0..7 bakes without throwing; baking twice (fresh module instances) gives identical bytes;
 // for the Bailiff (bailiffGates below): colours <= 16, lone px on the body (the pistols, eyes, nose, brass and whistle are thin detail
 // and left out) under 2.5 % standing and 4 % posed, brass <= a third, nothing above L .78, no gold anywhere, danger only on the whistle
-// in whistle cels 1 and 2 and there in every authored view, fade-into-ground <= 10 %, idle feet still, the hurt's first cel a flash,
+// in whistle cels 1 and 2 and there in every authored view, fade-into-ground <= 10 % (on the three grounds and the shaded oak floor), idle feet still, the hurt's first cel a flash,
 // the death's last cel lower and flatter than he stood, and the vault's apex off the ground with its shadow on the ground and smaller.
 // for the Surveyor: colours <= 16, lone pixels < 2.5 % (thin-bone allowance: up to 4 % on cels where all three legs show),
 // brass <= a third of opaque pixels, danger only in aim cels 2 and 3, nothing above L .78, fade-into-ground <= 10 % on all three grounds
@@ -26,7 +26,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { lint } from '../buf.js';
-import { R, RAMP_LCH } from '../palette.js';
+import { R, RAMP_LCH, rgb, toOklab } from '../palette.js';
 import { flatten, groundLoss } from '../tools/sheet.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -54,13 +54,26 @@ export function colourGates(b, { dangerOk = false, brassMax = 1 / 3, lmax = 0.78
   return { out, px, brass, danger };
 }
 
+/** the shaded oak floor (bark 2 and 3, turf 2): the ground under the oaks. The percentage of a figure that fades into it at 1x, measured as
+ *  groundLoss does (a pixel within OKLab .08 of a shade tone whose neighbours inside the figure are as close too), against all three
+ *  tones at once, since the shade floor is a mix of them. palette.js GROUNDS has no shade ground, so the measure lives here. */
+const SHADE = [['bark', 2], ['bark', 3], ['turf', 2]].map(([r, s]) => toOklab(rgb(r, s)));
+export function shadeLoss(b, near = 0.08) {
+  let px = 0; const col = new Map(), d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  for (let i = 0; i < b.w * b.h; i++) if (b.ramp[i]) { px++; col.set(i, toOklab(rgb(b.ramp[i], b.step[i]))); }
+  const n1 = (i) => col.has(i) && SHADE.some((g) => d(col.get(i), g) < near); let lost = 0;
+  for (const i of col.keys()) { if (!n1(i)) continue; const x = i % b.w, y = (i / b.w) | 0;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => !b.at(x + dx, y + dy) || n1((y + dy) * b.w + x + dx))) lost++; }
+  return +((100 * lost) / (px || 1)).toFixed(1);
+}
+
 /** the Bailiff's gates over a module (or a module with a planted fault); returns { fails, stats } */
 export function bailiffGates(M) {
-  const fails = [], st = { cols: 0, orphanStand: 0, orphanPosed: 0, brass: 0, loss: 0, lossAt: '' }, danger = new Set();
+  const fails = [], st = { cols: 0, orphanStand: 0, orphanPosed: 0, brass: 0, loss: 0, lossAt: '', shade: 0, shadeAt: '' }, danger = new Set();
   const THIN = new Set([16, 30, 31, 32, 34]); // gun, eye, nose, brass, whistle (bailiff/kit.js P)
   const bodyOrphan = (b) => { let n = 0, px = 0; const W = b.w; for (let i = 0; i < b.ramp.length; i++) { if (!b.ramp[i]) continue; px++; if (THIN.has(b.part[i])) continue; const k = b.ramp[i] * 8 + b.step[i]; if (![1, -1, W, -W].some((d) => b.ramp[i + d] && b.ramp[i + d] * 8 + b.step[i + d] === k)) n++; } return (100 * n) / (px || 1); };
   for (const [c, v] of Object.entries(M.clips)) for (let i = 0; i < v.cels.length; i++) for (let f = 0; f < 5; f++) {
-    const b = flatten(M.frame(c, i, f)), L = lint(b), g = groundLoss(b), cg = colourGates(b, { dangerOk: c === 'whistle' && i >= 1 });
+    const b = flatten(M.frame(c, i, f)), L = lint(b), g = { ...groundLoss(b), shade: shadeLoss(b) }, cg = colourGates(b, { dangerOk: c === 'whistle' && i >= 1 });
     let gold = 0; for (let j = 0; j < b.ramp.length; j++) if (b.ramp[j] === R.gold) gold++;
     if (gold) cg.out.push(`gold ${gold} px`);
     if (cg.out.length) fails.push(`bailiff ${c}:${i}:${f}: ${cg.out.join(', ')}`);
@@ -70,7 +83,8 @@ export function bailiffGates(M) {
     if (standing) st.orphanStand = Math.max(st.orphanStand, o); else if (c !== 'die') st.orphanPosed = Math.max(st.orphanPosed, o);
     if (standing && o >= 2.5) fails.push(`bailiff ${c}:${i}:${f}: body lone px ${o.toFixed(2)} %`);
     if (!standing && c !== 'die' && o >= 4) fails.push(`bailiff ${c}:${i}:${f}: body lone px ${o.toFixed(2)} %`);
-    const lmax = Math.max(g.floor, g.dark, g.light); if (lmax > st.loss) { st.loss = lmax; st.lossAt = `${c}:${i}:${f}`; }
+    const lmax = Math.max(g.floor, g.dark, g.light, g.shade); if (lmax > st.loss) { st.loss = lmax; st.lossAt = `${c}:${i}:${f}`; }
+    if (g.shade > st.shade) { st.shade = g.shade; st.shadeAt = `${c}:${i}:${f}`; }
     if (lmax > 10) fails.push(`bailiff ${c}:${i}:${f}: fades ${lmax} % into a ground`);
     st.cols = Math.max(st.cols, L.colours); st.brass = Math.max(st.brass, cg.brass / cg.px);
   }
@@ -149,6 +163,8 @@ export function bailiffGates(M) {
   trips(wrap(paint((b, c, i) => { if (c === 'die' && i === 5) for (let j = 0; j < b.ramp.length; j++) if (Math.abs((j % b.w) - b.ox) > 10) b.ramp[j] = 0; })), 'a death that lies short');
   trips(wrap(paint((b, c, i) => { if (c === 'die' && i === 5) for (let j = 0; j < b.ramp.length; j++) if (b.part[j] === 16 || b.part[j] === 32) b.ramp[j] = 0; })), 'a death with no pistol or badge');
   trips(wrap((c, i, f) => B.frame(c, i, f === 3 ? 4 : f)), 'NE drawn as N');
+  // the coat and legs as they were before the hound-rat pass (indigo 1/3/5, hide 1/3): they sank into the oak shade, so the shade gate must trip
+  trips(wrap(paint((b, c) => { if (c === 'idle') for (let j = 0; j < b.ramp.length; j++) { if (b.ramp[j] === R.indigo) b.step[j] -= 2; else if (b.ramp[j] === R.hide) b.step[j] = Math.max(1, b.step[j] - 1); } })), 'coat stepped back into the oak shade');
   trips(wrap(paint((b, c) => { if (c === 'idle') for (let j = 0; j < b.ramp.length; j++) if (b.part[j] === 16) b.ramp[j] = 0; })), 'pistols with no barrel');
   { // the hold table is checked at load: doctor one hold in the shared clip table and a fresh load must throw
     const { CLIPS } = await import('./bailiff/clips.js'), keep = CLIPS.fire.cels[1].hold; CLIPS.fire.cels[1].hold = 6;
@@ -167,7 +183,7 @@ for (const [name, rel] of Object.entries(MODS)) {
   if (name === 'bailiff') {
     const { fails, st, danger } = bailiffGates(M); for (const m of fails) fail(m);
     console.log(`bailiff: worst colours ${st.cols}; body lone px: standing ${st.orphanStand.toFixed(2)} %, posed ${st.orphanPosed.toFixed(2)} %; brass ${(100 * st.brass).toFixed(1)} %;`
-      + ` fade-into-ground worst ${st.loss} % (${st.lossAt}); danger only in: ${danger.join(' ')}`);
+      + ` fade-into-ground worst ${st.loss} % (${st.lossAt}), oak shade worst ${st.shade} % (${st.shadeAt}); danger only in: ${danger.join(' ')}`);
     continue;
   }
   if (name === 'bulwark') { bulwarkGates(M); continue; }

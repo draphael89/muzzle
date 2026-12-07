@@ -10,21 +10,24 @@ export const K = makeKit({
   tones: {
     // fawn fur: lit crown and muzzle bridge, the body of the fur, its shade (L .66 / .52 / .37)
     F: ['fawn', 6, 'u'], f: ['fawn', 4, 'f'], t: ['fawn', 2, 'r'],
-    // hide: the ears (lit L .34, shade L .23: the dark frame round the face), the eyes and nose and the pistol grips (the ear shade's
-    // dark). e and n are the same dark with their own glyphs so clean-up never eats them
-    H: ['hide', 3, 'f'], h: ['hide', 1, 'r'], e: ['hide', 1, 'f'], n: ['hide', 1, 'f'],
-    // the indigo coat: lit shoulder and lapel, cloth, skirt shade and folds (L .46 / .33 / .22: kept below the fawn head so the head is the one light mass). Blue-violet: far from danger's magenta
-    // (so the whistle stays loud on him) and from the Surveyor's teal
-    C: ['indigo', 5, 'u'], c: ['indigo', 3, 'f'], p: ['indigo', 1, 'r'],
+    // hide: the ears and legs (lit L .40, shade L .28: the dark frame round the face), the eyes and nose and the pistol grips (the ear
+    // shade's dark). e and n are the same dark with their own glyphs so clean-up never eats them. Re-stepped from L .34 / .23 (hound-rat
+    // pass): at .34 the legs and ears were most of what faded into the shaded oak floor (bark 2-3, turf 2). The shade (.28) is under the
+    // enemy floor of .30, kept to edges, the far ear and the far leg; check.mjs gates the shade ground.
+    H: ['hide', 4, 'f'], h: ['hide', 2, 'r'], e: ['hide', 2, 'f'], n: ['hide', 2, 'f'],
+    // the indigo coat: lit shoulder and lapel, cloth, skirt shade and folds (L .61 / .46 / .33; was .46 / .33 / .22, which sank into oak
+    // shade). The body of the coat (.46) stays under the fawn head (.52-.66); only the lit shoulders reach .61. Blue-violet: far from
+    // danger's magenta (so the whistle stays loud on him) and from the Surveyor's teal
+    C: ['indigo', 7, 'u'], c: ['indigo', 5, 'f'], p: ['indigo', 3, 'r'],
     // iron: the stand-up collar, the cuffs and the belt (L .27 / .22), always laid on cloth 4 or lit 6, never on the coat's shade
     J: ['iron', 2, 'f'], j: ['iron', 1, 'r'],
     // paper: the armband (L .70), the light patch on the sleeve; its badge is brass
     A: ['paper', 5, 'u'],
     // brass: the badge and the whistle (W, w: their own glyphs so the whistle can go hot)
     B: ['brass', 5, 'u'], b: ['brass', 3, 'f'], W: ['brass', 5, 'u'], w: ['brass', 3, 'f'],
-    // the pistols' barrels and flared muzzles: brass, lit top and dark under (L .58 / .36: the dark row is what reads on straw), their own glyphs so they carry the gun part.
+    // the pistols' barrels and flared muzzles: brass, lit top and dark under (L .58 / .43: the dark row is what reads on straw; .36 faded into oak shade), their own glyphs so they carry the gun part.
     // Brass is fawn's twin in colour, so a barrel never lies on fur: a dark lock (h) sits between the paw and the barrel
-    G: ['brass', 5, 'u'], g: ['brass', 2, 'r'],
+    G: ['brass', 5, 'u'], g: ['brass', 3, 'r'],
     // the hot whistle (the tell), reached only by swap: one tone, a block of 3x3 or more
     X: ['danger', 4, 'f'],
     // the hurt's flash, reached only by the flash pass: the fur to a pale paper, the coat to its top step. Both stay under L .78
