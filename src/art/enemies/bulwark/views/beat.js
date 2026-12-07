@@ -16,9 +16,11 @@
 // to the ground. 1 the heave: the shield up to his chest, arms bent under it, the body rising. 2 held high in front of him, ready to
 // drive its foot into the ground: he rears up on long legs behind it, the plate tipped back so its whole length shows (FACE_UP), its
 // foot far off the ground over his trotters, his elbows out past its edges, his hands behind it; from the front only iron, the
-// trotters under it and the ears and helmet over it; in profile it is up ahead of his snout, its top tipped toward the blow
-// (EDGE_UP); from behind it is beyond his head, its back and straps over his ears. The rim burns. 3 held at the top 2 px higher, the
-// ears flat, the helmet thrown back a pixel late, the rim burning. From the front the plate covers more than half of him (check.mjs).
+// trotters under it and the ears and helmet over it; in profile it is ahead of his face and chest, drawn over his snout, its top
+// tipped toward the blow (EDGE_UP); from behind it is beyond him, its back and straps over his head, his head overlapping its foot.
+// The rim burns. 3 held at the top: he rears up higher on his toes (3 px from the front, 1 in profile and from behind), the plate 2
+// higher, the ears flat, the helmet thrown back a pixel late, the rim burning. From the front the plate covers more than half of him
+// (check.mjs).
 //
 // SLAM, three cels (2, 4, 8). 0 the shield comes down edge first, tilted towards the blow, the body thrown forward and down. 1 the
 // impact: the shield's foot buried in front of him, the body crouched lowest behind it, the helmet bouncing up off the head. 2 held low

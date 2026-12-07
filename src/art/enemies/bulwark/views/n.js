@@ -1,5 +1,5 @@
-// The Bulwark facing N (away): no shield face. His back, the crest, the sash across it, the tail; the shield's rim and its corner past
-// his left shoulder (screen left). Forward is UP the screen: a stepping trotter lands higher, thrown back is down the screen.
+// The Bulwark facing N (away): no shield face. His back, the crest, the sash across it, the tail; the shield carried square ahead of
+// him, its rim and top corners over his shoulders, his elbows out. Forward is UP the screen: a stepping trotter lands higher, thrown back is down the screen.
 import { at, step, IDLE, WALK, legAt } from './beat.js';
 import { HEAD } from '../maps.js';
 
@@ -79,7 +79,7 @@ export const rest = [
 
 export const hurt = [
   // the flash: thrown 2 back, toward the camera
-  at(STAND, { body: [0, 2], head: [0, 1], sh: [0, 1] }),
+  at(STAND, { body: [0, 2], head: [0, 1], sh: [CARRY[0], CARRY[1] + 1], arms: hold(2) }),
   // knocked back a step: the body sagging back toward us, the shield left ahead and tipped, his right trotter up, the helmet crooked
   at(STAND, { body: [1, 3], head: [1, 2], lv: 'askew', helm: [1, 0], sh: [1, -2], st: BACK({ shear: [6, -1] }), legs: [L0, { ...step(R0, 0, -2), far: true }] }),
 ];
@@ -94,7 +94,7 @@ export const stun = [
 
 export const die = [
   // struck: rocked back toward us, the shield arm loosening
-  at(STAND, { body: [0, 2], head: [0, 2], sh: [-1, 1], st: BACK({ shear: [9, -1] }) }),
+  at(STAND, { body: [0, 2], head: [0, 2], sh: [CARRY[0] - 1, CARRY[1] + 1], st: BACK({ shear: [9, -1] }), arms: hold(2) }),
   // staggering: a step back (his right trotter down the screen), the head thrown back, the plate slipping off his arm to his right
   at(STAND, { body: [-1, 2], head: [-1, 1], helm: [1, -1], sh: [16, 6], st: BACK({ shear: [4, 1] }), z: { shieldBack: 9 },
     legs: [L0, { ...step(R0, 0, 2) }], arms: [arm([-11, -20], [-16, -21], [-19, -18]), arm([9, -20], [13, -16], [14, -12])] }),

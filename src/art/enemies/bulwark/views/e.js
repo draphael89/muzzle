@@ -1,4 +1,5 @@
-// The Bulwark facing E (profile): the whole boar behind a shield seen edge-on, a thin bar held out in front with its rivet heads proud.
+// The Bulwark facing E (profile): the whole boar behind a shield seen edge-on, a thin bar held out ahead of his snout (drawn over it)
+// with its rivet heads proud.
 // The near (right) arm reaches out and grips the bar; the far arm is through the straps behind it. Forward is +x.
 import { at, step, IDLE, WALK, legAt } from './beat.js';
 import { HEAD, TORSO } from '../maps.js';
