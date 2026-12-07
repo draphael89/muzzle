@@ -179,6 +179,28 @@ Counts in the concept are ceilings. Nothing ships standing in.
   screen veil; a hit on Bram is white for 3 real ticks (the freeze held it for 15), then he blinks while he cannot be
   hurt, and the shot breaks on him; cleaver hits throw more sparks and scrape dust; 16 bodies lie two minutes; flash
   lights and the glow fall off in hard bands (two reads called the smooth halo wrong in kind for pixel art).
+  More of A since (lead): a blow rattles the Surveyor's aim line while he is white (`a2a6d2d`); the cleaver's
+  contact burst sits on the far side of the body with a bar star and 2 px sparks (`8115661`); the hound's shot is
+  drawn from just ahead of his pistol's muzzle for six ticks, then on its aim line (draw only, `c840c0d`); burnt
+  ground is one step darker, so the worst fade into it falls from 34 % (Bram) and 25 % (hound) to 11 % and 10 %
+  (`1e6dc15`; the boar is 16 % on its lighter patches, and in a lit frame the change is small).
+  B, the feel numbers, waits on branch `juice-b` (`de4601f`) until A has been compared: knockback 6/18 -> 10/24,
+  a kill 20 -> 28, a slug 4 -> 10; a hit on Bram freezes 4 ticks (was 7) and shoves him 12 px over 8 ticks. Roster of
+  20 seeds before and after: every fight cleared, nobody dead, unfair or trapped; mixed careful 9.0 -> 9.9 s.
+- 2026-12-06 (night's end): **merged into the pass.** Rat round 2 (`062cfa2`, 13 passes: a cream tin worn low on
+  straps, a hose, a 17 px lying death with the tank in halves) and hound round 2 (`dc6661d`, 15 passes: indigo coat on
+  a new `indigo` ramp, brass pistols 2 px thick, a 3x3 whistle off the coat, ears flung up as flaps, NE its own view,
+  a hound lying on his side). Neither has been read by an outside eye yet. Their own weak spots: the rat reads as
+  "rat with a pack" from the front and the tin is as wide as he is from behind; the hound's pistols are faint on
+  straw, his vault ears lean towards horns from the front. Effects for the ranks (`dc80b23`, 10 passes, new
+  `src/fx/ranks.js` and `cels-ranks.js`): the boar's slam has a dashed ground sector for its whole wind-up, a pale
+  flash, clods and a crack that stays; the shield a spang; the rat's oil blots, steam and a tank that bursts into
+  drops and shards; the hound's whistle rings, pistol stars and a vault kick; the effects check now fails if a sim
+  event is neither drawn nor listed with a reason (52 emitted, 36 drawn, 16 listed). Its weak spots: the slam's flash
+  is speckled over burning straw, the tank's pieces are hard to find in a busy fight, the crack hides under smoke, the
+  vault was checked only on the sheet. The merge had left the Surveyor's fire puff inside a line comment: repaired.
+  **Ruling: the Bailiff does not vault the Hollow's hedges.** The vault is for a fight room's low props; the Hollow
+  is the safe yard.
 
 ## Contracts added at the browser integration (lead)
 
@@ -212,10 +234,9 @@ Counts in the concept are ceilings. Nothing ships standing in.
 - Effects: the smoke and the scorch are computed blobs (a density field against noise) where FARSICK's are typed cels;
   three rounds of tuning swung between stones and white cotton. Round 4 retypes them. The blast's first tick still
   reads as a sticker star; a blast costs 0.14-0.35 ms; the blast's light whitens Bram for 2-4 ticks.
-- The animal enemies are in the room and fight by their rules. Their effects and sounds are being made in the juice
-  pass (before it, the slam, the shield, the oil, the tank's blast, the whistles and the vault drew and sounded
-  nothing). The hound and the rat scored 38 and 48 blind; round 2 of both is out. The boar's shield notice is noise
-  and his NE view is close to N. The sim worker's balance notes are not applied (Bulwark 140 -> 240 hp, Bailiff
+- The animal enemies are in the room and fight by their rules, and their blows and warnings are drawn; their sounds
+  are still being made. The hound and the rat scored 38 and 48 blind; round 2 of both is merged and has not been read
+  from outside. The boar's shield notice is noise and his NE view is close to N. The sim worker's balance notes are not applied (Bulwark 140 -> 240 hp, Bailiff
   band 110-140, Bailiff stun 16 -> 48).
 - Audio has been checked by rule and never heard by anyone.
 - Perf figures were taken on a loaded machine and are void; the per-tick allocation budgets are not met.
