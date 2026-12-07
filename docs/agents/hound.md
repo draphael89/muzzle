@@ -66,3 +66,53 @@ so the names swap and each still names the paw it sits in). `whistle`, `head` (t
 the muzzle of the pistol that fires on this cel (left on fire 0-1, right on 2-3, the right one on 4-5), else the right one.
 
 ## Pass log
+
+```
+pass 1  S, E, N standing. Silhouette: S head a bag with the ears glued to its sides; pistols unreadable (a dark grip block and a
+        1 px tip); coat front cluttered with five brass dots; N back yoke a flat horizontal stripe that read as a strap. E reads.
+        Changed: retyped HEAD.S 11 wide with a pale muzzle wedge; ears rooted at the crown corners and hung outside the cheeks;
+        coat front cut to a badge and two buttons; N yoke as a lit wedge narrowing to one fold; E skirt's back starts under the
+        torso's back so the coat's long back line runs on.
+pass 2  Pistols still sticks. Changed: pistols are typed maps per clean angle class (level, 2:1, 1:1, 1:2, down, up, up 1:1, up
+        1:2), each with paw, hammer, grip and a two-row barrel; the west-pointing ones are the east ones mirrored. Arms bent out.
+pass 3  SE and NE drawn as their own views: a turned head with the muzzle to the lower right, the near lapel wide, the far ear's
+        tip only; NE the back of the head. NE's snout on the crown read as a horn: moved down to poke past the cheek.
+pass 4  Beside Bram at 1x on the three grounds (first time). His head is a bold shape; mine small and soft, the coat fussy.
+        Changed: ears broader (half widths up to 2.3), the S lapel a single lit mass, the skirt's right half one dark plane.
+pass 5  All nine clips baked. The hem swing tore the skirt into strips (row bands sheared 3-4 px apart). Changed: a hem may swing
+        2 px at most and never drop (figure.js throws otherwise); anything bigger is a typed `flare` skirt (S, E, N).
+pass 6  Vault apex legs hung straight: the feet were lifted with the body, so no knee showed. Tucked them (soles 13-14 px up, knees
+        out). Whistle cel 1's ears lay flat like a hat brim: angled up. From behind the hot whistle was under the paw: drawn after
+        the arms. S fire's arms hung at the hips like the idle: paws brought in front of the chest, pistols at the camera.
+pass 7  The gates: 17 colours in the whistle (15 + two danger tones) -> one danger tone; the hurt's flash melted 20 % into the
+        sunlit grass (fawn 6 is the grass's value and hue) -> fur flashes to paper 6, coat to plum 7, both under L .78; paws flat
+        two-tone blocks were lone pixels -> one tone.
+pass 8  Beside Bram at 1x again. In greyscale the ears were the coat's value (hide 4 = plum 4 = L .40): no dark mass. Ears to hide
+        3 / 1 (L .34 / .23): a dark frame round the face, as the mask is on Bram. 14 colours at rest, 15 with the hot whistle.
+pass 9  Clip sheets S, E, N and the vault onion: the head path is a clean arch, the shadow stays down and shrinks, the apex
+        silhouette (tucked, arms out, ears up) breaks the stand. Idle, rest and stun read; left as they are.
+```
+
+### Notes for whoever wires him in
+
+- Socket names: `muzzleL` / `muzzleR` are the pistols in his left / right paw. On facings 5-7 the frame is the east side mirrored,
+  so the pistol drawn in a paw's place is the other paw's: the names swap with it. `tip` is the pistol that fires on the cel
+  (left on fire 0-1, right on 2-5). `whistle` is the whistle's pixel (beside his head from behind, where it shows as the tell).
+- Walk: each planted sole travels 6 px back over a 6-cel, 30-tick cycle (two steps), so about 0.4 px a tick keeps the feet still.
+  The spec gives no walk speed; nothing gates foot drift.
+- `hurt` cel 0 is painted as a flash and marked `flash: true`; a renderer that already flashes on hit can drop it.
+- Danger shows only on the whistle in `whistle` cels 1-2 (a swap, never typed). No gold. Brass under 3 %.
+
+### What is still weak (nobody but me has looked at it)
+
+- The pistols are small and read at 1x only when held out level (E, SE, fire); hanging at his hips (S and N idle) they are a grey
+  scratch. The 1:1 maps are single-pixel staircases.
+- SE and NE have no flare skirt of their own: they borrow S's and N's in the vault and the long recoil.
+- The fighting clips are typed per view as whole joints over the standing maps; the coat top and the skirt are the same maps in
+  every cel, so a fold never moves with the body. The coat cannot bend at the waist: the hurt's "folded over" is a head drop.
+- The 12-tick recoil holds are single still cels: the coat and ears move between cels, not inside the hold.
+- Walk: offset tables, not typed poses; the E far leg is dark and thin against the near one.
+- Rest c0 (smoke off the barrel): the paw covers the barrel's mouth; it reads as a paw at the face.
+- The death heap and topple are shared by every view; the wrap's ears are a few pixels and barely read.
+- Beside Bram he reads as the same game and palette, but lankier and softer in value: Bram's dark legs and white head give a
+  stronger three-value read than the plum coat does.

@@ -9,8 +9,8 @@ export const K = makeKit({
   tones: {
     // fawn fur: lit crown and muzzle bridge, the body of the fur, its shade (L .66 / .52 / .37)
     F: ['fawn', 6, 'u'], f: ['fawn', 4, 'f'], t: ['fawn', 2, 'r'],
-    // hide: the ears (lit, shade) and the eyes and nose. e and n are the same dark with their own glyphs so clean-up never eats them
-    H: ['hide', 4, 'f'], h: ['hide', 2, 'r'], e: ['hide', 1, 'f'], n: ['hide', 1, 'f'],
+    // hide: the ears (lit L .34, shade L .23: the dark frame round the face, below the coat's value), the eyes and nose (the ear shade's dark). e and n are the same dark with their own glyphs so clean-up never eats them
+    H: ['hide', 3, 'f'], h: ['hide', 1, 'r'], e: ['hide', 1, 'f'], n: ['hide', 1, 'f'],
     // the plum coat: lit shoulder and lapel, cloth, skirt shade and folds (L .53 / .40 / .28)
     C: ['plum', 6, 'u'], c: ['plum', 4, 'f'], p: ['plum', 2, 'r'],
     // brass: badge, buttons, buckle, the whistle (W, w: its own glyphs so it can go hot)
