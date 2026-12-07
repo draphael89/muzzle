@@ -53,8 +53,9 @@ export const STARS = {
 };
 for (const set of [VALVE, NOZZLE, STARS, GAUGE.side, GAUGE.edge]) for (const [k, q] of Object.entries(set)) checkMap(K, k, q.m);
 
-// The fallen intern (die): whole-body maps, typed, shared by the views that lie him across the screen. Soot patches (S) are typed; the
-// rest of the soot is his own tones taken two steps down (figure.js). The tail is drawn apart, per cel.
+// The fallen intern (die): whole-body maps, typed, shared by the views that lie him across the screen. Round 2: no global soot (round 1's
+// two-steps-down soot turned him into a grey smear); his own fur, the pink ear, snout, feet and tail stay, with two typed soot patches
+// (S). The tail is drawn apart, per cel.
 export const DOWN = {
   // tumbling, curled tight: head tucked, ears out, the apron wrapped round him
   ball: { a: [4, 7], m: [
@@ -72,29 +73,47 @@ export const DOWN = {
     '..pk.pk..',
     '.kfFFFf..',
     'kfAAFFFf.',
-    'kfAaFSFff',
+    'kfAaFFFff',
     'fFAFFFFff',
     '.fFFeFFpf',
     '..fFFfppf',
     '....fpp..',
   ] },
-  // landed: flat on his side, head to the right, the ear up; feet and paws poking out under him
+  // landed: flat on his side, head to the right, the big ear up; feet and paws poking out under him, the eye shut (k)
   flat: { a: [8, 5], m: [
-    '..........fpp....',
-    '...fFFSFFfpPpf...',
-    '.fFFFFFFSFFFFFFk.',
-    'fFFSFFAAAAFFFeFFP',
-    'fffffAAaAAffffffP',
-    '.kkpp.kkk.pp.kkk.',
+    '..........fppf...',
+    '...fFFFFFfpPPpf..',
+    '.fFFFFFFSSFFFFFf.',
+    'fFFFFFAAAAFFFkFFP',
+    'fffffAAaAAfffffPP',
+    '.kpp..kkk..pp.kk.',
   ] },
-  // the same, one ear flopped down: the twitch
+  // the same, the ear flopped down over his eye: the twitch
   flat2: { a: [8, 5], m: [
     '.................',
-    '...fFFSFFfffpp...',
-    '.fFFFFFFSFFFpPpk.',
-    'fFFSFFAAAAFFFeFFP',
-    'fffffAAaAAffffffP',
-    '.kkpp.kkk.pp.kkk.',
+    '...fFFFFFFFFfff..',
+    '.fFFFFFFSSFFpPPpf',
+    'fFFFFFAAAAFFfppFP',
+    'fffffAAaAAfffffPP',
+    '.kpp..kkk..pp.kk.',
   ] },
 };
 for (const [k, q] of Object.entries(DOWN)) checkMap(K, 'down ' + k, q.m);
+// The burst tin: two halves, torn round the band (jagged edge), thrown clear and lying beside him. lid: the top half with the valve stub,
+// on its side; cup: the base, open end up, its dark inside showing. Anchor = the bottom middle.
+export const HALF = {
+  lid: { a: [3, 4], m: [
+    '..bB...',
+    '.gggghq',
+    'ggggghq',
+    'tttttq.',
+    'g.gt.q.',
+  ] },
+  cup: { a: [3, 3], m: [
+    'g.tg.tq',
+    'gooooqq',
+    'gggghhq',
+    '.qqqqq.',
+  ] },
+};
+for (const [k, q] of Object.entries(HALF)) checkMap(K, 'half ' + k, q.m);

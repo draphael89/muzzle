@@ -285,7 +285,7 @@ export const hurt = [
 // stun: sat down with his feet out towards the camera, the tank set down behind him; stars wheel; the valve cap rattles, the liquid rocks.
 export const stun = [0, 1].map((i) => ({
   order: ['tail', 'tank', 'torso', 'apron', 'hose', 'nozzle', 'legF', 'legN', 'armF', 'armN', 'head', 'stars'],
-  head: [0, -8 + i, 'daze'], torso: [0, -2], apron: [0, -9, i ? 'swayL' : 'swayR'], tank: [3, -2], valve: i ? 'open' : 'rest',
+  head: [-1 + 2 * i, -8, 'daze'], torso: [0, -2], apron: [0, -9, i ? 'swayL' : 'swayR'], tank: [3, -2], valve: i ? 'open' : 'rest',
   legs: [L([-2, -3], [-3, -2], [-4, 0], 'sole'), L([2, -3], [3, -2], [3, 0], 'sole', false, true)],
   arms: [{ sh: [-4, -7], el: [-6, -5], paw: [-5, -3], f: 'grip' }, { sh: [4, -7], el: [6, -5], paw: [5, -3], f: 'grip' }],
   nozzle: [-7, -1, 'd'], hose: [[-6, -6], [-8, -4], [-7, -1]], tail: [[2, -3], [6, -2], [10, -2], [13, -3], [14 - i * 2, -5]],
@@ -294,18 +294,18 @@ export const stun = [0, 1].map((i) => ({
 
 // die: thrown back up the screen (away from the camera). 0 in the air, limbs flung; 1 tumbling, curled; 2 a quarter turn on, about to
 // land; 3 lands flat across the screen, lower and flatter than he stood; 4 the ear flops: the twitch, held.
-const NONE = { tank: null, hose: null, nozzle: null, apron: null, legs: [], arms: [], fx: 'soot' };
+const NONE = { tank: null, hose: null, nozzle: null, strings: null, apron: null, legs: [], arms: [] };
 export const die = [
-  { ...NONE, head: [0, -18, 'up'], torso: [0, -12], apron: [0, -19, 'swayL'], order: ['tail', 'legF', 'legN', 'torso', 'apron', 'armF', 'armN', 'head'],
+  { ...NONE, head: [0, -18, 'up'], torso: [0, -12], apron: [0, -19, 'swayL'], bits: [[-11, -22, 'lid'], [10, -19, 'cup']], order: ['tail', 'legF', 'legN', 'torso', 'apron', 'armF', 'armN', 'head', 'bits'],
     legs: [L([-2, -13], [-4, -11], [-5, -9], 'sole'), L([2, -13], [4, -11], [4, -9], 'sole', false, true)],
     arms: [{ sh: [-4, -17], el: [-7, -19], paw: [-8, -21], f: 'grip' }, { sh: [4, -17], el: [7, -19], paw: [8, -21], f: 'grip' }],
     tail: [[1, -12], [5, -12], [8, -14], [9, -17], [8, -20]], shadow: [[-4, -6, 8, 1]], sock: { head: [0, -25], feet: [[-5, -9], [4, -9]] } },
-  { ...NONE, whole: { map: DOWN.ball, at: [0, -15] }, tail: [[-3, -18], [-6, -20], [-9, -19], [-11, -16]], order: ['tail', 'whole'],
-    shadow: [[-3, -9, 7, 1]], sock: { head: [0, -22], feet: [[0, -9]] } },
-  { ...NONE, whole: { map: DOWN.ball2, at: [1, -11] }, tail: [[4, -13], [7, -15], [10, -14], [12, -11]], order: ['tail', 'whole'],
-    shadow: [[-3, -10, 9, 2]], sock: { head: [3, -11], feet: [[1, -18]] } },
-  { ...NONE, whole: { map: DOWN.flat, at: [0, -10], mirror: true }, tail: [[8, -12], [12, -12], [15, -11], [17, -13]], order: ['tail', 'whole'],
-    shadow: [[-8, -10, 18, 1]], sock: { head: [-6, -15], feet: [[3, -10], [-1, -10]] } },
-  { ...NONE, whole: { map: DOWN.flat2, at: [0, -10], mirror: true }, tail: [[8, -12], [12, -11], [15, -11], [17, -11]], order: ['tail', 'whole'],
-    shadow: [[-8, -10, 18, 1]], sock: { head: [-6, -14], feet: [[3, -10], [-1, -10]] } },
+  { ...NONE, whole: { map: DOWN.ball, at: [2, -14] }, bits: [[-9, -13, 'lid'], [9, -11, 'cup']], tail: [[-1, -17], [-4, -19], [-7, -18], [-9, -15]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-2, -1, 8, 1]], sock: { head: [2, -21], feet: [[2, -14]] } },
+  { ...NONE, whole: { map: DOWN.ball2, at: [1, -8] }, bits: [[-10, -6, 'lid', 'm'], [10, -4, 'cup']], tail: [[-2, -11], [-5, -13], [-8, -12], [-10, -9]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-3, -1, 8, 1]], sock: { head: [3, -8], feet: [[1, -15]] } },
+  { ...NONE, whole: { map: DOWN.flat, at: [0, -4], mirror: true }, bits: [[-4, -12, 'lid', 'm'], [8, 1, 'cup']], tail: [[8, -6], [12, -6], [15, -5], [17, -7]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-8, -4, 17, 1], [-7, -11, 6, 1], [5, 2, 7, 1]], sock: { head: [-6, -8], feet: [[-3, -4], [1, -4]] } },
+  { ...NONE, whole: { map: DOWN.flat2, at: [0, -4], mirror: true }, bits: [[-4, -12, 'lid', 'm'], [8, 1, 'cup']], tail: [[8, -6], [12, -6], [15, -5], [17, -5]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-8, -4, 17, 1], [-7, -11, 6, 1], [5, 2, 7, 1]], sock: { head: [-6, -8], feet: [[-3, -4], [1, -4]] } },
 ];

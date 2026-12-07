@@ -136,14 +136,13 @@ import { DOWN } from '../maps.js';
 const L = (hip, knee, ankle, f, far = false) => ({ hip, knee, ankle, f, far });
 const st = STAND;
 
-// idle: 0 stand; 1 he sinks, the tank has not followed; 2 the tank lands late, he looks back over his shoulder at the gauge; 3 back,
-// the tail flicks.
+// idle: 0 stand; 1 he hitches the pack up with a shrug: the tin and its straps jump 2 px; 2 the pack drops back, he looks over his
+// shoulder at the gauge; 3 back, the tail flicks. Every move is 0 or 2+ px.
 export const idle = [0, 1, 2, 3].map((i) => {
-  const b = [0, 1, 0, 0][i], t = [0, 0, 1, 0][i];
+  const t = [0, -2, 0, 0][i];
   return {
-    head: [2, -12 + b, ['rest', 'rest', 'look', 'rest'][i]], torso: [0, -5 + b], tank: [-2, -3 + t], tilt: [0, -1, 1, 0][i], gauge: ['ok', 'ok', 'up', 'up'][i],
-    hose: [[5, -6 + t], [7, -5], [8, -3], [7, -2]],
-    tail: [[-2, -4], [-5, -2], [-9, -1], [-12, 0 - [0, 1, 1, 0][i]], [-14 + [0, 1, 3, -2][i], -2 - [0, 2, 1, 0][i]]],
+    head: [2, -12, ['rest', 'rest', 'look', 'rest'][i]], tank: [-2, -3 + t], gauge: ['ok', 'ok', 'up', 'up'][i],
+    tail: [[-2, -4], [-5, -2], [-9, -1], [-12, 0 - [0, 2, 2, 0][i]], [-14 + [0, 2, 4, -2][i], -2 - [0, 3, 2, 0][i]]],
   };
 });
 
@@ -195,24 +194,24 @@ export const hurt = [
 // stun: sat down facing away, the tank set down behind him: ears, stars, the valve cap rattling, the needle jumping.
 export const stun = [0, 1].map((i) => ({
   order: ['head', 'torso', 'hose', 'tank', 'tail', 'stars'],
-  head: [2, -9 + i], torso: [0, -2], tank: [-2, 2], tilt: i ? 1 : -1, valve: i ? 'open' : 'rest', gauge: i ? 'red' : 'up',
+  head: [1 + 2 * i, -9], torso: [0, -2], tank: [-2, 2], tilt: i ? 1 : -1, valve: i ? 'open' : 'rest', gauge: i ? 'red' : 'up',
   hose: [[5, -1], [7, 0], [6, 2]], tail: [[-3, 0], [-6, 2], [-10, 2], [-13, 1], [-15 + i * 2, -1]],
   stars: [2, -21, i ? 'b' : 'a'], shadow: [[-8, -1, 14, 3]],
 }));
 
 // die: thrown back down and to the left. 0 in the air; 1 tumbling; 2 a quarter turn on; 3 lands flat; 4 the ear flops, held.
-const NONE = { tank: null, hose: null, nozzle: null, legs: [], arms: [], fx: 'soot' };
+const NONE = { tank: null, hose: null, nozzle: null, strings: null, legs: [], arms: [] };
 export const die = [
-  { ...NONE, head: [-2, -11, 'cover'], torso: [-2, -5], order: ['head', 'torso', 'armF', 'armN', 'legF', 'legN', 'tail'],
+  { ...NONE, head: [-2, -11, 'cover'], torso: [-2, -5], bits: [[-12, -15, 'lid'], [8, -16, 'cup']], order: ['head', 'torso', 'armF', 'armN', 'legF', 'legN', 'tail', 'bits'],
     legs: [L([-4, -6], [-6, -4], [-7, -2], 'heel', true), L([0, -6], [2, -4], [2, -2], 'heel')],
     arms: [{ far: true, sh: [-5, -10], el: [-8, -12], paw: [-9, -14], f: 'grip' }, { sh: [2, -10], el: [5, -12], paw: [6, -14], f: 'grip' }],
     tail: [[-2, -4], [-4, -1], [-7, 0], [-10, -1], [-11, -4]], shadow: [[-6, 3, 8, 1]], sock: { head: [-2, -19], feet: [[-7, -2], [2, -2]] } },
-  { ...NONE, whole: { map: DOWN.ball, at: [-5, 0], mirror: true }, tail: [[-2, -3], [1, -5], [4, -4], [6, -1]], order: ['whole', 'tail'],
-    shadow: [[-8, 5, 7, 1]], sock: { head: [-5, -7], feet: [[-5, 5]] } },
-  { ...NONE, whole: { map: DOWN.ball2, at: [-8, 5], mirror: true }, tail: [[-11, 3], [-14, 1], [-17, 2], [-19, 5]], order: ['whole', 'tail'],
-    shadow: [[-12, 6, 9, 2]], sock: { head: [-10, 5], feet: [[-8, -2]] } },
-  { ...NONE, whole: { map: DOWN.flat, at: [-8, 7] }, tail: [[-15, 5], [-19, 5], [-22, 6], [-24, 4]], order: ['tail', 'whole'],
-    shadow: [[-16, 7, 18, 1]], sock: { head: [-2, 2], feet: [[-11, 7], [-7, 7]] } },
-  { ...NONE, whole: { map: DOWN.flat2, at: [-8, 7] }, tail: [[-15, 5], [-19, 6], [-22, 6], [-24, 6]], order: ['tail', 'whole'],
-    shadow: [[-16, 7, 18, 1]], sock: { head: [-2, 3], feet: [[-11, 7], [-7, 7]] } },
+  { ...NONE, whole: { map: DOWN.ball, at: [-4, -3], mirror: true }, bits: [[-10, -6, 'lid'], [7, -4, 'cup']], tail: [[-1, -6], [2, -8], [5, -7], [7, -4]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-8, -1, 8, 1]], sock: { head: [-4, -10], feet: [[-4, -3]] } },
+  { ...NONE, whole: { map: DOWN.ball2, at: [-5, 1], mirror: true }, bits: [[-11, 0, 'lid', 'm'], [8, 2, 'cup']], tail: [[-2, -2], [1, -4], [4, -3], [6, 0]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-9, 1, 8, 1]], sock: { head: [-3, 1], feet: [[-5, -6]] } },
+  { ...NONE, whole: { map: DOWN.flat, at: [-3, 2] }, bits: [[-4, -6, 'lid', 'm'], [9, 3, 'cup']], tail: [[-11, 0], [-15, 0], [-18, 1], [-20, -1]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-11, 2, 17, 1], [-7, -5, 6, 1], [6, 4, 7, 1]], sock: { head: [3, -2], feet: [[-6, 2], [-2, 2]] } },
+  { ...NONE, whole: { map: DOWN.flat2, at: [-3, 2] }, bits: [[-4, -6, 'lid', 'm'], [9, 3, 'cup']], tail: [[-11, 0], [-15, 0], [-18, 1], [-20, 1]], order: ['bits', 'tail', 'whole'],
+    shadow: [[-11, 2, 17, 1], [-7, -5, 6, 1], [6, 4, 7, 1]], sock: { head: [3, -2], feet: [[-6, 2], [-2, 2]] } },
 ];
