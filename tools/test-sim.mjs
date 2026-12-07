@@ -1366,6 +1366,49 @@ group('roll tail', rollTailCheck, [
   { name: 'a press in the tail is dropped, not held', fault: { patch: (sim) => wrapStep(sim, (s) => { if (s.player.rollCd > 0 && s.player.buf === 'roll') { s.player.buf = ''; s.player.bufT = 0; } }) } },
 ]);
 
+// 20b. a roll cuts swing recovery (P3): a roll, and only a roll, may begin from recover tick rollFrom of each swing; pressed earlier it waits
+function rollCutCheck(fault) {
+  const f = fault || {}, H = ref.hedge_cleaver, R = ref.bram.roll, out = [];
+  const mkf = () => { const sim = mk(f.over, { room: openRoom(60, 30) }); if (f.patch) f.patch(sim); return sim; };
+  /** reach swing n by chaining at the earliest tick; press `verb` on recover tick `rec` of swing n. Returns the swing n start tick and the log */
+  function run(n, verb, rec, extra = 40, mash = false) {
+    const sim = mkf(), presses = [1]; let s0 = 1;
+    for (let m = 1; m < n; m++) { const P = H.swings[m - 1]; s0 = s0 + P.wind + P.active + P.nextFrom - 1; presses.push(s0); }
+    const S = H.swings[n - 1], at = s0 + S.wind + S.active + rec - 1, log = [];
+    for (let k = 1; k <= at + extra; k++) { const on = mash ? k >= at : k === at, ev = sim.step(I(sim, { [verb]: on, swing: (presses.includes(k) && k < at) || (verb === 'swing' && on), mx: verb === 'roll' ? 1 : 0 })); for (const e of ev) log.push({ ...e }); }
+    need(all(log, 'swing').length >= n, `swing ${n}: only ${all(log, 'swing').length} swings started`); eq(all(log, 'swing')[n - 1].tick, s0, `swing ${n}: started on`);
+    return { s0, at, log, end: s0 + S.wind + S.active + S.recover - 1 };
+  }
+  for (let n = 1; n <= 3; n++) {
+    const S = H.swings[n - 1], from = S.rollFrom;
+    { const { s0, log } = run(n, 'roll', from); const r = first(log, 'roll'); need(r, `swing ${n}: a roll on recover tick ${from} did not begin`); eq(r.tick, s0 + S.wind + S.active + from - 1, `swing ${n}: a roll pressed on recover tick ${from} begins on that tick`); }
+    { const { s0, log } = run(n, 'roll', 1); const r = first(log, 'roll'); need(r, `swing ${n}: a roll pressed on recover tick 1 never began`); eq(r.tick, s0 + S.wind + S.active + from - 1, `swing ${n}: a roll pressed on recover tick 1 waits for recover tick ${from}`); }
+    { const { s0, log } = run(n, 'roll', 1, 0); eq(first(log, 'roll'), undefined, `swing ${n}: a roll began on recover tick 1`); }
+    for (const v of ['fire', 'shove', 'swing']) {
+      const { s0, end, log } = run(n, v, from, 40, true), ev = v === 'swing' ? all(log, 'swing')[n] : first(log, v);
+      if (v === 'swing' && n < 3) { need(ev, `swing ${n}: the chained swing never began`); eq(ev.tick, s0 + S.wind + S.active + S.nextFrom - 1, `swing ${n}: a swing pressed from recover tick ${from} chains from recover tick ${S.nextFrom}, no sooner`); continue; }
+      need(ev, `swing ${n}: a ${v} pressed from recover tick ${from} on never began`); need(ev.tick > end, `swing ${n}: a ${v} pressed from recover tick ${from} on cut the recovery (began on ${ev.tick}, the swing ends on ${end})`);
+    }
+    out.push(`s${n} from ${from}`);
+  }
+  { // the cut respects the roll's tail: roll, cut it into a swing on roll tick 12, press a roll on that swing's recover tick rollFrom
+    const sim = mkf(), S = H.swings[0], s0 = R.cancelFrom, at = s0 + S.wind + S.active + S.rollFrom - 1, free = R.cancelFrom + R.again + 1, log = [];
+    for (let k = 1; k <= 50; k++) { const ev = sim.step(I(sim, { mx: 1, roll: k === 1 || k === at, swing: k === R.cancelFrom - 2 })); for (const e of ev) log.push({ ...e }); }
+    eq(first(log, 'swing').tick, s0, 'the swing out of the roll'); const rolls = all(log, 'roll').map((e) => e.tick);
+    eq(rolls.join(), `1,${Math.max(at, free)}`, `a roll pressed on recover tick ${S.rollFrom} (tick ${at}) inside the tail (closed to ${free - 1}): rolls`);
+    out.push(`tail holds the cut to ${Math.max(at, free)}`);
+  }
+  return out.join(', ');
+}
+group('roll cut', rollCutCheck, [
+  { name: 'swing 1 cut from recover tick 1', fault: { over: (c) => { c.hedge_cleaver.swings[0].rollFrom = 1; } } },
+  { name: 'swing 2 cut from recover tick 3', fault: { over: (c) => { c.hedge_cleaver.swings[1].rollFrom = 3; } } },
+  { name: 'swing 3 cut from recover tick 2', fault: { over: (c) => { c.hedge_cleaver.swings[2].rollFrom = 2; } } },
+  { name: 'no cut (eb6a6c9)', fault: { over: (c) => { for (const w of c.hedge_cleaver.swings) w.rollFrom = 99; } } },
+  { name: 'a shot cuts the recovery too', fault: { patch: (sim) => wrapStep(sim, (s) => { const p = s.player; if (p.state === 'swing' && p.swing.phase === 'recover' && p.buf === 'fire') { p.state = 'free'; p.t = 0; p.swing = null; } }) } },
+  { name: 'the cut ignores the roll\'s tail', fault: { patch: (sim) => wrapStep(sim, (s) => { const p = s.player; if (p.state === 'swing' && p.buf === 'roll') p.rollCd = 0; }) } },
+]);
+
 // =====================================================================================================================
 const rows = []; let failed = 0, xfailed = 0;
 const t0 = Date.now();

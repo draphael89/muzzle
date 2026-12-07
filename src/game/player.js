@@ -47,7 +47,7 @@ export function stepPlayer(sim, inp) {
   rolled = false;
   if (p.state === 'free') tryStart(sim, p, mx, my, false);
   if (p.state === 'roll') stepRoll(sim, p, mx, my);
-  if (p.state === 'swing') stepSwing(sim, p);
+  if (p.state === 'swing') stepSwing(sim, p, mx, my);
   if (p.state === 'shove') stepShove(sim, p);
   if (p.bufT > 0 && --p.bufT === 0) p.buf = '';
 
@@ -107,7 +107,7 @@ function startSwing(sim, p, n) {
   w.n = n; w.phase = 'wind'; w.t = 0; w.angle = p.aim; w.reach = S.reach; w.half = S.half * DEG; p.swing = w;
   emit(sim, 'swing', p.x, chestY(sim, p), w.angle, n, w.half, w.reach, -1, S.clip);
 }
-function stepSwing(sim, p) {
+function stepSwing(sim, p, mx, my) {
   const H = sim.C.hedge_cleaver, S = H.swings[p.swingN - 1], w = p.swing, cy = chestY(sim, p);
   p.t++; w.t = p.t;
   const k = p.t - S.wind, active = k >= 1 && k <= S.active, rec = p.t - S.wind - S.active;
@@ -120,9 +120,13 @@ function stepSwing(sim, p) {
   if (active && k <= S.stepTicks) { const d = S.step * outShare(k, S.stepTicks); moveCircle(sim.room, p, dcos(w.angle) * d, dsin(w.angle) * d, sim.C.bram.bodyR); }
   if (active) swingHits(sim, p, w, S);
   const P = H.parry; if (active || (w.phase === 'wind' && p.t > S.wind - P.windTicks)) parryScan(sim, p, w);
-  if (rec >= S.nextFrom && p.buf === 'swing') { startSwing(sim, p, p.swingN < 3 ? p.swingN + 1 : 1); consume(p); stepSwing(sim, p); return; }
-  if (p.t >= S.wind + S.active + S.recover) { lastTick(p, S.clip); p.state = 'free'; p.t = 0; p.swing = null; p.lapse = p.swingN >= 3 ? 0 : H.lapse + 1; } // +1: the press on the lapse-th tick after still counts
+  if (rec >= S.nextFrom && p.buf === 'swing') { startSwing(sim, p, p.swingN < 3 ? p.swingN + 1 : 1); consume(p); stepSwing(sim, p, mx, my); return; }
+  // a roll, and only a roll, cuts the recovery from recover tick rollFrom (outside the roll's tail); it runs its first tick this tick.
+  // Pressed earlier it waits in the buffer; a shot, a shove or a swing pressed in recovery still waits for the swing to end
+  if (rec >= S.rollFrom && p.buf === 'roll' && p.rollCd === 0) { endSwing(p, H); startRoll(sim, p, mx, my); consume(p); stepRoll(sim, p, mx, my); return; }
+  if (p.t >= S.wind + S.active + S.recover) { lastTick(p, S.clip); endSwing(p, H); }
 }
+function endSwing(p, H) { p.state = 'free'; p.t = 0; p.swing = null; p.lapse = p.swingN >= 3 ? 0 : H.lapse + 1; } // +1: the press on the lapse-th tick after still counts
 function mow(sim, p, w) {
   const L = sim.C.bram.chestLift, n = mowSector(sim, p.x, p.y, w.angle, w.half, w.reach, dcos(w.half));
   if (n) { emit(sim, 'mow', p.x, p.y - L, w.angle, n); sim.stats.mowed += n; }

@@ -148,7 +148,7 @@ emitted.
   lines of the spec disagree.
 - Every swing mows its arc on its first active tick (`hedge_cleaver.mowOn: 'swing'`). The value `'hit'` mows only on a hit.
 - The 35% move speed covers wind, active and recover.
-- Fire does not cancel a swing's recover. Fire and swing may begin from roll tick 12. Fire is an instant action in `free` (round 2: no clip of its own;
+- Fire does not cancel a swing's recover (P3: a roll does, from recover tick `rollFrom`). Fire and swing may begin from roll tick 12. Fire is an instant action in `free` (round 2: no clip of its own;
   Bram keeps idle or run and recoils).
 - Push does not interrupt a Surveyor's aim. Only its own reflected orb stuns it (`surveyor.stun`, 60).
 - A slug sparks on every body it strikes, and where it ends on a wall. It pierces one body (two hits).
@@ -893,3 +893,9 @@ Each contract is a commit with its own test group and planted faults.
   the first free tick, pressed earlier it expires. Mashed, rolls start 28 ticks apart: immune 11 in 28 (39.3%). Group `roll tail`.
   `roll mash` now measures over 3600 ticks, not 600: at the contract the 600-tick window ends right after an immune burst and reads
   40.3% (242 of 600), which is the window's edge, not the rule.
+- **A roll cuts swing recovery** (`hedge_cleaver.swings[i].rollFrom`: 2, 2, 4). In `stepSwing`, after the chain check: from recover
+  tick `rollFrom`, a buffered roll with `rollCd` 0 ends the swing (the string's lapse starts as if it had run out) and runs its first
+  roll tick in the same step. Pressed earlier in the recovery it waits in the buffer; the tail still holds it. A shot, a shove or a
+  swing pressed in recovery waits for the swing to end (a chained swing still begins from `nextFrom`). Group `roll cut`. A bot that
+  rolls, cuts the roll into a swing on tick 12 and the swing into a roll as soon as it may is immune 44.6% of the time (the tail is
+  what holds it there; the mash alone is 39.4%).
