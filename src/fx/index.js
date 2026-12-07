@@ -165,7 +165,7 @@ class Fx {
     switch (e.type) {
       case 'fire': {
         const m = this.muzzles.take(MUZZLE_LIFE + 3); this.muzzles.x[m] = x; this.muzzles.y[m] = y; this.muzzles.d[m] = dirIndex(d);
-        this.kick(-dcos(d), -dsin(d), 4, 6); // the gun shoves the camera back 4 px (was 2.4)
+        this.kick(-dcos(d), -dsin(d), 4, 5); // the gun shoves the camera back 4 px (was 2.4), and lets go a tick sooner
         this.gun.fire(e); // the casing, two small puffs off the line of fire, the pellets' impact budget (gun.js)
         break;
       }
@@ -234,7 +234,7 @@ class Fx {
         for (let k = 0; k < 5; k++) this.bit(BK.PAPER, x + this.r(-4, 4), y, this.r(12, 26), d + this.r(-1.4, 1.4), this.r(0.8, 2.6), this.r(0.4, 1.6), (this.r(80, 120)) | 0);
         this.kill.add(this, x, y, d, e.k); // a white pop, then scraps along the killing hit that stay on the floor (kill.js)
         this.puffAt(PK.S, 1, x + (this.rand() < 0.5 ? -8 : 8), y - 18, 0, 0, 4); // one small puff off the shoulder: nothing sits over the body
-        this.kick(dcos(d), dsin(d), 3.5, 7); break;
+        this.kick(dcos(d), dsin(d), 3.5, 5); break;
       }
       case 'prop_hit': if (e.id >= 0 && e.id < this.ne) { this.numT[e.id] = 0; this.numV[e.id] = Math.round(e.r); } break;
       case 'freeze': if (e.k === 'last') { this.flashT = this.flashL = 6; this.flashV = 0.5; } break;
@@ -263,7 +263,7 @@ class Fx {
     // 3-5 small dark-bottomed puffs off the top of the fire, rising, gone by tick 40; they leave the scorch on the ground in view
     const D = [26, 38, 50][sizeOf(rd)], np = Math.min(5, 3 + (sd % 2) + (n >= 3 ? 1 : 0));
     for (let q = 0; q < np; q++) { const s = (q & 1) ? 1 : -1, dx = s * D * (0.15 + 0.25 * this.rand()); this.puffAt(q < 2 ? PK.M : PK.S, 1, x + dx, y - D * 0.62 - this.r(0, 6), s * this.r(0.1, 0.3), -0.05, 5 + q * 2, 0, s > 0); }
-    const a = this.r(0, TAU); this.kick(dcos(a), dsin(a), Math.min(6, 2.5 + n * 0.9) * k, 10);
+    const a = this.r(0, TAU); this.kick(dcos(a), dsin(a), Math.min(6, 2.5 + n * 0.9) * k, 8);
   }
 
   // ------------------------------------------------------------------------ pools, one world tick
@@ -567,11 +567,11 @@ class Fx {
   drawShatter(F) {
     const t = this.shatT; if (!(t >= 0) || t > 8) return;
     const x = this.shatX, y = this.shatY, d = this.shatD, sd = this.shatSeed | 0;
-    if (t < 6) brokenRing(F, x, y, Math.round(5 + t * 3), t < 2 ? 2 : 1, 7, 1.05 - t * 0.13, sd, 'danger', t < 3 ? 7 : 5, 5, 220);
+    if (t < 6) brokenRing(F, x, y, Math.round(5 + t * 3), t < 2 ? 2 : 1, 7, 1.05 - t * 0.13, sd, 'scarf', t < 3 ? 6 : 4, 5, 220);
     for (let k = 0; k < 8; k++) {
       if (t > 4 + (k & 3)) continue; // they drop out one by one
       const a = d + (k - 3.5) * 0.36 + (rnd(sd, k) - 0.5) * 0.3, r = 5 + t * (2.4 + rnd(sd, k, 7) * 1.6), s = t < 3 ? 3 : 2;
-      F.set('danger', t < 2 ? 7 : 6, 220).rect(Math.round(x + dcos(a) * r) - (s >> 1), Math.round(y + dsin(a) * r * 0.8) - (s >> 1), s, s);
+      F.set('scarf', t < 2 ? 7 : 5, 220).rect(Math.round(x + dcos(a) * r) - (s >> 1), Math.round(y + dsin(a) * r * 0.8) - (s >> 1), s, s);
     }
   }
 
