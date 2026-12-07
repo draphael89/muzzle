@@ -110,23 +110,23 @@ export const PUFF_S = set(SM, 'c',
   ['.oo.', 'oooo', '.ox.'],
   ['.oo.o.', 'oooooo', 'ooooox', '.ooxx.'],
   ['.oo.o.', 'o....o', 'o...xx', '.oxx..'],
-  ['.oo...', '.....o', 'o....x', '..xx..'],
+  ['.oo...', '....o.', '.....x', 'xx....'],
   ['..o...', '......', '.....x']);
 /** about 9 px: the muzzle's one cloud */
 export const PUFF_M = set(SM, 'c',
   ['..oo.oo.', '.oooooo.', 'oooooooo', '.xooooxx', '..xx.x..'],
   ['......oo....', '..ooo.oooo..', '.ooooooooooo', 'oooooooooooo', '.oooooooooooo', 'oooooooooooox', '.xxoooooooxx.', '...xxx.xxx...'],
-  ['......oo....', '..ooo.oooo..', '.oo......ooo', 'oo........oo', '.o.........oo', 'o..........ox', '.xxo....ooxx.', '...xxx.xxx...'],
+  ['......oo....', '..ooo.oooo..', '.oooo...oooo', 'ooo......ooo', '.oo.......ooo', 'ooo.......oox', '.xxoo...ooxx.', '...xxx.xxx...'],
   ['......oo....', '..oo....oo..', '.o.........o', 'o...........', '.............', 'o...........x', '..x......ox..', '...xx..xx....'],
-  ['......o.....', '..o.......o.', '............', 'o...........', '............', '...........x', '........x...', '...xx........'],
+  ['......oo....', '............', '.oo.......o.', '..........o.', 'x...........', '.........xx.', '...xx.......'],
   ['.......o....', '............', 'o...........', '...........o', '............', '.....x......']);
 /** about 14 px: a foe going down, the second puff of a big blast */
 export const PUFF_L = set(SM, 'c',
   ['...oo.ooo..', '.ooooooooo.', 'oooooooooooo', 'oooooooooooo', '.xoooooooxxx', '..xxx.xxxx..'],
   ['.......oo.......', '...ooo.oooo.oo..', '..oooooooooooooo', '.oooooooooooooo.', 'oooooooooooooooo', '.ooooooooooooooo', 'oooooooooooooooo', 'ooooooooooooooox', '.xxooooooooooxx.', '...xxxx.xxxxx...'],
-  ['.......oo.......', '...ooo.oooo.oo..', '..oo.......ooooo', '.oo..........oo.', 'oo............oo', '.o.............o', 'o..............o', 'oo............ox', '.xxoo.....oooxx.', '...xxxx.xxxxx...'],
+  ['.......oo.......', '...ooo.oooo.oo..', '..ooooo....ooooo', '.oooo.......ooo.', 'ooo..........ooo', '.oo...........oo', 'ooo..........ooo', 'oooo........ooox', '.xxoooo...oooxx.', '...xxxx.xxxxx...'],
   ['.......oo.......', '...oo......o.o..', '..o............o', '.o..............', 'o...............', '................', 'o..............o', 'o..............x', '..xo.......oxx..', '....xx...xx.....'],
-  ['.......o........', '...o.........o..', '................', '.o..............', '................', '...............o', 'o...............', '................', '..x.........x...', '.....xx.........'],
+  ['.......oo.......', '..oo........o...', '.............o..', 'o...............', 'o..............x', '..............x.', '..xx......xx....'],
   ['........o.......', '................', '..o.............', '...............o', '................', 'o...............', '................', '..........x.....']);
 /** about 26 px: the one cloud a blast leaves. It holds together as one mass with a clear outline, then opens, splits into curls and goes */
 export const CLOUD = set(SM, 'b',
@@ -135,7 +135,7 @@ export const CLOUD = set(SM, 'b',
   ['..........ooooooo..........', '........ooooooooooo........', '......oooommooooommooo.....', '......oooooooooooooooooo...', '.....ooooooooooooooooooo...', '.....mmmooooooooooommmmo...', '...ooooommooooooommooooooo.', '..oooooooooooooooooooooooo.', '.oooooooooommmmmmoooooooooo', '.ooooooooooooooooooooooooox', '.ooooooooooooooooooooooooo.', '.xooooooooooooooooooooooox.', '..xooooooooooooooooooooox..', '...xooooooooooooooooooox...', '....xxxooooooooooooooxxx...', '.......xxxxxxxxxxxxx.......'],
   ['..........ooooooo..........', '........ooooooooooo........', '......oooommoooooo..oo.....', '......oooooooooooo.....oo..', '.....oooooooooooo.......o..', '.....mmmooooooooo......oo..', '...ooooommooooooomm..ooooo.', '..oooooooooooooooooooooooo.', '.ooooo....ommmmmmoooooooooo', '.oooo......oooooooooooooomx', '.oooo......ooooooooooooomx.', '.xoooo....ooooooooooooomx..', '..xooooooooooooooooooommx..', '...xooooooooooooooooomx....', '....xxxoooooooooooommx.....', '.......xxxxxxxxxxxx........'],
   ['...........ooo.............', '........ooo...oo...........', '......oo.......oo..........', '......o.........o.....oo...', '...oo.o.........o...oo..o..', '..oo...o.......o...o.....o.', '..o.....oo...oo....o......o', '.o..................o.....o', '.o.......oooo........oo..om', 'xo......o....o.........ooxx', '.o.....o......o............', '.xo....o......oo...........', '..xo....o....ooox..........', '...xxo...oooommx...........', '.....xxx.......x...........'],
-  ['...........oo..............', '........o.......o..........', '......o....................', '......................oo...', '...o...................o...', '..o........................', '.o.........................', '.o.........oo.........o....', '.........o................m', 'x.............o........ox..', '...........................', '..x....o...................', '...............o...........', '....x....oo.mm.............'],
+  ['...........oo..............', '........oo......oo.........', '......o...............o....', '.....o.................o...', '...........................', '.o.........................', '.o.....................oo..', '.........ooo...........m...', '...........................', '..mx.......................', '..........xxx..............'],
   ['............o..............', '...........................', '.....o.....................', '.......................o...', '...........................', '.o.........................', '...........................', '..........o................', '.........................o.', '...........................', '...........................', '...x...........o...........']);
 
 /** the strokes inside the powder cloud on the ground: three open curves, each in two shapes it turns between (pairs). Never a ring */
@@ -152,11 +152,28 @@ export const DUST = set(DU, 'b', ['.dd.', 'ddde', '.ee.'], ['.d..d.', 'd....e', 
 export const KICK = set(DU, 'b', ['..dd.', 'dddde', '.eee.'], ['.dd.....', 'd..d.d..', '....e.ee'], ['.d......', '........', '......e.']);
 
 // the scorch: burnt grass, a ragged patch in tones a step or two under the turf, with a few flecks thrown out. Typed, and broken from the
-// edge in by its own order (computed once from the typed shape: pixels nearest the edge go first)
+// edge in, in four whole stages computed once from the typed shape: pixels nearest the edge go first, and no stage leaves a stray pixel
 const AS = { '4': ['ash', 4], '5': ['ash', 5], '6': ['ash', 6] };
-const scorchCel = (rows) => { const c = cel(rows, AS, 'c'), n = c.n, ord = new Uint8Array(n), has = new Set(); for (let i = 0; i < n; i++) has.add(c.x[i] * 256 + c.y[i]);
-  for (let i = 0; i < n; i++) { let d = 0; for (let r = 1; r < 8; r++) { let all = true; for (let dy = -r; dy <= r && all; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r && !has.has((c.x[i] + dx) * 256 + c.y[i] + dy)) { all = false; break; } if (!all) break; d = r; } ord[i] = d; }
-  c.ord = ord; c.top = Math.max(...ord); return c; };
+const scorchCel = (rows) => {
+  const c = cel(rows, AS, 'c'), n = c.n, ord = new Uint8Array(n), at = new Map();
+  for (let i = 0; i < n; i++) at.set(c.x[i] * 256 + c.y[i], i);
+  for (let i = 0; i < n; i++) { let d = 0; for (let r = 1; r < 8; r++) { let all = true; for (let dy = -r; dy <= r && all; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r && !at.has((c.x[i] + dx) * 256 + c.y[i] + dy)) { all = false; break; } if (!all) break; d = r; } ord[i] = d; }
+  // the last stage each pixel lives to (0..3): the edge goes first, in 2 px blocks; after each stage any piece under 3 px goes too, so no
+  // stage ever shows a stray pixel
+  const top = Math.max(...ord), stage = new Uint8Array(n), alive = new Uint8Array(n).fill(1);
+  const jit = (i) => { const h = Math.imul(((c.x[i] + 64) >> 1) * 73856093 ^ ((c.y[i] + 64) >> 1) * 19349663, 0x9e3779b1) >>> 0; return (h >>> 8) / 16777216; };
+  for (let st = 1; st <= 3; st++) {
+    for (let i = 0; i < n; i++) if (alive[i] && ord[i] + jit(i) * 1.3 < st * (top + 1.3) / 4) alive[i] = 0;
+    const seen = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!alive[i] || seen[i]) continue; const piece = [i], stack = [i]; seen[i] = 1;
+      while (stack.length) { const k = stack.pop(); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = at.get((c.x[k] + dx) * 256 + c.y[k] + dy); if (q !== undefined && alive[q] && !seen[q]) { seen[q] = 1; stack.push(q); piece.push(q); } } }
+      if (piece.length < 3) for (const k of piece) alive[k] = 0;
+    }
+    for (let i = 0; i < n; i++) if (alive[i]) stage[i] = st;
+  }
+  c.stage = stage; return c;
+};
 export const SCORCH = [
   scorchCel(['....66..66......', '..666.6656.6....', '.665..55566.6...', '66.5554.55.56...', '.6655.4555.66...', '..6.6655.66.....', '....6...6.......']),
   scorchCel(['.....6..666.......', '..66.5565..6.6...', '.665..455.5566....', '6655.4445.55.66...', '.6.555.4.55666....', '..665.5566.66.....', '...6...6..6.......']),

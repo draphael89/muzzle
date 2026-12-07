@@ -61,16 +61,11 @@ export function smokeCel(ov, c, x, y, flip) {
 // ------------------------------------------------------------------ the scorch
 /** the patch to use for a blast of radius r and seed sd */
 export const scorchKind = (r, sd) => (r > 36 ? 2 : sd & 1);
-/** draw scorch k at (x, y), mirrored or not, broken up to brk (0 whole .. 1 gone): its edge goes first, in 2 px blocks fixed to the world */
+/** draw scorch k at (x, y), mirrored or not, broken up to brk (0 whole .. 1 gone): four whole stages, its edge first, never a stray pixel */
 export function scorchDraw(G, k, x, y, flip, brk, sd) {
-  const c = SCORCH[k], X = c.x, Y = c.y, o = c.ord, top = c.top; x = Math.round(x); y = Math.round(y);
-  const cut = brk * (top + 2.2);
-  for (let i = 0; i < c.n; i++) {
-    const px = flip ? x - X[i] : x + X[i], py = y + Y[i];
-    if (brk > 0 && o[i] + 1 + hr(px >> 1, py >> 1, sd) * 1.2 < cut) continue;
-    G.set(c.ramp[i], c.step[i], 0).px(px, py);
-  }
-  if (brk > 0.35) return; // the flecks go first
+  const c = SCORCH[k], X = c.x, Y = c.y, sg = c.stage, st = Math.min(4, (brk * 4) | 0); x = Math.round(x); y = Math.round(y);
+  for (let i = 0; i < c.n; i++) if (sg[i] >= st) G.set(c.ramp[i], c.step[i], 0).px(flip ? x - X[i] : x + X[i], y + Y[i]);
+  if (st > 0) return; // the flecks go with the first stage
   const nf = 3 + (sd & 1), half = c.w >> 1;
   for (let f = 0; f < nf; f++) {
     const a = (f / nf) * TAU + hr(sd, f, 31) * 1.2, d = half + 2 + hr(sd, f, 32) * 4;

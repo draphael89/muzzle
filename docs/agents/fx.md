@@ -352,19 +352,19 @@ computed blob and got stones, then cotton, then pebbles. The machine itself was 
 | blast cloud | `CLOUD`, 7 cels, 18 → 24 → 27 px across, 35 ticks, a third tone (`smoke` 5) for the top edge of each front lobe where it lies over the lobe behind. One per blast, sitting on its own ground and rising 0.2 px a tick; a 3-stack adds one `PUFF_L` off a shoulder. It used to be a puff per fireball chunk plus one. |
 | per source | muzzle: one `PUFF_M` (was three). dry click, scuff, powder off a foe, an enemy volley: one `PUFF_S`. Pellet hit: none. Foe down: one `L` and one `S`. Shove: one `KICK`. Roll: a `KICK` and a `DUST`. Shove hit: one or two `DUST`. Dirt footfall, pellet on dirt: one `DUST` from its second cel. |
 | dust | `DUST` and `KICK` (thrown left, mirrored right): three cels each in `loam` 6/5, 10–11 ticks, on the ground layer. |
-| zone cloud | Computed, because the sim's radius is continuous (16 → 22 px over 30 ticks, 12 for a Surveyor) and no fixed cel can match it. The extent is exactly the sim radius: a scalloped rim whose scallops creep round and swell or settle one at a time every 20 ticks, lit (`smoke` 6/5) on top and shaded (3/4) at the foot. The turf shows inside, crossed by typed open wisp strokes (`WISP`, three curves in two shapes each) on a jittered grid that drift sideways. In its last 30 ticks the wisps thin out and the rim goes in pieces. Flat tones only, all on the lit ground layer with `GLOW`. |
-| scorch | Three typed patches (16, 18 and 23 px wide) in `ash` 4–6 with turf showing through gaps, mirrored by seed, plus three or four typed 3 px flecks. It breaks from the edge in by an order computed once from the typed shape (distance to the edge plus a 2 px world-fixed hash). The flecks go first. 300 ticks; it breaks from 40%. |
+| zone cloud | Computed, because the sim's radius is continuous (16 → 22 px over 30 ticks, 12 for a Surveyor) and no fixed cel can match it. The extent is exactly the sim radius: a scalloped rim whose scallops creep round and swell or settle one at a time every 20 ticks, lit (`smoke` 6/5) on top and shaded (3/4) at the foot. Inside, one flat body step (`smoke` 3, `ZFILL`) a little lighter than the turf, crossed by typed open wisp strokes (`WISP`, three curves in two shapes each) on a jittered grid that drift sideways. In its last 30 ticks the wisps thin out and the rim goes in pieces. Flat tones only, all on the lit ground layer with `GLOW`. |
+| scorch | Three typed patches (16, 18 and 23 px wide) in `ash` 4–6 with turf showing through gaps, mirrored by seed, plus three or four typed 3 px flecks. It breaks from the edge in, in four whole stages computed once from the typed shape (distance to the edge plus a 2 px hash); after each stage any piece under 3 px is dropped, so no stage ever shows a stray pixel. The flecks go with the first stage. 300 ticks; it breaks from 40%. |
 | number | `clearNumbers` puts a box round the dummy's damage number (and its shadow, plus 2 px) into `CLEAR` before anything draws; `smokeCel` skips those pixels. The number sits in a clean gap in the smoke. |
 
 ### Ramps (`src/art/palette.js`; order and ids unchanged)
 
 - `smoke`: `[0 .34 .015 250] [2 .46 .016 240] [4 .60 .016 225] [6 .73 .022 105] [7 .79 .022 100]`. Cool shade, faintly green-cream lights, so it is not mauve on turf. The lightest step a puff uses is L .73, under Bram's blaze (.94) and the ball (.92). Step 7 is now only the blast ring's last ticks (blast.js, untouched).
-- `ash`: steps 0–2 unchanged, because the burnt floor (`flora.js`, `props.js`, `labroom.js`) paints with steps 1–4. Light end lifted and warmed: `[4 .33 .025 80] [6 .43 .04 98] [7 .49 .045 102]`. The scorch uses 4–6, about a step under turf (.42–.47).
+- `ash`: anchors 0 and 2 unchanged; the burnt floor (`flora.js`, `props.js`, `labroom.js`) paints with steps 1–4, so its steps 3 and 4 (interpolated from the moved anchor at 4) are a little lighter and browner now. Light end lifted and warmed: `[4 .33 .025 80] [6 .43 .04 98] [7 .49 .045 102]`. The scorch uses 4–6, about a step under turf (.42–.47).
 
 ### Checks changed or added (`node tools/fx-sheet.mjs --check`, exit 0)
 
 - **hero box cover**: bound tightened from 15% to 2% (it measures 0.0% now; the `cover` fault reads 51%). The real-sim bound is also 2%.
-- **scorch is ground**: rewritten. No pixel beyond 0.6 r (no spikes, no ring). No ash step under 4. Mean step 4.6 or more while whole. Clusters of 3 px or more while whole (it may crumble to smaller bits once it breaks). The `scatter` fault is still caught.
+- **scorch is ground**: rewritten. No pixel beyond 0.6 r (no spikes, no ring). No ash step under 4. Mean step 4.6 or more while whole. Clusters of 3 px or more at every tick, break-up included. The `scatter` fault is still caught.
 - **smoke budget** (new, fault `linger`): one shot's smoke peaks at 110 px at most and is gone by tick 40. Measured: 74 px, gone by tick 26.
 - **number clear of smoke** (new, fault `numfog`): no smoke pixel touches the number over six runs of shots and a blast on the dummy. The blast's shock ring, which ends in smoke tones, is excluded because it is the blast's ring, not smoke.
 - `smoke-cels` sheet (`node tools/fx-sheet.mjs <out> --only smoke-cels`): every typed cel side by side at 3x on three grounds and at 1x.
@@ -386,13 +386,17 @@ computed blob and got stones, then cotton, then pebbles. The machine itself was 
 13. Zone inside: flat drifting lobes read as pebbles in a pen.
 14. Zone inside: open typed wisp strokes. Reads as a drawn smoke drift. Kept, a little denser.
 15. Checks rewritten and added; real frames for seeds 1, 2, 5 and 9; verify all ok.
+16. Scorch break-up staged from the typed shape (no stray pixel at any tick); late puff cels retyped as 2–3 px commas, not single pixels.
+17. Zone at 1x: with the turf showing inside, the rim read as a chalk ring. Tried a flat body at smoke 2 (a dark slab, near rock), 3 and 4 (pale, the lightest thing round it). Kept 3: at 1x it reads as a grey drift lying on the grass, and two overlapping zones merge into one cloud instead of a tangle of rims.
+18. The open cel of `PUFF_M` and `PUFF_L` was a 1 px wire ring straight after the full body (pass 1's fault come back). Retyped as a thick wall round one off-centre hole; the thin broken ring is now the curl that follows.
 
 ### Weak spots (honest)
 
-- **The zone cloud is the weakest part.** At 3x it reads as a drawn drift. At 1x, and in shade on the lit layer, the pale rim reads more like a chalk ring or a marker than like smoke lying on the ground. Two overlapping zones make a tangle of outlines (seed 9).
+- **The zone cloud** now reads at 1x as a grey drift (seeds 1–13, frame 01). Its body is one flat tone, so up close it is a plain disc with a scalloped rim; the wisps inside barely show against step 3.
+- **The blast cloud, full, reads as a pale stacked pillow or mushroom cap** in real frames (seed 3 shows two at 1x). The lobes are there at 3x, but its light tone and flat base make it look solid rather than billowing. It goes fast, so it is a still-frame problem more than a play problem.
 - The cloud's ring stage (cel 4) is a cluster of hollow rings for a few ticks. It reads as smoke curls in motion but is busy in a still.
 - `PUFF_S` is so small that its cels are hard to tell apart. It works as a flick, not as a drawing.
 - The scorch is the same three typed patches mirrored. On a busy fight floor a repeat is possible.
-- The `ash` light end moved, so the fire's burnt floor (env) is a touch browner in its steps 4 and above. Its steps 1–3 are unchanged.
+- The `ash` anchor at 4 moved, so the fire's burnt floor (env) is a touch lighter and browner in its steps 3 and 4. Steps 0–2 are unchanged.
 - Nobody but the fx agent has looked at this round.
 

@@ -70,7 +70,7 @@ const DEF = {
   paper: [[0, 0.25, 0.04, 320], [2, 0.48, 0.04, 40], [4, 0.64, 0.045, 75], [6, 0.76, 0.045, 88], [7, 0.8, 0.04, 92]], // signs, clipboards, notices (capped under white)
   soot: [[0, 0.12, 0.015, 300], [2, 0.19, 0.015, 290], [4, 0.27, 0.015, 280], [6, 0.37, 0.015, 270], [7, 0.46, 0.015, 260]], // boilers, treads, powder grains
   oil: [[0, 0.11, 0.02, 280], [2, 0.16, 0.03, 265], [4, 0.22, 0.04, 240], [6, 0.34, 0.06, 215], [7, 0.52, 0.07, 200]], // pitch and tar, teal sheen on top
-  smoke: [[0, 0.34, 0.015, 250], [2, 0.46, 0.016, 240], [4, 0.6, 0.016, 225], [6, 0.73, 0.022, 105], [7, 0.79, 0.022, 100]], // powder smoke: a mid grey with a warm crown. Never the lightest thing in the frame: Bram's white and the ball to strike must read against it (gate 1: white smoke swallowed his head)
+  smoke: [[0, 0.34, 0.015, 250], [2, 0.46, 0.016, 240], [4, 0.6, 0.016, 225], [6, 0.73, 0.022, 105], [7, 0.79, 0.022, 100]], // powder smoke: cool shade, faintly green-cream lights (neutral grey reads mauve on turf). Puffs use 4 and 6; 6 (L .73) stays under Bram's white and the ball to strike (gate 1: white smoke swallowed his head)
   // ---- reserved signals (see the reading rules above) ----
   danger: [[0, 0.3, 0.14, 348], [2, 0.45, 0.2, 350], [4, 0.64, 0.25, 352], [6, 0.8, 0.16, 350], [7, 0.96, 0.04, 350]],
   gold: [[0, 0.38, 0.09, 60], [2, 0.58, 0.14, 72], [4, 0.78, 0.17, 86], [6, 0.9, 0.17, 98], [7, 0.975, 0.07, 100]],

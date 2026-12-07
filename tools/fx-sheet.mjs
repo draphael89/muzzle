@@ -333,7 +333,7 @@ function checkScorch(fault) {
         if (d > r * 0.6) throw new Error(`a scorch pixel ${d.toFixed(0)} px out (${n}-stack seed ${seed} t${t}); the scorch reaches 0.6 r at most: no spikes, no ring`);
         if (G.step[i] < 4) throw new Error(`a scorch pixel at ash step ${G.step[i]} (${n}-stack seed ${seed} t${t}); 4 at least: burnt grass, never near-black`);
         mean += G.step[i]; all++;
-        if (t >= 110 || seen[i]) continue; const st = [i]; seen[i] = 1; let c = 0; // while it is whole, every piece is a cluster of three or more
+        if (seen[i]) continue; const st = [i]; seen[i] = 1; let c = 0; // at every tick of its life, every piece is a cluster of three or more
         while (st.length) { const j = st.pop(); c++; const X = j % 256, Y = (j / 256) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (Y + dy) * 256 + X + dx; if ((dx || dy) && X + dx >= 0 && X + dx < 256 && Y + dy >= 0 && Y + dy < 200 && G.ramp[k] && !seen[k]) { seen[k] = 1; st.push(k); } } }
         if (c < worst) { worst = c; at = `${n}-stack seed ${seed} t${t}`; }
       }
@@ -341,8 +341,8 @@ function checkScorch(fault) {
       px = Math.max(px, all);
     }
   }
-  if (worst < 3) throw new Error(`a scorch cluster of ${worst} px while it is whole (${at}); 3 at least, no single-pixel scatter`);
-  return `scorch reaches ${reach.toFixed(0)} px (0.6 r at most), ash steps 4+ averaging 4.6+ while whole, smallest whole cluster ${worst} px, largest patch ${px} px`;
+  if (worst < 3) throw new Error(`a scorch cluster of ${worst} px (${at}); 3 at least, at every tick: no single-pixel scatter`);
+  return `scorch reaches ${reach.toFixed(0)} px (0.6 r at most), ash steps 4+ averaging 4.6+ while whole, smallest cluster at any tick ${worst} px, largest patch ${px} px`;
 }
 // ------------------------------------------------------------------ round 4: a shot's smoke is one small cloud, gone in well under a second
 function checkSmokeBudget(fault) {

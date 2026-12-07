@@ -46,6 +46,7 @@ const GRASS = 1, ASH = 2, BURN = 16; // grid: MAT.GRASS, CS.ASH, first burning s
 const RK = { PARRY: 0, DUST: 1 };
 const LIGHT_KINDS = new Set(['campfire', 'fire', 'flame', 'lamp', 'ember', 'glow', 'water', 'muzzle', 'shot', 'spark', 'bloom']);
 
+const ZFILL = 3; // the zone's body: one flat smoke step under the rim (2 read as a slab, none as chalk rings)
 const ZM = new Uint8Array(64 * 64), ZB = new Float64Array(24 * 3); // the zone cloud's mask and rim scallops, reused
 
 export function createFx({ seed = 1, fault = null } = {}) { return new Fx(seed, fault); }
@@ -443,15 +444,15 @@ class Fx {
         M[(y + ext) * w + x + ext] = in_ ? 1 : 0;
       }
       // the rim: the outermost 2 px of the mask (3 along its foot), lit on top, shaded at the foot; near the end it goes in pieces, a
-      // scallop's width at a time. Inside, the ground shows through a loose scatter of small typed curls that drift slowly sideways
+      // scallop's width at a time. Inside, one flat body step (ZFILL) and a loose scatter of small typed curls that drift slowly sideways
       for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
         const q = (y + ext) * w + x + ext; if (!M[q]) continue; const X = cx + x, Y = cy + y;
         const o1 = !M[q - w] || !M[q + w] || !M[q - 1] || !M[q + 1], o2 = !o1 && (!M[q - 2 * w] || !M[q - 2] || !M[q + 2] || !M[q + 2 * w] || (y > 0 && !M[q + 3 * w]));
-        if (!o1 && !o2) continue; M[q] = 2;
+        if (!o1 && !o2) { G.set(sm, ZFILL, GLOW).px(X, Y); continue; } // the body: one flat step, so the extent reads as smoke lying there
         if (end < 1 && hr(Math.round(datan2(y, x) * 4), 0, gen) > end * 1.2) continue;
         const foot = y > r * 0.35; G.set(sm, foot ? (o1 ? 3 : 4) : y < -r * 0.35 ? (o1 ? 6 : 5) : (o1 ? 5 : 4), GLOW).px(X, Y);
       }
-      // inside: the turf shows through a loose scatter of typed wisp strokes (open curves, never rings) on a jittered grid fixed to the
+      // inside: over the flat body, a loose scatter of typed wisp strokes (open curves, never rings) on a jittered grid fixed to the
       // cloud, each one turning between two shapes on its own slow tick and drifting sideways with its row; near the end they thin out
       const R1 = (r - 4.5) * (r - 4.5);
       for (let gy = -3; gy <= 3; gy++) for (let gx = -3; gx <= 3; gx++) {
