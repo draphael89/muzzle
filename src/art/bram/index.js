@@ -33,6 +33,9 @@ const aimOf = (aim, mirror, v) => snap(aim === null ? (mirror ? 180 - AIM[v] : A
 export const facingOf = (deg) => [2, 1, 0, 7, 6, 5, 4, 3][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
 /** The last flecks of a spent arc keep clear of him: one that touches the figure (1 px, corners too) reads as dirt on a boot, so it goes whole. */
+const FACE = new Set([P.head, P.eye, P.nose, P.mask]);
+/** The arc passes behind his head: a slash drawn across his face hid the one thing a glance finds him by (gate 1: he was lost inside his own swing). It still crosses his body. */
+function behindHead(smear, body) { for (let i = 0; i < smear.ramp.length; i++) if (smear.ramp[i] && FACE.has(body.part[i]) && body.ramp[i]) smear.ramp[i] = 0; }
 function clearOf(smear, solid) {
   const W = smear.w, seen = new Uint8Array(W * smear.h), near = (i) => { const x = i % W, y = (i / W) | 0; for (const b of solid) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) if (b.at(x + k, y + j)) return true; return false; };
   for (let s = 0; s < seen.length; s++) {
@@ -46,7 +49,7 @@ function build(clip, cel, facing, deg, kick) {
   const { mirror, v, p } = pose(clip, cel, facing), local = mirror ? (540 - deg) % 360 : deg, back = [], front = [], flip = (b) => (mirror ? b.mirror() : b), fx = (q) => (mirror ? [-q[0], q[1]] : q);
   const sockets = { head: fx([p.head[0], p.head[1] - 5]), feet: p.legs.map((l) => fx(l.a ? l.a : [l.x, l.y - 1])), tip: p.armC ? fx(p.armC.p[2]) : null, muzzle: null }, body = drawBody(p, v);
   if (p.gun) { const r = (local * Math.PI) / 180, k = [Math.round(-kick * Math.cos(r)), Math.round(-kick * Math.sin(r))], g = drawGunArm(kick ? { sh: p.gun.sh, pv: [p.gun.pv[0] + k[0], p.gun.pv[1] + k[1]] } : p.gun, local); (away(local) ? back : front).push(g.buf); sockets.muzzle = fx(g.muzzle); }
-  if (p.swing) { const s = drawSwing(p.swing, local); ((p.swing.layer ? p.swing.layer === 'back' : away(s.deg)) ? back : front).push(s.arm); if (s.smear) { if (p.swing.stage === 2) clearOf(s.smear, [body, ...back, ...front]); s.smear.tag = 'smear'; (BACK.has(v) ? back : front).push(s.smear); } sockets.tip = fx(s.tip); }
+  if (p.swing) { const s = drawSwing(p.swing, local); ((p.swing.layer ? p.swing.layer === 'back' : away(s.deg)) ? back : front).push(s.arm); if (s.smear) { if (p.swing.stage === 2) clearOf(s.smear, [body, ...back, ...front]); else behindHead(s.smear, body); s.smear.tag = 'smear'; (BACK.has(v) ? back : front).push(s.smear); } sockets.tip = fx(s.tip); }
   return { layers: [...back, body, ...front].map((b) => { const o = flip(b); if (b.tag) o.tag = b.tag; return o; }), sockets };
 }
 const get = (clip, cel, facing, aim, kick) => {

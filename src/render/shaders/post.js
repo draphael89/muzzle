@@ -47,7 +47,7 @@ void main(){
   // lamplight: next to no blue, so what is left above the blue is fire. Its hot part washes the surface toward its own grey, ramping with intensity
   vec3 W=lb.rgb*uExposure, cool=min(W,vec3(W.b)), hot=W-cool; float m=max3(hot), warm=m>1e-4?smoothstep(.02,.3,m/max(max3(W),1e-4)):0., core=smoothstep(.5,5.,m);
   if(warm>0.&&!actor){ hot.g*=mix(uAmber,1.,smoothstep(1.,9.,m)); W=hot+cool; }
-  vec3 Wc=shoulder(W,actor?1.6:uKnee); if(!actor) Wc=mix(Wc,max(Wc.r,Wc.b)*vec3(1.,.62,.2),warm*uCream*smoothstep(2.,12.,m)); // the hottest ground runs to cream gold
+  vec3 Wc=shoulder(W,actor?.7:uKnee); if(!actor) Wc=mix(Wc,max(Wc.r,Wc.b)*vec3(1.,.62,.2),warm*uCream*smoothstep(2.,12.,m)); // the hottest ground runs to cream gold
   // a fire's faint skirt only brightens the surface in its own hue: weak orange on green is olive. Its colour comes in with strength
   if(!actor&&warm>0.){ vec3 own=alb/max(lum(alb),1e-3); Wc=mix(lum(Wc)*mix(own,vec3(1.),.35),Wc,smoothstep(.25,2.,m)); }
   float sat=(max3(alb)-min3(alb))/max(max3(alb),1e-4);
@@ -77,7 +77,9 @@ void main(){
   if(s.obj>O_HERO&&s.obj<O_PROP&&!empty){ float k=0.; for(int i=0;i<4;i++){ ivec2 q=p+ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0); if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,textureSize(uG0,0)))) continue; int nb=int(texelFetch(uG0,q,0).a*255.+.5);
     if(nb==O_HERO) k=1.; else if(nb>s.obj&&nb<O_PROP) k=max(k,uKeyFoe); } c=mix(c,c*vec3(.1,.1,.14)+vec3(.002,.003,.004),k*uKey); }
   if(!empty&&!white&&!no) c=mix(c,uHaze*(.6+.4*lum(L)),uHazeAmt);
-  c+=bloom*(white?0.:empty?.3:1.);
+  // the halo is a tint, never a veil: it rolls off as it gets strong, and over a body it is cut to a quarter, so a blast beside the hero cannot wash him out (gate 1: he went cream inside his own detonation)
+  bloom/=1.+lum(bloom)*1.6;
+  c+=bloom*(white?0.:empty?.3:actor?.25:1.);
   // see-through: what hides an actor shows its shape, one step lighter, with a rim
   vec4 gh=texelFetch(uGhost,p,0); if(gh.r>.25){ vec3 gc=toLin(texelFetch(uRamp,ivec2(min(7,s.step+(gh.r>.75?3:1)),s.ramp),0).rgb); c=gh.g>.5?mix(max(c*1.25,gc*.9),vec3(.75,.72,.6),gh.r>.75?.55:.15):mix(max(c*1.15,gc*.7),vec3(.3,.34,.3),gh.r>.75?.35:.1); }
   if(uDebug==8){ o=vec4(toSrgb(c),1.); return; }
