@@ -46,24 +46,24 @@ export function createHud() {
   const shells = [0, 1, 2, 3].map(shell), shellEdge = edge(icon(SHELL)), shellPop = icon(SHELL, { P: 'W', p: 'W', q: 'w', G: 'W', g: 'W', b: 'w' });
   const paw = icon(PAW), pawRest = icon(PAW, PAW_REST), pawEdge = edge(paw);
   const soot = R.soot;
-  let hp = -1, ammo = -1, hpT = -999, ammoT = -999, ammoAt = 0, dryT = -999, readyT = -999, wasReady = true;
+  let hp = -1, ammo = -1, hpT = -999, ammoT = -999, ammoAt = 0, dryT = -999, readyT = -999, wasReady = true, hpFrom = 0; // hpFrom: health before the last loss
   return {
     /** a dry click: the cartridges shake for a moment */
     dry(tick) { dryT = tick; },
-    reset() { hp = -1; ammo = -1; hpT = ammoT = dryT = readyT = -999; wasReady = true; },
+    reset() { hp = -1; ammo = -1; hpT = ammoT = dryT = readyT = -999; wasReady = true; hpFrom = 0; },
     draw(ui, s) {
       const t = s.tick | 0, hpMax = s.hpMax || 6, per = 3, nShell = Math.ceil((s.ammoMax || 12) / per);
-      if (hp >= 0 && s.hp < hp) hpT = t; hp = s.hp;
+      if (hp >= 0 && s.hp < hp) { hpT = t; hpFrom = hp; } hp = s.hp;
       if (ammo >= 0 && s.ammo !== ammo) { ammoT = t; ammoAt = Math.min(nShell - 1, Math.floor((Math.max(s.ammo, ammo) - 1) / per)); } ammo = s.ammo;
       const ready = !(s.shoveCd > 0); if (ready && !wasReady) readyT = t; wasReady = ready;
       // health
       const X = 7, Y = 6, lost = t - hpT;
       for (let i = 0; i < hpMax; i++) {
-        const x = X + i * 9, jolt = lost < 6 && i >= hp - 0 ? 0 : 0;
+        const x = X + i * 9, jolt = lost < 3 && i >= hp && i < hpFrom ? 1 : 0; // a hip just lost drops a pixel for its first three ticks
         ui.set(soot, 0); ui.stamp(hipEdge, x, Y + jolt, false, soot);
         if (i < hp) ui.stamp(hip, x, Y);
-        else if (i === hp && lost < 5) ui.stamp(pop, x, Y); // the hip just lost goes white for five ticks, then leaves its husk
-        else ui.stamp(gone, x, Y);
+        else if (i === hp && lost < 5) ui.stamp(pop, x, Y + jolt); // the hip just lost goes white for five ticks, then leaves its husk
+        else ui.stamp(gone, x, Y + jolt);
       }
       // powder
       const SY = Y + 12, shake = t - dryT < 8 ? ((t - dryT) & 2 ? 1 : -1) : 0, gain = t - ammoT;
