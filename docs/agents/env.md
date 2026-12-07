@@ -475,8 +475,11 @@ family, stills.
 - The place: the Timberline as 'an active logging and land-surveying site' worked by 'an animal work crew'. The
   Hollow, seen first and cold, as 'a lived-in woodland homestead and ranger camp built into a giant tree', with the X
   unread ('a clan mark, trail rune, or warning'); seen again after the Timberline, 'a home under imminent threat',
-  the X 'unmistakably readable as the loggers' fell-mark' and the stakes 'the logging crew's survey boundary'. Met,
-  with the threat read only once the second place had been seen.
+  the X 'unmistakably readable as the loggers' fell-mark' and the stakes 'the logging crew's survey boundary'. **Met
+  in two of three views:** the mark asks for a home a survey is closing in on, and cold the Hollow did not read as
+  that. The first outside read, also cold, took the stakes as 'someone ... marking or cordoning off the trail into
+  the clearing'; this one did not. One read each, so the difference may be the reader; the notice came off the
+  trunk between the two (an inference, not tested).
 - **Programmer art: missed again.** In the Hollow 'not the scene as a whole', but: the staked line's cord ('a raw
   line primitive', 'a harsh, aliased cyan pixel line drawn over the grass'), the HUD ('thick black-outlined',
   'clunky next to the lineless world'), Bram's shadow ('an automatic skew-and-darken transform'), the pitcher
