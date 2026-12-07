@@ -35,8 +35,13 @@ vec3 shoulder(vec3 L,float k){ float m=max3(L); return m<=1.?L:L*((1.+k*(1.-exp(
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy), wp=p+uCam;
   /* a kick or a shake looks a few px past the room's edge: the finished picture again, mirrored. The floor alone was mirrored before
-     (gbuffer.js), and a room edged by hedge sprites has no floor under them, so every shake at the edge showed a strip of the void */
-  { ivec2 rs=textureSize(uOcc,0); wp=ivec2(wp.x<0?-1-wp.x:wp.x>=rs.x?2*rs.x-1-wp.x:wp.x,wp.y<0?-1-wp.y:wp.y>=rs.y?2*rs.y-1-wp.y:wp.y); p=clamp(wp-uCam,ivec2(0),textureSize(uG0,0)-1); }
+     (gbuffer.js), and a room edged by hedge sprites has no floor under them, so every shake at the edge showed a strip of the void.
+     Only along an axis where the room fills the view (the buffer is the view plus 2 px a side): a room narrower than the view stands
+     between bars of the void, and mirrored there the bars filled with a second stream and a second hedge */
+  if(uDebug!=15){ ivec2 rs=textureSize(uOcc,0), bs=textureSize(uG0,0);
+    if(rs.x>=bs.x-4) wp.x=wp.x<0?-1-wp.x:wp.x>=rs.x?2*rs.x-1-wp.x:wp.x;
+    if(rs.y>=bs.y-4) wp.y=wp.y<0?-1-wp.y:wp.y>=rs.y?2*rs.y-1-wp.y:wp.y;
+    p=clamp(wp-uCam,ivec2(0),bs-1); }
   Surf s=surf(p); vec3 srgb=texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb, alb=toLin(srgb);
   vec2 w=vec2(wp); bool no=unlit(s.cls), empty=s.ramp==0, hero=s.obj==O_HERO, actor=s.cls==C_ACTOR;
   vec4 lb=texelFetch(uLight,p,0), sn=texelFetch(uSun,p,0); vec3 bloom=texture(uBloom,(gl_FragCoord.xy+vec2(uPar))/(vec2(textureSize(uBloom,0))*2.)).rgb*uBloomK;
@@ -58,7 +63,7 @@ void main(){
   vec3 wa=mix(alb,vec3(lum(alb))*1.12,uWash*warm*mix(uSkirt,1.,core)*(actor?.22:s.cls==C_FOLIAGE?.6:1.)*(1.-.7*smoothstep(.45,.8,sat)*step(alb.b,alb.r)*step(alb.g,alb.r)));
   vec3 L=amb*(1.-(actor?.3:.8)*uAdapt*warm*core)+sun;
 
-  if(uDebug>0&&uDebug!=8){
+  if(uDebug>0&&uDebug!=8&&uDebug!=15){
     if(uDebug==1){ o=vec4(empty?vec3(0.):srgb,1.); return; }
     if(uDebug==2){ o=vec4(s.n*.5+.5,1.); return; }
     if(uDebug==3){ o=vec4(toSrgb(no?vec3(0.):shoulder(L+Wc,2.)*.4),1.); return; }

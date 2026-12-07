@@ -228,6 +228,16 @@ try {
     await clean(p, 'fx under shade'); await p.close();
   });
 
+  await section('past the edge', async () => {
+    // a shake 6 px past the east hedge of a room that fills the view: the strip is the picture again (mirrored), never the void
+    const p = await open(); await p.eval(`__game.goto('hollow', { lesson: false })`); await p.eval(`__game.step(2)`); await p.eval(`__game.press('right:150')`);
+    const strip = `(v,ref)=>{const g=__game; g.R.setView(v); g.app.cam.sx=6; g.app.draw(1); const z=g.R.readPixels(); g.app.cam.sx=0; g.R.setView('final'); const at=(x,y)=>{const i=(y*z.w+x)*4; return [z.data[i],z.data[i+1],z.data[i+2]]}; ref=ref||at(z.w-3,z.h>>1); let same=0,n=0; for(let y=60;y<z.h-60;y++) for(let x=z.w-6;x<z.w;x++){ const c=at(x,y); n++; if(Math.abs(c[0]-ref[0])<4&&Math.abs(c[1]-ref[1])<4&&Math.abs(c[2]-ref[2])<4) same++; } return {same,n,ref,camX:g.scene.cam.x,roomW:g.scene.room.w,viewW:z.w}}`;
+    const b = await p.eval(`(${strip})('noedge')`), a = await p.eval(`(${strip})('final',${J(b.ref)})`); // the control first: its strip is the void, and gives the void's colour
+    ok('the camera stands 6 px past the room there', a.camX >= a.roomW - a.viewW + 5, J(a));
+    ok('shaken past the east hedge, the strip is picture, not void (< 5% in the void colour)', a.same < a.n * 0.05, J(a)); ok('control: without the mirror the strip is the void (> 90%)', b.same > b.n * 0.9, J(b));
+    await clean(p, 'past the edge'); await p.close();
+  });
+
   await section('real input', async () => {
     // CDP key and mouse events through the browser's own event path, not input.press
     const p = await open(); await p.eval('__game.step(2)'); const x0 = (await p.eval('__game.state()')).hero.x;

@@ -315,7 +315,8 @@ Counts in the concept are ceilings. Nothing ships standing in.
 - **A hit flash is light, not paint.** Every actor flashes to the top of `blaze` for 2-4 ticks; rule 6 ("blaze
   belongs to Bram") governs authored pixels only.
 - **Past a room's edge the finished picture is mirrored** (`src/render/shaders/post.js`, the resolve pass): a kick or a
-  shake shows the room again, sprites and light included, never the void. The floor's own mirror in `gbuffer.js` alone
+  shake shows the room again, sprites and light included, never the void; only along an axis where the room fills the
+  view, so a room narrower than a wide window still stands between plain bars. The floor's own mirror in `gbuffer.js` alone
   left a dark strip wherever hedge sprites edge a room (found by the gate-4 reader).
 - **The sim owns `interact`.** The lesson no longer switches the pitcher; `room.safe` is set by the Hollow factory
   (`src/play/hollow.js`). A fight room must set `sim.canLeave = false` at its start; nothing changes rooms on `exit` yet.

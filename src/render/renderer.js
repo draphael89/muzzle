@@ -9,7 +9,7 @@ import { HUE, rampId, stepped } from './pack.js';
 import { gone } from './grid.js';
 import { benchRun } from './bench.js';
 
-export const VIEWS = ['final', 'albedo', 'normals', 'light', 'emissive', 'z', 'shadow', 'bloom', 'resolve', 'class', 'object', 'occluders', 'ghost', 'fx', 'lamps']; // index = uDebug
+export const VIEWS = ['final', 'albedo', 'normals', 'light', 'emissive', 'z', 'shadow', 'bloom', 'resolve', 'class', 'object', 'occluders', 'ghost', 'fx', 'lamps', 'noedge']; // index = uDebug. noedge = final without the mirror past the room's edge (the check's control)
 export const ALL_VIEWS = [...VIEWS, 'ground', 'ui', 'atlas'];
 /** look parameters, all changeable at runtime with setParam; art direction lives here and in moods.js */
 export const DEFAULTS = {
