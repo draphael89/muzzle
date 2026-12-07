@@ -131,7 +131,7 @@ const ROWS = [
       if (t === 24) { ev(s, 'enemy_die', { x: 90, y: 110, dir: -0.4, id: s.a, k: 'surveyor' }); s.enemies[s.a].state = 'die'; }
       if (t === 40) s.enemies[s.a].alive = false;
     }, cam: () => [136, 96] },
-  { name: 'bram', allow: ['glim', 'jade'], ticks: 60, every: 3, w: 128, h: 72, grounds: ['floor'], ring: true,
+  { name: 'bram', allow: ['glim', 'jade', 'danger'], ticks: 60, // danger: the hostile shot that hit him breaks up in its own colour (juice pass); nothing of Bram's own is danger every: 3, w: 128, h: 72, grounds: ['floor'], ring: true,
     tick(s, t) {
       if (t % 10 === 1 && t < 40) ev(s, 'step', { x: 70 + t, y: 110, n: (t / 10) & 1, k: ['grass', 'dirt', 'turf', 'water'][(t / 10) | 0] });
       if (t === 4) ev(s, 'roll', { x: 100, y: 112, dir: 0 }); if (t === 14) ev(s, 'player_hurt', { x: 116, y: 112, dir: PI, n: 1, k: 'shot' });

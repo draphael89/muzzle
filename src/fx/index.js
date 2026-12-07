@@ -44,7 +44,7 @@ const PRISE = [0.12, 0.12, 0.12, 0.2, 0, 0]; // px a tick it climbs
 const GRASS = 1, ASH = 2, BURN = 16; // grid: MAT.GRASS, CS.ASH, first burning state (src/game/grid.js)
 // ring kinds
 const RK = { PARRY: 0, DUST: 1 };
-const LIGHT_KINDS = new Set(['campfire', 'fire', 'flame', 'lamp', 'ember', 'glow', 'water', 'muzzle', 'shot', 'spark', 'bloom']);
+const LIGHT_KINDS = new Set(['campfire', 'fire', 'flame', 'lamp', 'ember', 'glow', 'water', 'muzzle', 'shot', 'spark', 'bloom', 'blast']);
 
 const ZFILL = 3; // the zone's body: one flat smoke step under the rim (2 read as a slab, none as chalk rings)
 const ZM = new Uint8Array(64 * 64), ZB = new Float64Array(24 * 3); // the zone cloud's mask and rim scallops, reused
@@ -168,13 +168,14 @@ class Fx {
       case 'powder_clear': if (e.id >= 0 && e.id < this.ne) { this.pipT[e.id] = 6; if (e.n > 0) this.puffAt(PK.S, 1, x, y - LIFT * 0.6, 0, 0.1, 0, 1); } break; // the powder falls off him
       case 'parry': {
         this.star(SK.PARRY, x, y);
-        const g = this.rings.take(10); this.rings.kind[g] = RK.PARRY; this.rings.x[g] = x; this.rings.y[g] = y; this.rings.r0[g] = 12; this.rings.r1[g] = 22; this.rings.seed[g] = (this.rand() * 65536) | 0;
-        for (let k = 0; k < 9; k++) this.spark(x, y + LIFT, LIFT, d + this.r(-0.42, 0.42), this.r(2.4, 5.2), (this.r(9, 15)) | 0, k < 3 ? 1 : 0);
-        this.kick(dcos(d), dsin(d), 2.5, 5); this.flashT = this.flashL = 4; this.flashV = 0.35; break;
+        const g = this.rings.take(9); this.rings.kind[g] = RK.PARRY; this.rings.x[g] = x; this.rings.y[g] = y; this.rings.r0[g] = 9; this.rings.r1[g] = 32; this.rings.seed[g] = (this.rand() * 65536) | 0;
+        for (let k = 0; k < 14; k++) this.spark(x, y + LIFT, LIFT, d + this.r(-0.55, 0.55), this.r(2.6, 6), (this.r(9, 16)) | 0, k < 5 ? 1 : 0);
+        this.kick(dcos(d), dsin(d), 2.5, 5); this.flashT = this.flashL = 1; this.flashV = 0.12; break; // one tick, barely: a veil over the whole screen hid the shots beside him (outside read, juice pass)
       }
       case 'swing_hit': {
         const big = e.k === 'third'; this.star(big ? SK.HITBIG : SK.HIT, x, y);
-        for (let k = 0; k < (big ? 7 : 4); k++) this.spark(x, y + LIFT, LIFT, d + this.r(-0.8, 0.8), this.r(1.8, 3.6), (this.r(6, 11)) | 0);
+        for (let k = 0; k < (big ? 11 : 7); k++) this.spark(x, y + LIFT, LIFT, d + this.r(-0.7, 0.7), this.r(2.2, big ? 5.4 : 4.4), (this.r(6, 12)) | 0, k < (big ? 3 : 1) ? 1 : 0);
+        this.puffAt(PK.DUST, 0, x - dcos(d) * 3, y + LIFT + 2, dcos(d) * 0.5, 0, 1); if (big) this.puffAt(PK.DUST, 0, x + dcos(d) * 7, y + LIFT + 3, dcos(d) * 0.7, 0, 3); // his feet scrape as the blow moves him
         if (big) this.kick(dcos(d), dsin(d), 1.5, 4);
         break;
       }
@@ -199,7 +200,7 @@ class Fx {
         for (let k = 0; k < 3; k++) this.bit(BK.LEAF, x, y, 2, d + PI + this.r(-1.2, 1.2), this.r(0.6, 1.4), this.r(0.8, 1.4), (this.r(40, 60)) | 0);
         break;
       }
-      case 'player_hurt': this.hurtT = 22; this.flashB = 8; this.star(SK.HURT, x, y - 14); this.kick(dcos(d), dsin(d), 3, 8); for (let k = 0; k < 5; k++) this.spark(x, y, 14, this.r(0, TAU), this.r(1.5, 3), 8); break;
+      case 'player_hurt': this.hurtT = 22; this.flashB = 3; this.shatT = e.k === 'shot' ? 0 : -1; this.shatNew = 1; this.shatX = x; this.shatY = y - 14; this.shatD = d; this.shatSeed = (this.rand() * 65536) | 0; this.star(SK.HURT, x, y - 14); this.kick(dcos(d), dsin(d), 3, 8); for (let k = 0; k < 5; k++) this.spark(x, y, 14, this.r(0, TAU), this.r(1.5, 3), 8); break;
       case 'clear': this.bloomT = 0; this.bloomX = x; this.bloomY = y; for (let k = 0; k < 22; k++) this.bit(BK.PETAL, x, y, this.r(4, 14), (k / 22) * TAU + this.r(-0.2, 0.2), this.r(1, 2.6), this.r(0.8, 1.8), (this.r(70, 110)) | 0); break;
       case 'detonate': this.blast(x, y, e.r, e.n, e.d); break;
       case 'cloud_blast': this.blast(x, y + LIFT, e.r, 1, e.d); break;
@@ -265,7 +266,6 @@ class Fx {
     const P = this.puffs; for (let i = 0; i < P.n; i++) if (P.life[i] > 0 && P.t[i] >= P.delay[i]) { P.x[i] += P.vx[i]; P.y[i] += P.vy[i]; P.vx[i] *= 0.92; P.vy[i] *= 0.92; }
     for (const p of this.pools) if (p !== this.kicks) p.age();
     for (let i = 0; i < this.ne; i++) { if (this.eFlash[i] > 0) this.eFlash[i]--; if (this.lockT[i] > 0) this.lockT[i]--; if (this.stunT[i] > 0) this.stunT[i]--; if (this.pipT[i] > 0) this.pipT[i]--; if (this.numT[i] >= 0 && ++this.numT[i] > 48) this.numT[i] = -1; }
-    if (this.flashB > 0) this.flashB--;
     if (this.bloomT >= 0 && ++this.bloomT > 84) this.bloomT = -1;
   }
 
@@ -315,7 +315,8 @@ class Fx {
     if (this.hurtT > 0) this.hurtT--; if (this.flashT > 0) this.flashT--;
     const h = this.hurtT > 16 ? 1 : this.hurtT / 16; O.post.hurt = h; O.post.vignette = Math.round(h * 18 * 100) / 100; O.post.flash = this.flashT > 0 ? this.flashV * (this.flashT / this.flashL) : 0;
     for (let i = 0; i < this.ne; i++) { const f = this.eFlash[i]; O.flash[i] = f <= 0 ? 0 : f > 1 ? 1 : 0.6; }
-    O.flashBram = this.flashB <= 0 ? 0 : this.flashB > 2 ? 1 : 0.6;
+    O.flashBram = this.flashB > 0 ? 1 : 0; if (this.flashB > 0) this.flashB--; // real ticks, not world steps: the freeze used to hold him white for 15
+    if (this.shatT >= 0) { if (this.shatNew) this.shatNew = 0; else if (++this.shatT > 8) this.shatT = -1; }
     if (this.bloomT >= 0) { this.ring.x = this.bloomX; this.ring.y = this.bloomY; this.ring.r = Math.min(150, this.bloomT * 2.2); O.bloomRing = this.ring; } else O.bloomRing = null;
     this.lights(sim);
   }
@@ -334,7 +335,7 @@ class Fx {
       if (S.life[i] <= 0) continue; const k = S.kind[i], f = 1 - S.t[i] / S.life[i];
       if (k === SK.PARRY) this.cand(110, 'muzzle', S.x[i], S.y[i] + LIFT, LIFT, 60, 'gold', 6, 1.8 * f, 0);
       else if (k === SK.LENS) this.cand(70, 'shot', S.x[i], S.y[i] + LIFT, LIFT, 30, 'danger', 6, 0.9 * f, 0);
-      else if (k === SK.HIT || k === SK.HITBIG || k === SK.FLECK || k === SK.HURT) this.cand(40, 'spark', S.x[i], S.y[i] + LIFT, LIFT, k === SK.FLECK ? 12 : 20, 'glim', 6, 0.5 * f, 0);
+      else if (k === SK.HIT || k === SK.HITBIG || k === SK.FLECK) this.cand(40, 'spark', S.x[i], S.y[i] + LIFT, LIFT, k === SK.FLECK ? 12 : 20, 'glim', 6, 0.5 * f, 0);
       else if (k === SK.LICK) this.cand(45, 'flame', S.x[i], S.y[i], 4, 24, 'flame', 6, 0.6 * f, 0.5);
     }
     for (let c = 0; c < this.clusterN; c++) { const n = this.clN[c]; this.cand(60 + Math.min(20, n), 'fire', this.clX[c], this.clY[c], 6, 26 + Math.min(44, n * 1.6), 'flame', 5, 0.55 + Math.min(1, n / 18) * 0.8, 1); }
@@ -378,6 +379,7 @@ class Fx {
     this.drawFriendly(F, sim, alpha);
     this.drawMuzzles(F);
     this.drawStars(F);
+    this.drawShatter(F);
     this.drawTells(F, sim);
     this.drawHostile(F, sim, alpha);
     GUARD.on = 0;
@@ -563,7 +565,7 @@ class Fx {
     const P = this.rings;
     for (let i = 0; i < P.n; i++) {
       if (P.life[i] <= 0) continue; const u = P.t[i] / P.life[i], r = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - u) * (1 - u)), sd = P.seed[i] | 0;
-      if (P.kind[i] === RK.PARRY) { const t = P.t[i] - 2; if (t < 0) continue; const v = t / (P.life[i] - 2), rr = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - v) * (1 - v)); brokenRing(F, P.x[i], P.y[i], Math.round(rr), v < 0.3 ? 2 : 1, 8, 1.05 - v * 0.8, sd, 'glim', v < 0.5 ? 7 : 5, 6, 200); }
+      if (P.kind[i] === RK.PARRY) { const v = P.t[i] / P.life[i], rr = P.r0[i] + (P.r1[i] - P.r0[i]) * (1 - (1 - v) * (1 - v)); brokenRing(F, P.x[i], P.y[i], Math.round(rr), v < 0.25 ? 3 : v < 0.6 ? 2 : 1, 8, 1.1 - v * 0.8, sd, 'glim', v < 0.5 ? 7 : 5, 6, 200); } // out of the freeze frame itself: thick, then thinning
       else brokenRing(G, P.x[i], P.y[i], Math.round(r), 1, 9, 1.1 - u, sd, 'loam', 6, 5, 0);
     }
   }
@@ -592,6 +594,18 @@ class Fx {
       if (k === SK.PARRY) { parryStar(F, x, y, c, t); continue; }
       F.cel(set[c], x, y);
       if (this.fault === 'ramp' && k === SK.HIT) F.set('gold', 6, 0).px(x, y - 5);
+    }
+  }
+
+  /** the shot that hit Bram breaks on him: a ring and shards thrown on past his chest, in the shot's own colour (only a shot does this: a slam, a blast and fire have their own pictures). On real ticks, so the freeze is not a dead picture */
+  drawShatter(F) {
+    const t = this.shatT; if (!(t >= 0) || t > 8) return;
+    const x = this.shatX, y = this.shatY, d = this.shatD, sd = this.shatSeed | 0;
+    if (t < 6) brokenRing(F, x, y, Math.round(5 + t * 3), t < 2 ? 2 : 1, 7, 1.05 - t * 0.13, sd, 'danger', t < 3 ? 7 : 5, 5, 220);
+    for (let k = 0; k < 8; k++) {
+      if (t > 4 + (k & 3)) continue; // they drop out one by one
+      const a = d + (k - 3.5) * 0.36 + (rnd(sd, k) - 0.5) * 0.3, r = 5 + t * (2.4 + rnd(sd, k, 7) * 1.6), s = t < 3 ? 3 : 2;
+      F.set('danger', t < 2 ? 7 : 6, 220).rect(Math.round(x + dcos(a) * r) - (s >> 1), Math.round(y + dsin(a) * r * 0.8) - (s >> 1), s, s);
     }
   }
 

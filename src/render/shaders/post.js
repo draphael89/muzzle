@@ -6,8 +6,8 @@ uniform sampler2D uRamp,uFxR,uFxS,uFxE; uniform ivec2 uPar,uFxOff; uniform int u
 void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*2-uPar, lim=textureSize(uG0,0); vec3 c=vec3(0.);
   for(int i=0;i<4;i++){ ivec2 p=b+ivec2(i&1,i>>1); if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,lim))) continue;
     if(uFxOn==1){ ivec2 q=p-uFxOff; if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,textureSize(uFxR,0)))){ int r=int(texelFetch(uFxR,q,0).r*255.+.5); if(r>0){ float e=texelFetch(uFxE,q,0).r; c+=toLin(texelFetch(uRamp,ivec2(int(texelFetch(uFxS,q,0).r*255.+.5),r),0).rgb)*e*e*.8; continue; } } }
-    Surf s=surf(p); if(s.em<=0.) continue; vec3 a=toLin(texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb);
-    float k=s.em*s.em; if(flashed(s)) k=.1; c+=a*k; }
+    Surf s=surf(p); if(s.em<=0.||flashed(s)) continue; vec3 a=toLin(texelFetch(uRamp,ivec2(s.step,s.ramp),0).rgb); // a body flashed white is a hard white shape with no halo: the glow round it read as a bubble
+    float k=s.em*s.em; c+=a*k; }
   o=vec4(c*.25,1.); }`;
 export const DOWN_FS = HEAD + `uniform sampler2D uSrc; uniform vec2 uPx; out vec4 o; void main(){ vec2 c=gl_FragCoord.xy*uPx; vec2 t=uPx*.5;
   o=.25*(texture(uSrc,c+vec2(-t.x,-t.y))+texture(uSrc,c+vec2(t.x,-t.y))+texture(uSrc,c+vec2(-t.x,t.y))+texture(uSrc,c+t)); }`;
@@ -79,6 +79,7 @@ void main(){
   if(!empty&&!white&&!no) c=mix(c,uHaze*(.6+.4*lum(L)),uHazeAmt);
   // the halo is a tint, never a veil: it rolls off as it gets strong, and over a body it is cut to a quarter, so a blast beside the hero cannot wash him out (gate 1: he went cream inside his own detonation)
   bloom/=1.+lum(bloom)*1.6;
+  { float bl=lum(bloom), bq=bl<.045?0.:bl<.12?.07:bl<.26?.17:.32; bloom*=bq/max(bl,1e-4); } // the halo steps: three hard bands and no tail. A smooth glow round a flash read as engine bloom (two outside reads, juice pass)
   c+=bloom*(white?0.:empty?.3:actor?.25:1.);
   // see-through: what hides an actor shows its shape, one step lighter, with a rim
   vec4 gh=texelFetch(uGhost,p,0); if(gh.r>.25){ vec3 gc=toLin(texelFetch(uRamp,ivec2(min(7,s.step+(gh.r>.75?3:1)),s.ramp),0).rgb); c=gh.g>.5?mix(max(c*1.25,gc*.9),vec3(.75,.72,.6),gh.r>.75?.55:.15):mix(max(c*1.15,gc*.7),vec3(.3,.34,.3),gh.r>.75?.35:.1); }

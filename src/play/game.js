@@ -11,7 +11,7 @@ const DEG = 180 / Math.PI;
 const KICK = [3, 3, 2, 2, 1, 1]; // gun recoil in px on the ticks after a shot
 const BLOB = { bram: { rx: 7, ry: 3 }, surveyor: { rx: 9, ry: 3 }, bulwark: { rx: 12, ry: 4 }, intern: { rx: 6, ry: 2 }, bailiff: { rx: 7, ry: 3 }, dummy: { rx: 8, ry: 3 }, pitcher: { rx: 10, ry: 3 } };
 const LIES = { bulwark: 1, intern: 1, bailiff: 1 }; // an animal's body lies where it fell, then breaks up; the Surveyor is a machine and dissolves as it drops
-const BODIES = 8, LIE = 300, BREAK = 40; // bodies kept at once; ticks one lies; the last of them it breaks up over
+const BODIES = 16, LIE = 7200, BREAK = 40; // the floor keeps the fight: a body lies two minutes, or until sixteen later ones have fallen // bodies kept at once; ticks one lies; the last of them it breaks up over
 const E_CLIP = { move: 'walk', plant: 'plant', aim: 'aim', fire: 'fire', rest: 'rest', stun: 'stun', die: 'die', idle: 'idle' };
 const deg = (a) => ((a * DEG) % 360 + 360) % 360;
 
@@ -28,7 +28,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
   const inp = { mx: 0, my: 0, ax: null, ay: null, fire: false, swing: false, roll: false, shove: false, interact: false, fireHeld: false, swingHeld: false };
   const animated = (painted && painted.animated) || [], fringe = painted && painted.sprites ? painted.sprites.filter((r) => r.cells && r.cells.length) : [];
   const ambient = painted && painted.emitters && painted.emitters.length ? createAmbient({ seed, emitters: painted.emitters }).warm() : null;
-  let kickT = 99, hurtT = 99, idleT = 0;
+  let kickT = 99, hurtT = 99, idleT = 0, parrySwing = -1;
 
   const S = {
     room, painted, grid: sim.grid, actors, shots: [], zones: [], lights: [], cam: { x: 0, y: 0 }, post: { vignette: 0, danger: 0, flash: 0, freezeTint: 0 }, t: 0, mood: null, bloomRing: null, particles: null, labels: null,
@@ -50,13 +50,16 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
     let clip = 'idle', t = 1, aim = deg(p.aim);
     if (p.dead) { clip = 'die'; t = p.t; }
     else if (p.state === 'roll') { clip = 'roll'; t = p.t; aim = deg(Math.atan2(p.rollY, p.rollX)); }
-    else if (p.state === 'swing' && p.swing) { clip = 'swing' + p.swingN; t = p.t; aim = deg(p.swing.angle); }
+    else if (p.state === 'swing' && p.swing) {
+      clip = 'swing' + p.swingN; t = p.t; aim = deg(p.swing.angle);
+      if (parrySwing === p.swingSerial) { const w = sim.C.hedge_cleaver.swings[p.swingN - 1].wind; if (t <= w) t = w + 1; } // a ball struck back in the wind-up: the stop holds him in the contact drawing, not in the wind-up
+    }
     else if (p.state === 'shove') { clip = 'shove'; t = p.t; aim = deg(Math.atan2(p.shoveY, p.shoveX)); }
     else if (hurtT < 10) { clip = 'hurt'; t = hurtT + 1; }
     else { const moving = p.vx * p.vx + p.vy * p.vy > 0.04, name = moving ? 'run' : 'idle'; if (h.clip !== name) idleT = 0; idleT++; clip = name; t = idleT; }
     h.clip = clip; h.cel = celAt(ART.bram.clips[clip], t < 1 ? 1 : t); h.facing = ART.bram.facingOf(aim);
     h.aim = aim; h.kick = kickT < KICK.length && clip !== 'roll' ? KICK[kickT] : 0;
-    h.flash = p.flash > 0 ? 1 : p.immune > 0 && !p.dead && ((sim.tick >> 2) & 1) ? 0.45 : 0;
+    h.flash = hurtT < 3 ? 1 : p.immune > 0 && !p.dead && ((sim.tick >> 1) & 1) ? 0.6 : 0; // white for three real ticks (the freeze used to hold it for fifteen), then he blinks for as long as he cannot be hurt
   }
 
   function showFoes() {
@@ -88,6 +91,7 @@ export function createGame({ seed = 1, room, painted, fx = null, audio = null, f
       const e = ev[i];
       if (e.type === 'fire') kickT = 0;
       else if (e.type === 'player_hurt') hurtT = 0;
+      else if (e.type === 'parry') parrySwing = p.swingSerial;
       else if (e.type === 'enemy_hurt' && e.id >= 0) { foe[e.id].hurtT = 0; foe[e.id].big = false; }
       else if (e.type === 'detonate' && e.id >= 0) { foe[e.id].hurtT = 0; foe[e.id].big = true; }
       else if (e.type === 'pitch' && pitcher) pitcher.throwT = 0;

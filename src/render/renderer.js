@@ -18,7 +18,8 @@ export const DEFAULTS = {
 };
 const MIN_W = 480, MIN_H = 270, MAX_W = 640, MAX_H = 360, OVER = 2, SHADOWS = 6;
 // light kinds: [profile (1 hot, 0 soft), gain (0 = warm fire, 1 = cool, 2 = friendly glow)]. An unknown kind throws: a default profile once drew a beige disc
-const KIND = { campfire: [1, 0], fire: [1, 0], flame: [1, 0], lamp: [1, 0], ember: [0.6, 0], glow: [0, 1], water: [0, 1], muzzle: [0.15, 2], shot: [0.15, 2], spark: [0.6, 2], bloom: [0, 1] };
+// The third number: 0 = a smooth pool; n = the falloff in n hard bands. What flashes (a shot, a spark, a blast) is banded: a smooth glow round a flash read as engine bloom, not as pixel art
+const KIND = { campfire: [1, 0, 0], fire: [1, 0, 0], flame: [1, 0, 0], lamp: [1, 0, 0], ember: [0.6, 0, 0], glow: [0, 1, 0], water: [0, 1, 0], muzzle: [0.15, 2, 3], shot: [0.15, 2, 2], spark: [0.6, 2, 2], bloom: [0, 1, 0], blast: [1, 0, 3] };
 const RGB = new Float64Array(3), DOFF = new Int32Array(4);
 const hash3 = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (((h ^ (h >>> 16)) >>> 0) / 4294967296 * 3) | 0; };
 
@@ -148,7 +149,7 @@ export function createRenderer(canvas) {
       if (q[0] === 1) { const m = Math.max(r, g, b) || 1; r = r / m; g = Math.max(0.36, Math.min(0.42, g / m)); b = Math.min(0.03, b / m); } // amber, never salmon or rust: enough green, hardly any blue. The resolve runs the middle to cream gold
       let sh = 0; if (l.shadow) for (let j = 0; j < Math.min(c, SHADOWS); j++) if (topI[j] === i) sh = Math.max(0, Math.min(1, (cut - topD[j]) / 32));
       let bits = 0; if (sh > 0) { const rr = (l.r + 24) * (l.r + 24); for (let j = 0; j < n.cast; j++) { const dx = A.c0[j * 4] - l.x, dy = A.c0[j * 4 + 1] - l.y, dd = dx * dx + dy * dy; if (dd < rr && dd > 49) bits |= 1 << j; } }
-      D[o] = l.x; D[o + 1] = l.y; D[o + 2] = l.z; D[o + 3] = l.r; D[o + 4] = r * pw; D[o + 5] = g * pw; D[o + 6] = b * pw; D[o + 7] = sh; D[o + 8] = bits; D[o + 9] = sh > 0 ? room.occ.ownId(l.x, l.y, l.z) : 254; D[o + 10] = q[0]; D[o + 11] = 0;
+      D[o] = l.x; D[o + 1] = l.y; D[o + 2] = l.z; D[o + 3] = l.r; D[o + 4] = r * pw; D[o + 5] = g * pw; D[o + 6] = b * pw; D[o + 7] = sh; D[o + 8] = bits; D[o + 9] = sh > 0 ? room.occ.ownId(l.x, l.y, l.z) : 254; D[o + 10] = q[0]; D[o + 11] = q[2];
     }
     return k;
   }

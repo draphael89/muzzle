@@ -44,7 +44,7 @@ int ownOcc(vec2 g){ int k=occId(g); if(k==0) k=occId(g-vec2(0.,1.)); if(k==0) k=
 `;
 
 // point lights. instance: a = x, y (world ground), z, r   b = linear colour * power, shadow strength   c = caster bits, own occluder id, profile, -
-// profile 0 = soft, 1 = hot (fire, campfire: gold core, amber body)
+// profile 0 = soft, 1 = hot (fire, campfire: gold core, amber body); c.w = bands (0 = smooth)
 export const LIGHT_VS = HEAD + `
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
 uniform vec2 uView; uniform ivec2 uCam; flat out vec4 vA,vB; flat out ivec2 vC; flat out vec2 vP;
@@ -57,7 +57,8 @@ void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); Surf s=surf(p); vec2 w2=vec2(p+uCam)+.5;
   if(unlit(s.cls)||s.ramp==0) discard;
   vec3 P=vec3(w2.x-.5,w2.y-.5+s.z,s.z), D=vA.xyz-P; float d=length(D); vec3 Df=vec3(D.xy,D.z*uFlat); float df=length(Df); if(df>=vA.w) discard;
-  float q=1.-df/vA.w, hot=vP.x, fq=mix(q*q*(3.-2.*q)*q,pow(q,uFall),hot);
+  float q=1.-df/vA.w, hot=vP.x; if(vP.y>0.){ q=floor(q*(vP.y+1.))/vP.y; if(q<=0.) discard; } // a flash falls off in hard bands, and its outermost ring is cut: no faint skirt
+  float fq=mix(q*q*(3.-2.*q)*q,pow(q,uFall),hot);
   float nl; vec3 n=s.n;
   if(s.cls==C_PART) nl=.8; else { float w=s.cls==C_ACTOR?.45:mix(uWallWrap,uWrap,clamp(n.z,0.,1.)); nl=max(0.,(dot(n,D/max(d,1.))+w)/(1.+w)); }
   float at=fq*nl;
