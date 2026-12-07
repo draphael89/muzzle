@@ -180,7 +180,7 @@ export function stumpRows(m, w, h, f = FEATURES) {
       if (!clear(x, y, r)) continue;
       const q = (k) => rnd(496 + k, L.seed * 64 + j, x);
       const lean = q(1) < 0.4 ? 0 : q(2) < 0.5 ? -1 : 1, top = size === 0 ? 3 + Math.floor(q(3) * 3) : size === 1 ? 4 + Math.floor(q(3) * 4) : 6 + Math.floor(q(3) * 4);
-      const mk = q(4), mark = L.old ? (mk < 0.7 ? 'none' : 'tally') : size === 0 ? (mk < 0.45 ? 'tally' : mk < 0.6 ? 'cross' : 'none') : mk < 0.45 ? 'num' : mk < 0.75 ? 'tally' : mk < 0.85 ? 'cross' : 'none';
+      const mk = q(4), mark = L.old ? (mk < 0.8 ? 'none' : 'tally') : size === 0 ? (mk < 0.3 ? 'tally' : mk < 0.4 ? 'cross' : 'none') : mk < 0.32 ? 'num' : mk < 0.56 ? 'tally' : mk < 0.66 ? 'cross' : 'none';
       out.push({ x, y, r, n: 0, size, lean, top, kind: 'stump', mark, tally: 1 + Math.floor(q(5) * 4), torn: !L.old && size > 0 && q(6) < 0.35, stripped: q(7) < 0.25, log: !L.old && size > 0 && q(8) < 0.3 ? (q(9) < 0.5 ? -1 : 1) : 0, old: !!L.old });
     }
   }
@@ -213,8 +213,12 @@ export function masks(room) {
   for (const [px, py, len, which, spill] of f.puddles) {
     let s0 = 0, bd = 1e9; for (const [x, y, s] of TK.C) { const d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; s0 = s; } }
     for (const bed of which === 2 ? [TK.A, TK.B] : [which ? TK.B : TK.A]) for (const [bx, by, hw, s] of bed) {
-      const u = (s - s0) / (len / 2); if (u <= -1 || u >= 1) continue; const r = (hw + spill) * Math.sqrt(1 - u * u) * (0.75 + 0.5 * vn(s / 6, 1.5, px));
-      for (let y = Math.floor(by - r - 1); y <= by + r + 1; y++) for (let x = Math.floor(bx - r - 1); x <= bx + r + 1; x++) if (x >= 0 && y >= 0 && x < w && y < h && (x + 0.5 - bx) ** 2 + (y + 0.5 - by) ** 2 <= r * r) water[y * w + x] = 1;
+      // no two alike: one end blunt and the other drawn out, the width pinching and swelling, a neck that may part it in two,
+      // and the water lying against one bank more than the other
+      const u0 = (s - s0) / (len * 0.65); if (u0 <= -1 || u0 >= 1) continue; const sk = (vn(px / 7, py / 7, 3) - 0.5) * 1.2, u = u0 + sk * (1 - u0 * u0) * 0.5;
+      const body = Math.max(0, 1 - Math.abs(u) ** (1.4 + vn(px, 2.5, 4) * 1.6)), lumpy = 0.45 + 0.9 * vn(s / 3.2, py / 9, px), neck = vn(s / 5.5, 7.5, py) < 0.26 ? 0.25 : 1;
+      const r = (hw + spill) * 1.45 * Math.sqrt(body) * lumpy * neck; if (r < 0.7) continue; const side = (vn(s / 8, 9.5, px + py) - 0.5) * hw * 1.4, cx = bx + side * 0.6, cy = by + side * 0.5;
+      for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) if (x >= 0 && y >= 0 && x < w && y < h && (x + 0.5 - cx) ** 2 + ((y + 0.5 - cy) * 1.15) ** 2 <= r * r) water[y * w + x] = 1;
     }
     if (which === 2) for (let k = 1; k < TK.C.length; k++) { const u = (TK.C[k][2] - s0) / (len / 2.6); if (u <= -1 || u >= 1) continue; const q = [TK.A[k - 1], TK.A[k], TK.B[k], TK.B[k - 1]]; for (let y = Math.floor(Math.min(q[0][1], q[1][1], q[2][1], q[3][1])); y <= Math.max(q[0][1], q[1][1], q[2][1], q[3][1]); y++) for (let x = Math.floor(Math.min(q[0][0], q[1][0], q[2][0], q[3][0])); x <= Math.max(q[0][0], q[1][0], q[2][0], q[3][0]); x++) if (inPoly(q, x + 0.5, y + 0.5)) water[y * w + x] = 1; } // the broad pool lies over the verge too
   }

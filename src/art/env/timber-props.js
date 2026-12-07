@@ -142,13 +142,18 @@ function cordwood(seed, st) {
 export function stake(seed, k) {
   return once(`stake-${k}`, () => {
     const hold = [[22, 16, 20], [18, 22, 16], [20, 18, 24]][k % 3];
+    // each stake as it was driven: its own height and lean, the ribbon tied higher or lower, long, short or torn to a stub, some with a
+    // painted top, one knocked askew
+    const q0 = (i) => hash(k, i, 517), H = 14 + Math.floor(q0(1) * 6), lean = q0(2) < 0.25 ? -1 : q0(2) > 0.8 ? 1 : 0, knock = q0(3) < 0.15 ? 2 * (q0(4) < 0.5 ? -1 : 1) : 0;
+    const tieZ = H - 5 - Math.floor(q0(5) * 4), tlen = q0(6) < 0.2 ? 2 : 4 + Math.floor(q0(7) * 4), cap = q0(8) < 0.35;
+    const xs = (z) => 3 + Math.round(((lean + knock) * z) / 18);
     const cels = [0, 1, 2].map((c) => {
       const b = new Buf(16, 26, 4, 24);
-      for (let z = 0; z <= 18; z++) for (let q = 0; q < 2; q++) { if (z === 18 && q === 1) continue; b.set('wood', q === 0 ? (z > 15 ? 6 : 5) : 3, { n: q === 0 ? nid(-0.8, 0.4, 0.3) : N_SOUTH, z, em: 0, part: PART.PROP }).px(3 + q, 24 - z); }
+      for (let z = 0; z <= H; z++) for (let q = 0; q < 2; q++) { if (z === H && q === 1) continue; const top = cap && z > H - 3; b.set(top ? 'patina' : 'wood', top ? (q === 0 ? 5 : 3) : q === 0 ? (z > H - 3 ? 6 : 5) : 3, { n: q === 0 ? nid(-0.8, 0.4, 0.3) : N_SOUTH, z, em: 0, part: PART.PROP }).px(xs(z) + q, 24 - z); }
       b.set('wood', 4, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(1, 24).px(2, 24); b.set('wood', 2, { n: N_UP, z: 0, em: 0, part: PART.PROP }).px(5, 24).px(6, 24); // driven in: the earth heaved round the foot
-      b.set('wood', 3, { n: N_SOUTH, z: 12, em: 0, part: PART.PROP }).px(3, 12); // the knot the ribbon is tied over
-      const tails = [[[5, 9], [6, 9], [7, 10], [8, 10], [9, 11], [10, 11], [11, 12]], [[5, 9], [6, 9], [7, 9], [8, 8], [9, 8], [10, 9], [11, 9]], [[5, 9], [6, 10], [7, 11], [8, 11], [9, 12], [10, 13], [11, 13]]][(c + k) % 3];
-      for (const [x, y] of tails) { b.set('patina', 6, { n: N_BILL, z: 24 - y, em: 0, part: PART.PROP }).px(x, y); b.set('patina', 4, { n: N_BILL, z: 23 - y, em: 0, part: PART.PROP }).px(x, y + 1); }
+      const ty = 24 - tieZ, tx = xs(tieZ) + 2; b.set('wood', 3, { n: N_SOUTH, z: tieZ, em: 0, part: PART.PROP }).px(tx - 2, ty); // the knot the ribbon is tied over
+      const sh = [[0, 0, 1, 1, 2, 2, 3, 3], [0, 0, 0, -1, -1, 0, 0, 1], [0, 1, 2, 2, 3, 4, 4, 5]][(c + k) % 3];
+      for (let i = 0; i < tlen; i++) { const x = tx + i, y = ty + sh[i]; b.set('patina', 6, { n: N_BILL, z: 24 - y, em: 0, part: PART.PROP }).px(x, y); b.set('patina', 4, { n: N_BILL, z: 23 - y, em: 0, part: PART.PROP }).px(x, y + 1); }
       return b;
     });
     return { cels, hold };

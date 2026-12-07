@@ -26,8 +26,7 @@ export function cutoverPlan(ctx) {
   const { w, h, m, room, seed } = ctx, s = seedOf(seed, 'cutover'), F = room.features, t = new Uint8Array(w * h).fill(5);
   const wallD = distTo(w, h, (i) => m.hedge[i] || m.slash[i] || m.crown[i]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, D = 7 + 16 * vnoise(x / 64, y / 52, s + 1); if (wallD[i] < D) t[i] = 4;
-    // broad drifts of paler, drier sedge out in the open, well clear of the darker ground under the hedges
-    else if (wallD[i] > D + 10 && vnoise(x / 58, y / 40, s + 13) + 0.18 * vnoise(x / 17, y / 13, s + 14) > 0.66) t[i] = 6; }
+  }
   const r = rng(s + 2), stamp = (x0, y0, k, mir) => { const mp = SCUFF[k]; for (let j = 0; j < mp.length; j++) for (let q = 0; q < mp[0].length; q++) if (mp[j][mir ? mp[0].length - 1 - q : q] === '#') { const X = x0 + q, Y = y0 + j; if (X >= 0 && Y >= 0 && X < w && Y < h) t[Y * w + X] = 3; } };
   // work spots: [x, y, solid rx, ry, fade reach, scuffs]
   const T0 = F.tent, K = F.sawpit, S = F.stack, B = F.oak.spine[0];
@@ -51,9 +50,14 @@ function trackRaster(ctx) {
     const q = [T.A[k - 1], T.A[k], T.B[k], T.B[k - 1]]; const x0 = Math.floor(Math.min(...q.map((p) => p[0]))), x1 = Math.ceil(Math.max(...q.map((p) => p[0]))), y0 = Math.floor(Math.min(...q.map((p) => p[1]))), y1 = Math.ceil(Math.max(...q.map((p) => p[1])));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < w && y < h && inQuad(q, x + 0.5, y + 0.5)) r[y * w + x] = 1;
   }
-  for (const bed of [T.A, T.B]) for (const [bx, by, hw] of bed) for (let y = Math.floor(by - hw - 1); y <= by + hw + 1; y++) for (let x = Math.floor(bx - hw - 1); x <= bx + hw + 1; x++) {
-    if (x < 0 || y < 0 || x >= w || y >= h) continue; const d = Math.sqrt((x + 0.5 - bx) ** 2 + (y + 0.5 - by) ** 2), i = y * w + x;
-    if (d < hw - 0.7) r[i] = 2; else if (d < hw + 0.3 && r[i] !== 2) r[i] = 3;
+  // each bed a continuous stroke: distance to its centre line segment by segment, the half-width carried along, so the bed never beads
+  for (const bed of [T.A, T.B]) for (let k = 1; k < bed.length; k++) {
+    const [ax, ay, ha] = bed[k - 1], [bx, by, hb] = bed[k], hw = Math.max(ha, hb) + 1;
+    for (let y = Math.floor(Math.min(ay, by) - hw); y <= Math.max(ay, by) + hw; y++) for (let x = Math.floor(Math.min(ax, bx) - hw); x <= Math.max(ax, bx) + hw; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h) continue; const px = x + 0.5, py = y + 0.5, vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L2));
+      const d = Math.hypot(px - ax - vx * t, py - ay - vy * t), hh = ha + (hb - ha) * t, i = y * w + x;
+      if (d < hh - 0.6) r[i] = 2; else if (d < hh + 0.4 && r[i] !== 2) r[i] = 3;
+    }
   }
   return r;
 }
@@ -172,6 +176,16 @@ export function dressCutover(ctx) {
   // a few quiet ones in the open so no big slab is left bare
   const r = rng(s + 7);
   for (let y = 16; y < h; y += 56) for (let x = 12; x < w; x += 78) { if (hash(x, y, s + 13) < 0.45) continue; const jx = x + r.int(-14, 14) + (((y / 42) | 0) % 2) * 26, jy = y + r.int(-10, 10); if (jx < 0 || jy < 0 || jx >= w || jy >= h || floor.ramp[jy * w + jx] !== R.sedge || floor.part[jy * w + jx] !== PART.FLOOR) continue; tuft(jx, jy, TUFTS[[3, 1, 5][r.int(0, 2)]], floor.step[jy * w + jx], r() < 0.5); }
+  // the felling's litter: snapped twigs and bark chips flung out from the stumps and the oak, thicker near them, none on the track or yard
+  { const src = [...room.stumps.map((q) => [q.x, q.y, 40]), ...room.features.oak.spine.map((p) => [p[0], p[1], 60])], rr = rng(s + 21);
+    const twig = (x0, y0, a, l, tone) => { const pts = []; for (let k = 0; k < l; k++) { const x = Math.round(x0 + dcos(a) * k), y = Math.round(y0 + dsin(a) * k * 0.7); if (!free(x, y) || dress.m[y * w + x]) return; pts.push([x, y]); }
+      pts.forEach(([x, y], k) => { floor.set(k === l - 1 ? 'wood' : 'bark', k === l - 1 ? 5 : tone, { n: N_UP, z: 0, em: 0, part: PART.LITTER }).px(x, y); dress.mark(x, y); }); };
+    for (let y = 10; y < h - 10; y += 9) for (let x = 6 + ((y * 5) % 13); x < w - 6; x += 13) {
+      const jx = x + rr.int(-5, 5), jy = y + rr.int(-4, 4); let near = 0; for (const [sx, sy, R0] of src) { const d = Math.hypot(jx - sx, jy - sy); if (d < R0) near = Math.max(near, 1 - d / R0); }
+      if (rr() > 0.06 + near * 0.5) continue;
+      if (rr() < 0.6) twig(jx, jy, rr() * 6.2832, 3 + rr.int(0, 3), rr() < 0.5 ? 2 : 3);
+      else { const tone = rr() < 0.5 ? 3 : 4; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]].slice(0, 2 + rr.int(0, 1))) if (free(jx + dx, jy + dy) && !dress.m[(jy + dy) * w + jx + dx]) { floor.set('bark', tone, { n: N_UP, z: 0, em: 0, part: PART.LITTER }).px(jx + dx, jy + dy); dress.mark(jx + dx, jy + dy); } }
+    } }
   // last, the shade and lifts above can line up into a ruled edge: jog the floor's own values once more (only sedge against sedge changes)
   { const sedge = R.sedge, t = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) t[i] = floor.part[i] === PART.FLOOR && floor.ramp[i] === sedge && !dress.m[i] ? floor.step[i] : 0;
