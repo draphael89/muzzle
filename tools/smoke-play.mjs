@@ -101,9 +101,11 @@ for (const k of ['bram.idle', 'bram.run', 'bram.roll', 'bram.swing1', 'bram.swin
   const H = createHollow({ seed }), L = H.lesson, p = H.sim.player, ui = new Overlay(480, 270), g = new Overlay(484, 274), f = new Overlay(484, 274);
   const I = { mx: 0, my: 0, ax: 400, ay: 200, fire: false, swing: false, roll: false, shove: false, interact: false };
   if (!H.painted.animated.every((r) => r.buf)) fail('hollow: an animated room sprite has no drawing before the first step');
+  let cueAge = 0;
   for (let t = 0; t < 1800 && L.marks.free < 0; t++) {
     I.mx = t > 50 && t < 80 ? 1 : 0; I.my = 0; I.swing = I.fire = false;
-    if (L.cue && t % 6 === 0) { I.ax = L.orb.x; I.ay = L.orb.y; I.swing = true; }
+    /* one press per lit key, a person's reaction after it lights (the lesson's own LEAD of 10 ticks): only the first swing of a string strikes a shot back, so a script that mashed the key would be blocked, as a person who mashed it would be */
+    if (L.cue) { cueAge++; if (cueAge === 10) { I.ax = L.orb.x; I.ay = L.orb.y; I.swing = true; } } else cueAge = 0;
     const d = H.sim.enemies.find((e) => e.alive && e.kind === 'dummy');
     if ((L.show === 'fire' || L.show === 'spark') && d) { I.ax = d.x; I.ay = d.y - 14; const dx = d.x - p.x, dy = d.y - p.y, dd = Math.hypot(dx, dy), want = L.show === 'fire' ? 60 : 26; if (dd > want) { I.mx = Math.sign(Math.round((dx / dd) * 2)); I.my = Math.sign(Math.round((dy / dd) * 2)); } else if (t % 24 === 0) { if (L.show === 'fire') I.fire = true; else I.swing = true; } }
     H.step(I); H.pose(); H.cam = { x: Math.max(0, p.x - 240), y: Math.max(0, p.y - 150) }; g.begin(H.cam.x, H.cam.y); f.begin(H.cam.x, H.cam.y); H.paint({ ground: g, fx: f }, 1); ui.begin(0, 0); H.ui(ui);

@@ -11,6 +11,8 @@ import { row, chevron } from '../ui/prompt.js';
 const LEAD = 10; // ticks a person needs between seeing the key light and pressing
 const MOVE = [['key', 'W'], ['key', 'A'], ['key', 'S'], ['key', 'D'], ['word', 'MOVE']];
 const STRIKE = [['mouse', 'right'], ['or'], ['key', 'K'], ['word', 'STRIKE IT BACK']];
+const BLOCKED = [['word', 'BLOCKED. STRIKE ONCE, EARLY']]; // shown after a scuff while the parry is unlearnt: only the first swing of a string strikes a shot back, and only in the outer band
+const BLOCKED_SHOWN = 200;
 const FIRE = [['mouse', 'left'], ['or'], ['key', 'J'], ['word', 'FIRE']];
 const SPARK = [['mouse', 'right'], ['or'], ['key', 'K'], ['word', 'SPARK THE POWDER']];
 const ROLL = [['key', 'SPACE'], ['word', 'ROLL'], ['key', 'SHIFT'], ['word', 'SHOVE']];
@@ -25,7 +27,7 @@ export function createLesson(S) {
   // and a person's reaction (about 70 px with round 2's numbers; the press then works from about 51 px in to 27 px)
   const W = sim.C.hedge_cleaver, sw = W.swings[0], speed = sim.C.pitcher ? sim.C.pitcher.speed : 1.7;
   const CUE = sw.reach + W.parry.reachPad + speed * (sw.wind + sw.active + LEAD), NEAR = Math.max(12, sw.reach + W.parry.reachPad - (W.parry.sweet || 14) - 2);
-  const L = { title, marks: { act: -1, parry: -1, fire: -1, powder: -1, spark: -1, free: -1 }, cue: false, orb: null, show: '' };
+  const L = { title, marks: { act: -1, parry: -1, fire: -1, powder: -1, spark: -1, free: -1 }, cue: false, orb: null, show: '', blocked: -1 };
   const dummyId = () => { for (let i = 0; i < sim.enemies.length; i++) if (sim.enemies[i].alive && sim.enemies[i].kind === 'dummy') return i; return -1; };
   const near = (x, y, r) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < r * r;
   const bar = sim.room.props.find((q) => q.type === 'barricade') || null;
@@ -35,6 +37,7 @@ export function createLesson(S) {
     const M = L.marks, t = sim.tick;
     if (M.act < 0 && (I.mx || I.my || I.fire || I.swing || I.roll || I.shove)) { M.act = t; title.go(t); if (sim.pitcher && M.parry < 0) sim.setPitcher(true); }
     for (const e of sim.events) {
+      if (e.type === 'scuff' && M.parry < 0) L.blocked = t;
       if (e.type === 'parry' && M.parry < 0) { M.parry = t; if (sim.pitcher) sim.setPitcher(false); } // the lesson is learnt: the yard goes quiet until he asks for more
       else if (e.type === 'fire' && M.fire < 0) M.fire = t;
       else if (e.type === 'powder' && M.powder < 0 && e.d > 0) M.powder = t;
@@ -60,7 +63,7 @@ export function createLesson(S) {
     if (!L.show || p.dead) return;
     const bx = Math.round(p.x - cam.x), by = Math.round(p.y - cam.y), above = by - 56, y = above < 30 ? by + 10 : above, cx = Math.max(60, Math.min(vw - 60, bx));
     if (L.show === 'move') row(ui, MOVE, cx, y, ((t >> 4) & 3) === 0);
-    else if (L.show === 'strike') row(ui, STRIKE, cx, y, L.cue && ((t >> 1) & 1) === 0 ? true : L.cue);
+    else if (L.show === 'strike') { row(ui, STRIKE, cx, y, L.cue && ((t >> 1) & 1) === 0 ? true : L.cue); if (L.blocked >= 0 && t - L.blocked < BLOCKED_SHOWN) row(ui, BLOCKED, cx, y + 14, false); }
     else if (L.show === 'fire') row(ui, FIRE, cx, y, ((t >> 4) & 3) === 0);
     else if (L.show === 'spark') row(ui, SPARK, cx, y, ((t >> 4) & 3) === 0);
     else if (L.show === 'roll') row(ui, ROLL, cx, y, false);
