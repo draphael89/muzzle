@@ -335,7 +335,7 @@ fresh agents shown only a folder of frames and a brief; labels were drawn at ran
 
 ### Still weak (honest)
 
-- Both rooms' open ground is a few flat tone shapes with smooth edges. Every single-frame reader has named it.
+- Both rooms' open ground is a few flat tone shapes with smooth edges. Every in-house single-frame reader has named it.
 - The grass patch was still called "pasted on" with "a hard outline" by one of two readers after the tone change.
 - The chalk X and the notice sit in the oak's shade beside the wordmark and read as ghosted icons.
 - The Timberline's east slash heap is a dark mass with sticks; its cut logs are plain rectangles.
@@ -400,8 +400,9 @@ the Timberline on 48 (one lone pixel). The seeds the row runs, and 41-51 otherwi
 
 ### Still weak (honest)
 
-- Both rooms' open ground: tone shapes thresholded from noise. Every single-frame reader in six rounds has named
-  it, and a new tone has never answered it. It needs ground laid by hand (wear, edges, small things on every
+- Both rooms' open ground: tone shapes thresholded from noise. Every in-house single-frame reader in six rounds has
+  named it, and a new tone has never answered it. The outside reader named the Timberline's ground and not the
+  Hollow's. It needs ground laid by hand (wear, edges, small things on every
   square), not another pass over the field.
 - Cast shadows of thin casters (Bram, the scarecrow) are ragged, and the wood rack's is a slab.
 - The Hollow's dry grass still has a hard rim; the Timberline's patches sit on 'a smooth bean-shaped plate', their
@@ -411,8 +412,9 @@ the Timberline on 48 (one lone pixel). The seeds the row runs, and 41-51 otherwi
 
 ## Round 7: the meadow laid by rule (2026-12-07, lead). Tried, read, not kept
 
-The open ground is the one fault every single-frame reader has named, and a new tone has never answered it. This
-round tried a different method on one region and wrote its mark before any frame existed.
+The open ground is the one fault every in-house single-frame reader has named (the outside reader named the
+Timberline's and never the Hollow's), and a new tone has never answered it. This round tried a different method on
+one region and wrote its mark before any frame existed.
 
 **The trial.** The Hollow's lower-right meadow (room x from 250, y from 140, behind a wandering border) took its turf
 values from where things are instead of from thresholded noise: one plain tone; the deeper lee only within 12 px of a
@@ -443,10 +445,12 @@ Bram held (0.229, 0.221, 0.232).
 
 - A flat tone with an even scatter of one clump reads as a fill and a stamp, whatever rule placed them. An authored
   reason for a shape (this is the yard, this is the lane) does not show in a still.
-- What both readers took for a hand was density: several tones, clusters of different sizes, close together, in
-  shade. That is the opposite of the quiet combat floor the turf's three steps were reserved for.
-- So the ground is a choice between two rulings, not another pass: keep the floor quiet for the fight and accept the
-  remark, or paint it dense and re-prove the fight's readability on it. That choice is the user's.
+- What both readers took for a hand under the oak is not paint. The unlit colour layer there (seed 61, looked at
+  after the read) is the same two tones and small clumps as the rest of the lawn; the mottling they called 'worked or
+  painted' is leaf shade laid by the light pass.
+- The trial tested a flatter lawn with one repeated clump. It did not test a densely painted one, and whether a
+  dense floor costs the fight is not measured (`tools/edges.mjs` measures exactly that). A dense floor is not
+  attempted, not ruled out.
 - Teeth on a horizontal edge do not hide a contour that still steps in blocks along its length.
 
 ### Also named in these two reads (not touched)
@@ -457,3 +461,45 @@ them'; the dry grass ('a sticker laid on the grass'); the lantern's pool ('a fla
 dummy post ('parts stacked together'); the barricade at the top of the path ('unreadable where the exit should be
 clearest'); fireflies as 'evenly spaced single pixels'; the HUD's paw ('its job is unclear').
 
+
+## The opening views read from outside a second time (2026-12-07, lead, the branch's head)
+
+Asked because three of the six things the first outside read named had been changed and it had not been asked
+since. The seeds (the Hollow on 63 and 65, the Timberline on 64: the next unused in order), the mark and what was
+expected were written before the frames were taken. The brief is the first read's, unchanged. One read, one model
+family, stills.
+
+- Things to walk to: six, six and five. Met.
+- The way out: found in 3 of 3 (the path out of the Hollow's top right, 'clearly the intended exit'; the rutted road
+  out of the Timberline past the signpost, with the mud path at the bottom as 'the way back'). Met.
+- The place: the Timberline as 'an active logging and land-surveying site' worked by 'an animal work crew'. The
+  Hollow, seen first and cold, as 'a lived-in woodland homestead and ranger camp built into a giant tree', with the X
+  unread ('a clan mark, trail rune, or warning'); seen again after the Timberline, 'a home under imminent threat',
+  the X 'unmistakably readable as the loggers' fell-mark' and the stakes 'the logging crew's survey boundary'. Met,
+  with the threat read only once the second place had been seen.
+- **Programmer art: missed again.** In the Hollow 'not the scene as a whole', but: the staked line's cord ('a raw
+  line primitive', 'a harsh, aliased cyan pixel line drawn over the grass'), the HUD ('thick black-outlined',
+  'clunky next to the lineless world'), Bram's shadow ('an automatic skew-and-darken transform'), the pitcher
+  ('unreadable'). In the Timberline 'in more places': the cord ('a raw `drawLine()` overlay', 'no sag or depth'),
+  the 'wide uniform grey-tan ground plane' with no shadows under the figures and tripods, the signpost ('a
+  placeholder pixel box'), the bear ('stiff symmetrical'), the HUD.
+
+**What was expected and was wrong.** The cord and the HUD were expected not to be named. The in-house reader stopped
+naming both after round 6; the outside reader names both again, in every view. The round-6 pairs that kept them
+were in-house, so those two changes are not proven from outside. What was expected and held: Bram's shadow and the
+bear named again, the Timberline's ground named, the trunk's X not named as a fault.
+
+**The Hollow's open ground** is in neither the least-finished list nor the programmer-art answer. It appears once,
+in the comparison with a shipped game: 'large uniform ground stretches' in both rooms. Round 7 answered an in-house
+remark.
+
+**Least finished, in the reader's order.** The Hollow (both views): the pitcher ('fails to read as a recognizable
+object at game scale'); the cord; the fallen log's shadow running down-left when every other shadow runs down-right
+('a backwards shadow bug'), with Bram's shadow. The Timberline: the slash bank on the right edge ('never reads
+cleanly as cliff, root wall, or brush pile'); the bear and the pale shape over its head ('completely unreadable');
+the cord. Runners-up: the stepping stones ('pasted onto the water'), the log ends' rings ('flat and diagram-like').
+
+**Maker and finish.** 'A skilled solo developer or tiny 2-person indie team'; nearest Hyper Light Drifter, short of
+it on 'consistent pixel grammar', 'grounding and terrain variety' and 'prop/pose legibility'.
+
+None of this has been worked on: the branch was wrapped up after this read.
