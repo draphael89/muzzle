@@ -30,7 +30,7 @@ export function paintThreat(ctx) {
   // weathered: rain-greyed (paper 5 and 4, a stain running down from the left nail), hung a little crooked off its two nails (the
   // lower half slips a pixel left), the bottom right corner torn away, a shadow under its foot where it stands off the bark
   { const map = ['aaaaaaaaa.', 'bbbbbbbbbc', 'aaaaaaaaac', 'sdd.dddaac', 'saaaaaaaac', 'sddddd.aac', 'saaaaaaaac', 'aaaaaeeeac', 'aaaaeeeeac', 'aaaaaeeec.', 'cccccccc..', 'kkkkkkkk..'];
-    const lg = { a: ['paper', 5], b: ['soot', 2], c: ['paper', 4], d: ['paper', 3], e: ['soot', 3], s: ['paper', 4], k: ['bark', 1] }, x0 = F.chalk.x + 13, y0 = F.chalk.y - 4;
+    const lg = { a: ['paper', 6], b: ['soot', 2], c: ['paper', 5], d: ['paper', 4], e: ['soot', 3], s: ['paper', 5], k: ['bark', 1] }, x0 = F.chalk.x + 13, y0 = F.chalk.y - 4;
     map.forEach((row, j) => [...row].forEach((c, i) => { if (c === '.') return; const x = x0 + i - (j >= 6 ? 1 : 0), y = y0 + j, k = y * w + x; if (!m.core[k]) return; floor.set(lg[c][0], lg[c][1], { n: N_SOUTH, z: floor.z[k], em: 0, part: c === 'k' ? PART.PROP : PART.PAPER }).px(x, y); }));
     for (const x of [x0 + 1, x0 + 7]) floor.set('iron', 2, { n: N_SOUTH, z: floor.z[(y0 + 1) * w + x], em: 0, part: PART.METAL }).px(x, y0 + 1).px(x, y0 + 2); }
   door(ctx, F.door.x, F.door.y);
@@ -41,7 +41,7 @@ export function paintThreat(ctx) {
   for (const s of S) if (['woodpile', 'washing', 'kettle', 'sapling'].includes(s.kind) || /^stake-h/.test(s.id)) { const b = s.buf || s.anim.cels[0]; dress.markBuf(b, s.gx, s.gy - (s.z || 0)); }
 }
 
-/** two chalk strokes, 2 px thick, on the trunk's face (mist 6: pale, under Bram's white); only where the trunk is */
+/** two chalk strokes, 2 px thick, on the trunk's face (mist 6: pale, under Bram's white, and a step lighter breaks that check; in the oak's shade three blind readers took it for a ghosted icon, which is still open); only where the trunk is */
 function chalkX(ctx, cx, cy) {
   // drawn by a hand, not ruled: the first stroke long and leaning, the second shorter and steeper, crossing off centre; the chalk
   // thins as it runs out, skips the bark's grooves (darker floor steps), and is paler on the ridges it rubbed hardest

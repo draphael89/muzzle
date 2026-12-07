@@ -100,10 +100,10 @@ export function paintCutover(ctx) {
     // how far this pixel lies under the north shore: the bank's dark reaches down a strip of its own width per puddle
     let up = 0; while (up < 6 && y - up - 1 >= 0 && m.water[i - (up + 1) * w]) up++;
     const bank = up <= Math.floor(2.4 * vnoise(x / 7, y / 9, sm + 12));
-    /* rain standing in a rut mirrors the sky: pale, the palest thing on the mud, with the far bank's dark lying in a strip under the north shore and wet mud for a rim (near-black water read as "blob-like black dashes" to a blind reader) */
-    floor.set(d < 1 ? 'mire' : 'mist', d < 1 ? 2 : bank ? 2 : 5, FL(PART.WATER)).px(x, y);
+    /* rain standing in a rut mirrors the sky: paler than its mud and under the bleached ground, with the far bank's dark lying in a strip under the north shore and wet mud for a rim. Two blind readers set the range: near-black water read as "blob-like black dashes", mist 5 as "lit from inside" */
+    floor.set(d < 1 ? 'mire' : 'mist', d < 1 ? 2 : bank ? 2 : 4, FL(PART.WATER)).px(x, y);
   }
-  for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (m.water[i] && m.water[i - w] && !m.water[i + w] && distIn(m.water, w, h, x, y - 1) >= 1 && vnoise(x / 4, y, sm + 11) > 0.3) floor.set('mist', 6, FL(PART.WATER)).px(x, y - 1); }
+  for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (m.water[i] && m.water[i - w] && !m.water[i + w] && distIn(m.water, w, h, x, y - 1) >= 1 && vnoise(x / 4, y, sm + 11) > 0.3) floor.set('mist', 5, FL(PART.WATER)).px(x, y - 1); }
   // the wet rim on the land: one px of dark mud round every puddle
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (m.water[i] || m.wall[i]) continue; if (m.water[i - 1] || m.water[i + 1] || m.water[i - w] || m.water[i + w]) floor.set('mire', 3, FL(PART.SHORE)).px(x, y); }
   prints(ctx, TR);
