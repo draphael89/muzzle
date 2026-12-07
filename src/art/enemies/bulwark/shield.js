@@ -130,7 +130,84 @@ const FACE_TOP = [
   'jrjjrjjrjjrjjjjjrj',
   '.jjjjjjjjjjjjjjjj.',
 ];
-export const BASE = { FACE, FACE_SE, EDGE, BACK, BACK_NE, FACE_TOP };
+// the face hauled up in the plant (S): tipped back square to the camera at the top of the haul, so it shows its whole length (23 rows)
+// where carried upright it shows 18. The same rim, rivets every third row, NO and TRESPASSING, the dent low on the right, the foot.
+const FACE_UP = [
+  '.IIIIIIIIIIIIIIII.',
+  'IRiiRiiRiiRiiRiiRj',
+  'IijjjjjjjjjjjjjIij',
+  'IijiiiiiiiiiiiiIij',
+  'IRjiiiiiiiiiiiiIRj',
+  'IijiiiiiiiiiiiiIij',
+  'IijiiiwwiwwiiiiIij',
+  'IRjiiiwiiwwiiiiIRj',
+  'IijiiiiiiiiiiiiIij',
+  'IijiiiiiiiiiiiiIij',
+  'IRjiwwiwiwwiwwiIRj',
+  'IijiwiwwiwiiwwiIij',
+  'IijiiiiiiiiiiiiIij',
+  'IRjiiiiiiiiiiiiIij',
+  'IijiiiiiiiiiiiiIij',
+  'IijiiiiiiijjiiiIij',
+  'IRjjiiiiijjIiiijRj',
+  'IijjjiiiiiiIIijjij',
+  'Iijjjjjiiiiijjjjij',
+  'IRjjjjjjjjjjjjjjRj',
+  'Ijjjjjjjjjjjjjjjjj',
+  'jrjjrjjrjjrjjjjjrj',
+  '.jjjjjjjjjjjjjjjj.',
+];
+// the same, turned to SE (its near end's thickness on the left)
+const FACE_SE_UP = [
+  '.iIIIIIIIIIIII.',
+  'jiIRiiRiiRiRiRj',
+  'jiIijjjjjjjjIij',
+  'jiIijiiiiiiiIij',
+  'jiIRjiiiiiiiIRj',
+  'jiIijiiiiiiiIij',
+  'jiIijiwwiwiiIij',
+  'jiIRjiwiwwiiIRj',
+  'jiIijiiiiiiiIij',
+  'jiIijiiiiiiiIij',
+  'jiIRjwwiwiwwIRj',
+  'jiIijwiwwiwiIij',
+  'jiIijiiiiiiiIij',
+  'jiIRjiiiiiiiIij',
+  'jiIijiiiiiiiIij',
+  'jiIijiiiijjiIij',
+  'jiIRjjiiijIiiRj',
+  'jiIijjjiiiIIjij',
+  'jiIijjjjiiiijij',
+  'jiIRjjjjjjjjjRj',
+  'jijjjjjjjjjjjjj',
+  'jjjrjjrjjrjrjrj',
+  '.jjjjjjjjjjjjj.',
+];
+// the edge raised in the plant (E): tipped toward the blow, so the rim's lit top shows as two rows over the bar
+const EDGE_UP = [
+  '.IIIII.',
+  'IIIIIIR',
+  'Iiiijj.',
+  '.Iiijj.',
+  '.IiijjR',
+  '.Iiijj.',
+  '.Iiijj.',
+  '.IiijjR',
+  '.Iiijj.',
+  '.Iiijj.',
+  '.Iiijjj',
+  '.Iiijj.',
+  '.Iiijj.',
+  '.IiijjR',
+  '.Iijjj.',
+  'Iiijjj.',
+  'IiijjjR',
+  'ijjjjj.',
+  '.jjjjj.',
+];
+export const BASE = { FACE, FACE_SE, EDGE, BACK, BACK_NE, FACE_TOP, FACE_UP, FACE_SE_UP, EDGE_UP };
+/** the base rows that are the rim's lit top (the hot swap's rows); every other base has only row 0 */
+const RIM = { EDGE_UP: [0, 1] };
 for (const [n, m] of Object.entries(BASE)) checkMap(K, `shield ${n}`, m);
 
 /**
@@ -146,7 +223,8 @@ export function shieldMap(s) {
   const H = rows.length, [q, dir] = s.shear || [0, 0], shift = (j) => (q ? dir * Math.floor((H - 1 - j) / q) : 0);
   const lo = Math.min(...rows.map((_, j) => shift(j))), hi = Math.max(...rows.map((_, j) => shift(j))), W = rows[0].r.length + hi - lo;
   const m = rows.map(({ r }, j) => '.'.repeat(shift(j) - lo) + r + '.'.repeat(hi - shift(j))).map((r) => r.padEnd(W, '.'));
-  return { m, hot: rows.flatMap(({ i }, j) => (i === 0 ? [j] : [])), dx: lo };
+  const rim = RIM[s.map] || [0];
+  return { m, hot: rows.flatMap(({ i }, j) => (rim.includes(i) ? [j] : [])), dx: lo };
 }
 
 const memo = new Map();

@@ -33,7 +33,7 @@ export function frame(clip, cel, facing) {
 export function sockets(clip, cel, facing) {
   const { mirror, p } = pose(clip, cel, facing), fx = (q) => (mirror ? [-q[0], q[1]] : q), s = p.shield;
   let rim = null; if (s) { const m = shieldMap(s.st); rim = [s.at[0] + m.dx + (m.m[0].length >> 1), s.at[1]]; }
-  const head = p.helm ? [p.helm[0], p.helm[1] - 2] : p.head ? [p.head[0], p.head[1] - 10] : [0, -8];
+  const head = p.headAt ? p.headAt : p.helm ? [p.helm[0], p.helm[1] - 2] : p.head ? [p.head[0], p.head[1] - 10] : [0, -8];
   const feet = (p.legs || []).map((l) => [l.x, l.y - 1]);
   return { rim: rim && fx(rim), head: fx(head), feet: feet.map(fx), tip: rim && fx(rim) };
 }

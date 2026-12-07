@@ -46,7 +46,7 @@ export function drawBody(p, view) {
   if (p.torso && !p.whole) add('torso', (t) => anchored(t, pick(TORSO, VARIANT.torso, view, p.torso[2]), p.torso[0], p.torso[1], P.torso));
   if (p.head && !p.whole) add('head', (t) => anchored(t, pick(HEAD, VARIANT.head, view, p.head[2]), p.head[0], p.head[1], P.head, { mirror: !!p.head[3] }), false, 1);
   if (p.helm) add('helm', (t) => anchored(t, pick(HELM, VARIANT.helm, view, p.helm[2]), p.helm[0], p.helm[1], P.helm));
-  if (p.shield) add(p.shield.z || 'shield', (t) => drawShield(t, p.shield.st, p.shield.at[0], p.shield.at[1], !!p.shield.hot));
+  if (p.shield) add(p.shield.z || 'shield', (t) => drawShield(t, p.shield.st, p.shield.at[0], p.shield.at[1], !!p.shield.hot, !!p.shield.mirror));
   steps.sort((a, c) => a[0] - c[0] || a[1] - c[1]);
   for (const [, , fn, seam, shadow] of steps) { const t = layer(K); fn(t); if (shadow) cast(K, b, t, shadow, LIMBS); over(K, b, t, { seam }); }
   trim(b, LIMBS); islands(b, 4); declutter(K, b, { max: 1, keep: KEEP });

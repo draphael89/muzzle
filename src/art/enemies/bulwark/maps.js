@@ -278,3 +278,77 @@ export const WHOLE = {
   ] },
 };
 for (const [v, q] of Object.entries(WHOLE)) checkMap(K, `WHOLE ${v}`, q.m);
+
+// FALL = the missing cel of the death: mid-fall on a diagonal, nothing upright. The trotters still on the ground at the lower right (the
+// near one planted, the far one kicked up), the barrel of him slanting up and left at 45 degrees, the head at the top left turned to
+// the camera, its snout and near tusk leading the fall. FALL_B is the same fall seen from behind (no face: the crest, the ears, the sash
+// across his back). TIP_B is TIP from behind. 22 rows, the trotters' sole on the last.
+const pad = (w, rows) => rows.map((r) => r.padEnd(w, '.'));
+WHOLE.FALL = { m: pad(28, [
+  '....Hh',
+  '...HNhh.k.k',
+  '..hhNhHHHHHk',
+  '.hhhhHHHHHHHk',
+  '.hhehhHHHHHHHk',
+  'NhhhhhhhHHHHHHk',
+  'NNThhhhhhHHHHHHk',
+  'nNTthhhhhhHHHHHHk',
+  '.nkTthhhhhhSSHHHHk',
+  '..kkTthhhhhhSSHHHHk',
+  '..kkkhhhhhhhhSSHHHHk',
+  '...kkhhhhhhhhhSSHHHHk',
+  '...kkhhhhhhhhhhSShHHHk',
+  '....kkhhhhhhhhhhSShhHHk',
+  '.....kkhhhhhhhhhhSShhhhk',
+  '......kkhhhhhhhhhhsshhhhk.kv',
+  '.......kkhhhhhhhhhhhhhhhkkkv',
+  '........kkkhhhhhhhhhhhhkkhk',
+  '..........kkkhhhhhhhhkkkhhk',
+  '............kkkkkkkkk.khhk',
+  '......................khhk',
+  '......................khk',
+  '.....................vvv',
+]) };
+WHOLE.FALL_B = { m: pad(28, [
+  '....Hh',
+  '...HHhh.k.k',
+  '..hhHhHHHHHk',
+  '.hhhhHHHHHHHk',
+  '.hhhhhHHHHHHHk',
+  'hhhhhhhhHHHHHHk',
+  'hhhhhhhhhkHHHHHk',
+  'khhhhhhhhhkHHHHHk',
+  '.khhhhhhhhhkSSHHHk',
+  '..kkhhhhhhhhkSSHHHk',
+  '..kkkhhhhhhhhkSSHHHk',
+  '...kkhhhhhhhhhkSSHHHk',
+  '...kkhhhhhhhhhhkSShHHk',
+  '....kkhhhhhhhhhhkSShhHk',
+  '.....kkhhhhhhhhhhkSShhhk',
+  '......kkhhhhhhhhhhkss.hhk.kv',
+  '.......kkhhhhhhhhhhhhhhhkkkv',
+  '........kkkhhhhhhhhhhhhkkhk',
+  '..........kkkhhhhhhhhkkkhhk',
+  '............kkkkkkkkk.khhk',
+  '......................khhk',
+  '......................khk',
+  '.....................vvv',
+]) };
+WHOLE.TIP_B = { m: [
+  '...Hh.................',
+  '..HHhh.k.k............',
+  '.hHhHHHHHkHk..........',
+  '.hhhHHHHHHHHHk........',
+  '.hhhhhHHHHHHHHk.......',
+  'hhhhhhhhHHHHHHHk......',
+  'hhhhhhhhhkSSHHHhk.....',
+  'khhhhhhhhhkSSHhhhk....',
+  '.kkhhhhhhhhkSShhhhk...',
+  '...kkhhhhhhhkSShhhhkk.',
+  '....kkhhhhhhhkSShhhhkk',
+  '.....kkhhhhhhhkssshhkk',
+  '.......kkkhhhhhhhhhkkv',
+  '.........kkkkhhhhkkkvv',
+  '.............kkkkk.vv.',
+] };
+for (const v of ['FALL', 'FALL_B', 'TIP_B']) checkMap(K, `WHOLE ${v}`, WHOLE[v].m);

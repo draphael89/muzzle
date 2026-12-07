@@ -11,17 +11,24 @@
 // other leg. A planted trotter slides back 3 px a cel (the body moves 3.15), so it stays put in the world (check.mjs measures it). The
 // shield rocks on a clean slope (1 px per 9 rows) and never lifts off the line of his body; the helmet bobs a cel behind the head.
 //
-// PLANT, four cels (6, 7, 7, 7), the tell. 0 the gather: the hind trotters set wide, the body sinks 2, the shield dips to the ground.
-// 1 the heave: the shield up to his chest, arms bent under it, the body rising. 2 the shield over his head, its top tilted back, the
-// body stretched tall and open (belly, sash and both arms show), the rim hot. 3 held at the top a pixel higher, the ears flat, the
-// helmet thrown back a pixel late, the rim hot. The silhouette doubles in height: the player cannot miss it in any view.
+// PLANT, four cels (6, 7, 7, 7), the tell. The plate never leaves the line between him and the player: his front stays shut (the
+// shield's rule: closed while he walks, plants and slams). 0 the gather: the hind trotters set wide, the body sinks 2, the shield dips
+// to the ground. 1 the heave: the shield up to his chest, arms bent under it, the body rising. 2 held high in front of him, ready to
+// drive its foot into the ground: he rears up on long legs behind it, the plate tipped back so its whole length shows (FACE_UP), its
+// foot far off the ground over his trotters, his elbows out past its edges, his hands behind it; from the front only iron, the
+// trotters under it and the ears and helmet over it; in profile it is up ahead of his snout, its top tipped toward the blow
+// (EDGE_UP); from behind it is beyond his head, its back and straps over his ears. The rim burns. 3 held at the top 2 px higher, the
+// ears flat, the helmet thrown back a pixel late, the rim burning. From the front the plate covers more than half of him (check.mjs).
 //
 // SLAM, three cels (2, 4, 8). 0 the shield comes down edge first, tilted towards the blow, the body thrown forward and down. 1 the
 // impact: the shield's foot buried in front of him, the body crouched lowest behind it, the helmet bouncing up off the head. 2 held low
 // and buried; a short recoil: the body up 2, the helmet landing.
 //
-// REST, two cels (20 each): the opening. The shield grounded in front of him, tilted back towards him and low, his forearms hanging
-// over its top, his chest open above it. 0 blowing out: the snout down, the belly sagging. 1 drawing in: the shoulders up 2, ears up.
+// REST, two cels (20 each): the opening. The plate is set aside: stood on its foot at his left flank (his shield arm's side), edge on
+// from the front and the back, leaning in under the shield arm draped over its top; in profile it leans on his far flank, its back out,
+// mostly hidden by his body, never between him and a player east of him. His chest, belly and head are open (the plate covers none of
+// him from the front: check.mjs). 0 blowing out: the snout down, the ears hanging ('droop'), the belly sagging ('sag'), the free arm
+// limp. 1 drawing in: the shoulders up 2, the ears up, the belly in.
 //
 // HURT, two cels (3, 7). 0 the flash (the whole figure ivory, kit.FLASH), thrown 2 back off the blow. 1 knocked back a step off the
 // shield: the body leaning back 3, the shield left forward and tilted, one trotter lifted, the helmet knocked askew.
@@ -29,10 +36,13 @@
 // STUN, two cels (8 each): the shield arm hanging, the shield dragging tilted at his side with its foot on the ground. 0 the head
 // lolls to one side and down, the helmet slipping the other way. 1 the head rolls back the other way, the helmet slipping after it.
 //
-// DIE, six cels (6, 4, 4, 5, 5, 6). 0 the blow: he rocks back, the shield arm loosening. 1 the shield drops off his arm, toppling,
-// its foot still down. 2 he sits down hard (the body 7 lower, the legs out in front), the shield half over. 3 he tips over onto his
-// side, the helmet coming off. 4 lying on his side, the helmet rolled off beside his head. 5 the shield lands flat, last, in front of
-// him; he lies still, lower and flatter than he stood.
+// DIE, six cels (4, 4, 5, 5, 6, 6). He goes over to his left (screen left from the front; backwards in profile); the head's path is one
+// arc down and out to that side (the head socket follows the head, not the helmet, once he is a whole-body map). 0 struck: he rocks
+// back, the shield arm loosening. 1 staggering: a step back, the head thrown, the free arm flung, the plate slipping down his arm.
+// 2 knees going: the body 4 lower on knees bent out, leaning to the fall, the plate toppling away. 3 tipping: on a diagonal, mid-fall,
+// nothing upright (FALL / FALL_B), the helmet lifting off, the plate going over. 4 down: on his side, the trotters coming up (TIP /
+// TIP_B), the helmet off in the air, the plate a pixel off the ground. 5 settled: the plate lands flat, last; he lies still, lower and
+// flatter than he stood, the helmet on the ground by his head.
 
 const add = (q, d) => (q && d ? [q[0] + d[0], q[1] + d[1], ...q.slice(2)] : q);
 const named = (q, v) => (q && v !== undefined ? [q[0], q[1], v] : q);
@@ -40,7 +50,8 @@ const named = (q, v) => (q && v !== undefined ? [q[0], q[1], v] : q);
  * A cel from a view's standing pose, every number typed by the view: body = [dx, dy] for the trunk (torso, head, helmet, tail, the
  * shoulders and elbows), head / helm = extra on the head (and the helmet with it) / on the helmet alone, sh = [dx, dy] on the shield
  * (and the gripping hand), st = the shield's state, hot = the rim burns, tv / hv / lv = a torso / head / helmet variant, legs / arms =
- * replacements, z = stacking overrides, ground = the contact shadow's spans.
+ * replacements, z = stacking overrides, ground = the contact shadow's spans, shz / shm = the shield's own layer / mirrored (its face
+ * turned the other way), helmAt = the helmet's own place (off his head), headAt = the head socket when the body is a whole map.
  */
 export function at(b, o = {}) {
   const body = o.body || [0, 0], hd = add(o.head || [0, 0], body), hl = add(o.helm || [0, 0], hd), sh = o.sh || [0, 0];
@@ -49,11 +60,12 @@ export function at(b, o = {}) {
     tail: b.tail && add(b.tail, body),
     legs: o.legs || b.legs,
     arms: o.arms || b.arms.map((a) => ({ ...a, p: [add(a.p[0], body), add(a.p[1], body), a.grip ? add(a.p[2], sh) : add(a.p[2], body)] })),
-    shield: o.shield === null ? null : { ...b.shield, at: add(b.shield.at, sh), st: o.st || b.shield.st, hot: !!o.hot, ...(o.z && o.z.shieldBack !== undefined ? {} : {}) },
+    shield: o.shield === null ? null : { ...b.shield, at: add(b.shield.at, sh), st: o.st || b.shield.st, hot: !!o.hot, ...(o.shz ? { z: o.shz } : {}), ...(o.shm ? { mirror: true } : {}) },
     z: o.z, ground: o.ground,
   };
   if (o.whole) { p.whole = o.whole; p.legs = []; p.arms = []; p.tail = null; }
   if (o.helmAt) p.helm = o.helmAt;
+  if (o.headAt) p.headAt = o.headAt;
   return p;
 }
 /** a leg moved: dx, dy on the sole (and the hip by hy), lifted legs get a knee */
