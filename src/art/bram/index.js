@@ -7,9 +7,10 @@
 // A west-side swing is the true mirror of its east-side one (a chop down stays a chop down; it used to turn the same way round on
 // screen, which made it a chop UP behind his head when he faced west). The sim's arc has no direction, so either is honest.
 // The swing arm goes behind the body when the blade points up the screen; a cel may say otherwise (`swing.layer: 'back' | 'front'`).
+// Seen from behind (N, NE and their mirrors) the arc is on the far side of him, so it is drawn under the body: over it, it hid his head.
 // kick = 0..3: how far the gun is thrown back along the aim by its recoil, in px.
 import { K, P } from './kit.js';
-import { VIEWS, AIM } from './pose.js';
+import { VIEWS, AIM, BACK } from './pose.js';
 import { clips, DATA } from './clips.js';
 import { drawBody, drawGunArm, drawSwing } from './figure.js';
 import { CLASS, classTable } from '../parts.js';
@@ -45,7 +46,7 @@ function build(clip, cel, facing, deg, kick) {
   const { mirror, v, p } = pose(clip, cel, facing), local = mirror ? (540 - deg) % 360 : deg, back = [], front = [], flip = (b) => (mirror ? b.mirror() : b), fx = (q) => (mirror ? [-q[0], q[1]] : q);
   const sockets = { head: fx([p.head[0], p.head[1] - 5]), feet: p.legs.map((l) => fx(l.a ? l.a : [l.x, l.y - 1])), tip: p.armC ? fx(p.armC.p[2]) : null, muzzle: null }, body = drawBody(p, v);
   if (p.gun) { const r = (local * Math.PI) / 180, k = [Math.round(-kick * Math.cos(r)), Math.round(-kick * Math.sin(r))], g = drawGunArm(kick ? { sh: p.gun.sh, pv: [p.gun.pv[0] + k[0], p.gun.pv[1] + k[1]] } : p.gun, local); (away(local) ? back : front).push(g.buf); sockets.muzzle = fx(g.muzzle); }
-  if (p.swing) { const s = drawSwing(p.swing, local); ((p.swing.layer ? p.swing.layer === 'back' : away(s.deg)) ? back : front).push(s.arm); if (s.smear) { if (p.swing.stage === 2) clearOf(s.smear, [body, ...back, ...front]); s.smear.tag = 'smear'; front.push(s.smear); } sockets.tip = fx(s.tip); }
+  if (p.swing) { const s = drawSwing(p.swing, local); ((p.swing.layer ? p.swing.layer === 'back' : away(s.deg)) ? back : front).push(s.arm); if (s.smear) { if (p.swing.stage === 2) clearOf(s.smear, [body, ...back, ...front]); s.smear.tag = 'smear'; (BACK.has(v) ? back : front).push(s.smear); } sockets.tip = fx(s.tip); }
   return { layers: [...back, body, ...front].map((b) => { const o = flip(b); if (b.tag) o.tag = b.tag; return o; }), sockets };
 }
 const get = (clip, cel, facing, aim, kick) => {
