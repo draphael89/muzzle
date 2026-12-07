@@ -136,6 +136,19 @@ Counts in the concept are ceilings. Nothing ships standing in.
   badge and a band of the Surveyor's teal. Four fur ramps appended (`hide`, `dun`, `fawn`, `flesh`). In flight: art
   for each (one worker each), their rules in the sim (one worker), a rook notary and a fox Commissioner named for later.
 
+- 2026-12-06 (night, later): **after the failed gate.** Ground and canopy round 3 merged (`4620f35`, `8c63e8e`): a
+  256 px leaf mask of lobed clusters, shade that thins to nothing on the lawn, blade clumps and tongues across the
+  meadow's tone bands, and hedges no longer cast sun shadows (that was the 48 px seam). Bram stays readable inside
+  his own blast (`ae30366`): the bloom veil rolls off with its own brightness and is cut to a quarter over actors,
+  and the swing's arc is drawn behind his head. The burr casts no ground light and the ball only a 12 px touch
+  (`8f74910`). Effects round 4 (smoke and dust as typed cels in place of the computed blob) is still out.
+- 2026-12-06 (night, later): **three animals are drawn; none is in the game yet.** The rat Intern (`1912300`,
+  `39bfea0`; 200 frames), the hound Bailiff (`8356035` to `ee7c69d`; 280 frames) and the boar Bulwark (`6354883`;
+  232 frames): every clip in five drawn views, twelve look-and-fix passes each by its painter, gates with planted
+  faults in `src/art/enemies/check.mjs`, logs in `docs/agents/{rat,hound,boar}.md`. The clip tables in
+  `docs/design/combat.md` are frozen; the Bailiff's fire holds are 2, 12, 2, 12, 2, 8. Their rules in the sim are a
+  separate worker, still out.
+
 ## Contracts added at the browser integration (lead)
 
 - **`occluderField`** (`{ w, h, height, id }`, one byte each per room pixel) rides beside the rect `occluders` from
