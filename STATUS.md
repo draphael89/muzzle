@@ -144,13 +144,13 @@ Counts in the concept are ceilings. Nothing ships standing in.
   reached, so it was not bought again. The reader's three hurts: white smoke blobs and grey splatters that swallow
   Bram's head and the dummy's number; a soft radial glow on the shots, and a gold shot that is small and shares its
   hue with fire and embers; blotched dark grass against a flat lime slab, and tile seams in the bottom canopy.
-  Frames, the read, the truth and the scorer: `~/Outbox/2026-12-06-muzzle/gate-1/`.
+  Frames, the read, the truth and the scorer: the lead's deliverables folder, outside the repo (`gate-1`).
 - 2026-12-06 (night): **the two shots are turned round** (lead's decision, `99725c3`). Three repaints were screened
   blind in one call; all three read the right way; the pale ball in a gold ring was read surest (85 in 100, against 75
   for a gold ball and 55 for a pink one). The shot to dodge is a magenta burr with a dark heart and eight spikes; the
   shot to strike is a pale blue-white ball, bigger, inside a turning gold ring. Gold now means the ring, never a
   shot's body; the ball is the colour of the slug it becomes. Shots carry low emissive, so no soft halo. The screen's
-  frames and read: `~/Outbox/2026-12-06-muzzle/shot-screen/`.
+  frames and read: the lead's deliverables folder, outside the repo (`shot-screen`).
 - 2026-12-06 (night): **David: "Let's make sure the enemies have plenty of animals too - shouldn't just be robots."**
   The concept's four enemies were all constructs. Three become animals (`ef85ec2`, spec in
   `docs/design/combat.md`): the Bulwark is a boar behind the iron shield, the Defoliant Intern a rat under the tank,
@@ -181,7 +181,7 @@ Counts in the concept are ceilings. Nothing ships standing in.
   sure, rat 90, hound 85). Quality out of 100: Bram 76, boar 66, Surveyor 58, rat 48, hound 38; "not ready to ship".
   The hound's pistols read as knives, his NE view as his N view, his whistle's warning vanished into the plum coat;
   the rat's tank read as a striped hat from the front and swallowed him from behind; both deaths read as smears.
-  Sheet, brief and read: `~/Outbox/2026-12-06-muzzle/animals/blind-read/`. Round 2 of the hound and the rat is out.
+  Sheet, brief and read: the lead's deliverables folder, outside the repo (`animals/blind-read`). Round 2 of the hound and the rat is out.
 - 2026-12-06 (late night): **David: "Let's improve the combat polish and juice. Treat enter the gungeon and nuclear
   throne as the gold standard. Grade the current combat from 0-100."** New tools: `tools/clip.mjs` records a seeded
   fight tick for tick with an event log; `tools/strips.mjs` cuts tick strips round named events
@@ -189,7 +189,7 @@ Counts in the concept are ceilings. Nothing ships standing in.
   intern, surveyor). The outside grade of the build at `fd203b5`, from six strips and the feel numbers: **46 of 100**
   (gun 34, melee 46, enemy reaction 48, kills 42, blasts 54, hero hurt 40, enemy warnings 44, clarity 56). An
   earlier read of the build before the smoke merge, with cell labels one tick early, gave 38. Both reads and the
-  strips: `~/Outbox/2026-12-06-muzzle/juice/`. A model cannot grade feel in the hand: the grade is from frames and
+  strips: the lead's deliverables folder, outside the repo (`juice`). A model cannot grade feel in the hand: the grade is from frames and
   numbers.
 - 2026-12-06 (late night): **the juice pass, pass mark set before the first edit.** The same fight, seed and moments
   as the baseline, read blind (files a and b, no word on which is newer), twice with the order swapped: the new build
@@ -236,7 +236,7 @@ Counts in the concept are ceilings. Nothing ships standing in.
   the ranks, the low end of gun, kill and blast routed round the main compressor (gun peak -4.6 -> -2.0 dB), and a
   check that every one of the sim's 52 event types has a sound or a reason for silence. **Every gunshot now touches
   the soft ceiling, and pile-ups pass full scale before it catches them (+1.1 dB in a real fight): nobody has
-  listened, and that needs ears.** WAVs: `~/Outbox/2026-12-06-muzzle/juice/audio/`. Camera (lead, `256a213`,
+  listened, and that needs ears.** WAVs: the lead's deliverables folder, outside the repo (`juice/audio`). Camera (lead, `256a213`,
   `2059b45`): gun 4 px, light blow 1, third 3, kill 3.5, strike-back 3.5, hurt 4, blast 3.4-6; shake is
   trauma^1.5 x 7 (under trauma^2 x 5 nothing below a shove moved the screen). In the reference fight the camera is
   off centre on 360 of 1,200 ticks (was 236), 2.4 px on average (was 1.7). These numbers are set by the standard, not
@@ -245,7 +245,7 @@ Counts in the concept are ceilings. Nothing ships standing in.
   seed and six moments, baseline `fd203b5` against `2059b45`, files a and b with no word on which is newer. Order 1
   (a = before): b wins all eight parts (gun, melee, enemy hit reaction, kills, explosions, the hero's hurt, enemy
   attacks, clarity); before 35, after 70. Order 2 (a = after): a wins all eight; before 38, after 70. Pairs, briefs
-  and reads: `~/Outbox/2026-12-06-muzzle/juice/ab/`.
+  and reads: the lead's deliverables folder, outside the repo (`juice/ab`).
   After those reads (`53f858b`, `f552ba7`): the hurt ring and shards in Bram's scarf red (both reads called the
   danger-coloured ring a collision with hostile shots; the amendment that allowed it is withdrawn, and `danger` is
   hostile shots and attack warnings only); the slam lands as a band that runs outward (the filled wedge swallowed
@@ -269,13 +269,13 @@ Counts in the concept are ceilings. Nothing ships standing in.
   seen no blink in the old flicker (0.6 on every second tick); read 3 saw it and could read him through it.
   **The same judge gave `2059b45` 70 twice and 56 here, on other moments: its absolute grade moves 14 points between
   calls. Only the order inside one call carries weight.** Pairs, brief and read:
-  `~/Outbox/2026-12-06-muzzle/juice/ab-final/`.
+  the lead's deliverables folder, outside the repo (`juice/ab-final`).
   After it (`ee59e37`, read by nobody outside): the blink is a lift of 0.6 that keeps his colours, three on and
   three off; a dying body is drawn dark from its first tick (it stood 8 ticks and more in live colours); the slam's
   ground warning keeps a thin outline between pulses (it went out for 40 % of the wind-up).
   The reference fight on the final build: camera off centre on 468 of 1,200 ticks, 2.3 px on average, in a busier
   fight than before (30 blows, 15 blasts, 5 hurts against 21, 12 and 3). Strips, two whole frames and the fight
-  before and after as video: `~/Outbox/2026-12-06-muzzle/juice/final/`.
+  before and after as video: the lead's deliverables folder, outside the repo (`juice/final`).
   What the three reads still fault, not done: the slam's warning and the aim line share the shots' magenta (kept:
   the palette rule; all three reads wanted another hue); the dying hound stands upright 8 ticks before he falls (the
   clip's holds, frozen in combat.md); the slam's landing is a flat two-tick shape with little dust; a kill is not far
@@ -293,7 +293,7 @@ Counts in the concept are ceilings. Nothing ships standing in.
   ring and flame sprites with no common line weight (frame 2); a white-flashed enemy, the white cleaver arc and the
   pale hit star fuse into one white clump (frame 3). **Frames 07-12 were not read** (the session was wrapped up
   first), so the gate is not passed and not finished. Frames, truth, read and score:
-  `~/Outbox/2026-12-06-muzzle/gate-2/`.
+  the lead's deliverables folder, outside the repo (`gate-2`).
 
 ## Contracts added at the browser integration (lead)
 
