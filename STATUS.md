@@ -113,6 +113,28 @@ Counts in the concept are ceilings. Nothing ships standing in.
   32-49% for swing one, 37-46% for two, 42-56% for three (the fallback gave 20-35%). The three swings are three
   silhouettes: a chop down, a backhand up onto the toes, a high wind-up into his deepest crouch. West-side swings are
   true mirrors. Seen from behind the arc is drawn under him; its last flecks never touch him.
+- 2026-12-06 (night): **the gate ran and failed.** Twelve seeded frames at `aa294f3`, read blind by Gemini in two
+  sets of six. Set A: hero found 6 of 6 (within 9 game px). Parry read 0 of 6: the reader found every gold shot within
+  a pixel and called it "dodge", and called every pink orb "strike back" ("a classic Cuphead-style pink parryable
+  ball"; the gold one "reads as hot/unblockable hazard"). Art: it did not say "programmer art" but it said the same
+  thing in other words, "strong hand-pixeled set pieces colliding with raw programmer/engine FX", so that mark is
+  missed by meaning. Set B timed out unread (two calls were run at once); with 0 of 6 the parry mark could not be
+  reached, so it was not bought again. The reader's three hurts: white smoke blobs and grey splatters that swallow
+  Bram's head and the dummy's number; a soft radial glow on the shots, and a gold shot that is small and shares its
+  hue with fire and embers; blotched dark grass against a flat lime slab, and tile seams in the bottom canopy.
+  Frames, the read, the truth and the scorer: `~/Outbox/2026-12-06-muzzle/gate-1/`.
+- 2026-12-06 (night): **the two shots are turned round** (lead's decision, `99725c3`). Three repaints were screened
+  blind in one call; all three read the right way; the pale ball in a gold ring was read surest (85 in 100, against 75
+  for a gold ball and 55 for a pink one). The shot to dodge is a magenta burr with a dark heart and eight spikes; the
+  shot to strike is a pale blue-white ball, bigger, inside a turning gold ring. Gold now means the ring, never a
+  shot's body; the ball is the colour of the slug it becomes. Shots carry low emissive, so no soft halo. The screen's
+  frames and read: `~/Outbox/2026-12-06-muzzle/shot-screen/`.
+- 2026-12-06 (night): **David: "Let's make sure the enemies have plenty of animals too - shouldn't just be robots."**
+  The concept's four enemies were all constructs. Three become animals (`ef85ec2`, spec in
+  `docs/design/combat.md`): the Bulwark is a boar behind the iron shield, the Defoliant Intern a rat under the tank,
+  the Cinder Bailiff a hound in a plum trench coat. The Surveyor stays a machine. Every Authority animal wears a brass
+  badge and a band of the Surveyor's teal. Four fur ramps appended (`hide`, `dun`, `fawn`, `flesh`). In flight: art
+  for each (one worker each), their rules in the sim (one worker), a rook notary and a fox Commissioner named for later.
 
 ## Contracts added at the browser integration (lead)
 
@@ -128,8 +150,10 @@ Counts in the concept are ceilings. Nothing ships standing in.
 
 ## Gaps (what is not done, not proven, or below the bar)
 
-- **The gate has not run.** It waits on Bram's re-posing (see the timeline). Fight frames exist to look at
-  (`node tools/gate.mjs <dir outside the repo> --n 2`), read by the lead only.
+- **The gate has run once and failed** (see the timeline): parry read 0 of 6, art mark missed by meaning, half the
+  set unread. The shots are repainted; the smoke, the scorch, the ground and the canopy are being redrawn (effects
+  round 4, ground round 3). The re-run uses seeds 14 and up, which no painter has seen, one outside call at a time.
+  The blind screen that picked the new shots showed three builds side by side, which is easier than the gate.
 - **Bram's animation: the fighting clips are typed, three things are not.** Idle is still the standing pose breathed
   by offset tables; the roll's dive and rise are generic crouches; the lying death is one drawing for every view. The
   shove's barge is the weakest typed pose. No blind read has scored the folded-in Bram against FARSICK: the 62-69 was
@@ -141,8 +165,12 @@ Counts in the concept are ceilings. Nothing ships standing in.
   only 50% (melee) and 12% (reader) of fights against a 90% mark: it dies first. Hp, stun, slug damage and the bots
   are the lead's levers and have not been pulled. Open choices: `lensNear` 24 or 28, `tokenHold` 60 or 90.
 - Shade: the leaf clusters read a little regular; the open lawn keeps a 0.1 floor of leaf cover.
-- Effects: smoke reads as grey stones, the blast's first tick as a sticker star; a blast costs 0.14-0.35 ms.
+- Effects: the smoke and the scorch are computed blobs (a density field against noise) where FARSICK's are typed cels;
+  three rounds of tuning swung between stones and white cotton. Round 4 retypes them. The blast's first tick still
+  reads as a sticker star; a blast costs 0.14-0.35 ms; the blast's light whitens Bram for 2-4 ticks.
+- The animal enemies are specified and in flight, none is in the game yet: after art and rules land they need wiring
+  into the room, the renderer, the effects (the slam's arc, the ricochet, the whistle, the oil) and the sound.
 - Audio has been checked by rule and never heard by anyone.
 - Perf figures were taken on a loaded machine and are void; the per-tick allocation budgets are not met.
 - Only one outside model family (Gemini) has judged anything; Codex was under its quota floor.
-- Pickups, the Live Fuse, stages, room changes, the other three enemies and the boss are not built.
+- Pickups, the Live Fuse, stages, room changes and the boss are not built.

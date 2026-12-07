@@ -50,8 +50,19 @@ was the method, not the drawing. The second pass types a whole pose per cel per 
 
 ## Decisions taken as lead
 
-- **Combat from first principles** (`docs/design/combat.md`): no weapon swap, only gold diamonds can be struck back, shells come
+- **Combat from first principles** (`docs/design/combat.md`): no weapon swap, only one kind of shot can be struck back, shells come
   from melee and parries, own powder never hurts Bram.
+- **The shot looks, turned round (2026-12-06, after gate 1):** the failure was polarity, not visibility: the reader found both
+  kinds and gave them the opposite meanings. Three reasons, and a repaint had to beat all three: round and pink is the genre's
+  parry ball; a point is a hazard; gold is the hue of fire. So the shot to dodge is a spiked burr with a dark heart, and the shot
+  to strike is a clean pale ball, bigger, in a turning gold ring. I changed my own palette rule to do it: gold is the ring and the
+  parry star, glim is the ball (it is the colour of the slug it becomes). The sim's kind is still `gold`.
+- **Animals in the Authority's ranks (2026-12-06, David's word):** three of the four core enemies are animals; each wears a brass
+  badge and one band of patina teal so the outfit reads at a glance; none wears red, orange or white. Species were picked for
+  silhouette against a stocky badger: the widest body (boar), the smallest and fastest (rat), the tallest and narrowest (hound).
+- **Smoke and scorch are typed, not computed (2026-12-06):** after three rounds of tuning a density field, I looked at how FARSICK
+  does it: hand-typed cel sequences, "big, hollow, broken, specks", two flat tones. Effects round 4 follows that. The lesson for
+  briefs: when a look swings between two faults under tuning, the machine is wrong, not its numbers.
 - **After sim round 1:** the parry gets a sweet spot at the blade's outer band, and a late swing still destroys the orb (a scuffed
   block: safe, no reward); the Surveyor goes to 96 hp and its own orb returned takes half of that; grass fire spreads half as fast.
   Round 2 measures them.
