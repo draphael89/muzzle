@@ -23,12 +23,14 @@ export const STAND = {
 const BACK = (o = {}) => ({ map: 'BACK', ...o });
 const arm = (sh, el, ha, o = {}) => ({ p: [sh, el, ha], ...o });
 
-export const idle = IDLE.body.map((b, i) => at(STAND, { body: [0, b], head: [0, IDLE.head[i]], helm: [0, IDLE.helm[i]], sh: [0, IDLE.sh[i]], hv: IDLE.hv[i] }));
+// carried: the plate held square ahead of him (higher on the screen than his shoulders), its rim and both top corners over his back
+const CARRY = [3, -6];
+export const idle = IDLE.body.map((b, i) => at(STAND, { body: [0, b], head: [0, IDLE.head[i]], helm: [0, IDLE.helm[i]], sh: [CARRY[0], CARRY[1] + IDLE.sh[i]], hv: IDLE.hv[i] }));
 
 // walking away: a landing trotter is higher on the screen, a planted one slides down it 3 px a cel; the rim rocks past his shoulder
 export const walk = WALK.bob.map((b, i) => {
   const leg = (l, ph) => { const [a, u] = legAt(i, ph); return { ...step(l, 0, -a + u, b), pl: u === 0, far: u < -1 }; };
-  return at(STAND, { body: [0, b], head: [0, WALK.head[i]], helm: [0, WALK.helm[i]], sh: [WALK.rock[i][1], WALK.sh[i]], st: BACK({ shear: WALK.rock[i] }), legs: [leg(L0, 3), leg(R0, 0)] });
+  return at(STAND, { body: [0, b], head: [0, WALK.head[i]], helm: [0, WALK.helm[i]], sh: [CARRY[0] + WALK.rock[i][1], CARRY[1] + WALK.sh[i]], st: BACK({ shear: WALK.rock[i] }), legs: [leg(L0, 3), leg(R0, 0)] });
 });
 
 const WIDE = (hy = -8) => [{ hip: [-6, hy], x: -8, y: 0 }, { hip: [5, hy], x: 7, y: 0, mirror: true }];
@@ -55,9 +57,9 @@ export const slam = [
   at(STAND, { body: [0, 1], head: [0, -1], helm: [0, -1], sh: [7, -15], st: DOWN, legs: CROUCH(-7),
     arms: [arm([-10, -19], [-14, -23], [-9, -27], { z: 'armFront' }), arm([10, -19], [14, -23], [9, -27], { z: 'armFront' })] }),
   // the impact: buried ahead of him (its rim just shows over his crouched shoulders); the helmet bounced up
-  at(STAND, { body: [0, 8], head: [0, 6], helm: [0, -1], sh: [7, 5], st: BACK({ bury: 3 }), legs: SPLAY(-3), ground: [[-12, 11, 0]],
+  at(STAND, { body: [0, 8], head: [0, 6], helm: [0, -1], sh: [7, 1], st: BACK({ bury: 3 }), legs: SPLAY(-3), ground: [[-12, 11, 0], [-4, 10, -11]],
     arms: [arm([-10, -13], [-15, -10], [-9, -15], { z: 'armFront' }), arm([10, -13], [16, -10], [9, -15], { z: 'armFront' })] }),
-  at(STAND, { body: [0, 6], head: [0, 3], sh: [7, 5], st: BACK({ bury: 3 }), legs: SPLAY(-5), ground: [[-12, 11, 0]],
+  at(STAND, { body: [0, 6], head: [0, 3], sh: [7, 1], st: BACK({ bury: 3 }), legs: SPLAY(-5), ground: [[-12, 11, 0], [-4, 10, -11]],
     arms: [arm([-10, -15], [-14, -12], [-9, -16], { z: 'armFront' }), arm([10, -15], [14, -12], [9, -16], { z: 'armFront' })] }),
 ];
 

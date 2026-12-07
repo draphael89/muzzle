@@ -19,7 +19,9 @@
 // and in every view of both; lone pixels outside the parts that are 1 px by design (eyes, rivets, stencil marks) under 2.5 % standing
 // and 4 % posed; a planted trotter drifts at most 2 px in the world over its planted span (0.45 px a tick, 7 ticks a cel); the idle
 // trotters never move; the hurt opens on a flash cel (a lighter figure than the cel after it); the death ends lower and flatter than he
-// stood. Each of those has a planted fault that must trip it.
+// stood; the shield's rule as drawn, from the front (S): in the rest cels the plate hides at most a fifth of his body, in plant cels 2
+// and 3 at least half (the body baked without the plate; the share of those pixels the full bake shows as plate). Each of those has a
+// planted fault that must trip it.
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -322,6 +324,14 @@ function feetStill(feet) { return feet.every((f) => JSON.stringify(f) === JSON.s
 function isFlash(a, b) { return meanL(a) > meanL(b) + 0.15; }
 function endsFlat(stand, dead) { const s = boxOf(stand), d = boxOf(dead); return d.h < s.h * 0.6 && d.w > d.h; }
 function tooManyColours(b) { return lint(b).colours > 16; }
+/** the share of his body the plate hides in one pose: the body baked without the plate, against the full bake's plate parts */
+const PLATE = new Set([7, 32, 33, 37]); // bulwark/kit.js P: shield, rivet, stencil, rim
+function plateCover(drawBody, p, view) {
+  const full = drawBody(p, view), body = drawBody({ ...p, shield: null }, view); let n = 0, hid = 0;
+  for (let i = 0; i < body.ramp.length; i++) if (body.ramp[i]) { n++; if (PLATE.has(full.part[i])) hid++; }
+  return hid / (n || 1);
+}
+const restOpen = (c) => c <= 0.2, plantShut = (c) => c >= 0.5;
 /** world drift of planted trotters: cels = walk poses of one view, fwd = the view's unit step on screen, per = px a cel */
 export function plantedDrift(cels, fwd, per = 0.45 * 7) {
   let worst = 0; const n = cels.length;
@@ -359,6 +369,14 @@ function bulwarkGates(M) {
   const { DATA } = await import('./bulwark/clips.js'), FWD = { S: [0, 1], SE: [Math.SQRT1_2, Math.SQRT1_2], E: [1, 0], NE: [Math.SQRT1_2, -Math.SQRT1_2], N: [0, -1] };
   let worst = 0; for (const [v, d] of Object.entries(FWD)) { const w = plantedDrift(DATA.walk[v], d); worst = Math.max(worst, w); if (w > 1) fail(`bulwark walk ${v}: a planted trotter drifts ${w.toFixed(2)} px a cel`); }
   console.log(`bulwark walk: worst planted-trotter drift ${worst.toFixed(2)} px a cel (a span is two cels: at most ${(2 * worst).toFixed(2)} px)`);
+  // the shield's rule as drawn, from the front
+  const { drawBody } = await import('./bulwark/figure.js'), cov = (c, i) => plateCover(drawBody, DATA[c].S[i], 'S');
+  const rc = DATA.rest.S.map((_, i) => cov('rest', i)), pc = [2, 3].map((i) => cov('plant', i));
+  rc.forEach((c, i) => { if (!restOpen(c)) fail(`bulwark rest:${i} S: the plate hides ${(100 * c).toFixed(0)} % of him (at most 20 %)`); });
+  pc.forEach((c, i) => { if (!plantShut(c)) fail(`bulwark plant:${i + 2} S: the plate hides only ${(100 * c).toFixed(0)} % of him (at least 50 %)`); });
+  console.log(`bulwark from the front: the plate hides ${rc.map((c) => (100 * c).toFixed(0) + ' %').join(', ')} of him in the rest, ${pc.map((c) => (100 * c).toFixed(0) + ' %').join(', ')} in plant 2 and 3`);
+  if (restOpen(plateCover(drawBody, DATA.walk.S[0], 'S'))) fail('planted rest drawn behind the plate (the walk pose) not caught by the open-rest gate');
+  if (plantShut(plateCover(drawBody, DATA.rest.S[0], 'S'))) fail('planted open plant (the rest pose) not caught by the shut-plant gate');
   // planted faults for the Bulwark's own gates
   const fake = DATA.walk.E.map((p, c) => ({ ...p, legs: p.legs.map((l) => ({ ...l, x: l.x + (l.pl ? c * 3 : 0) })) }));
   if (!(plantedDrift(fake, FWD.E) > 1)) fail('planted sliding trotter not caught by the drift gate');
