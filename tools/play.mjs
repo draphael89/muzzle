@@ -7,6 +7,10 @@
 //       walk to the barricade and E (the fight starts); Esc pauses (no tick for 30 frames) and resumes; M mutes; a lost focus pauses; with no
 //       input Bram dies and BRAM IS DOWN shows; R starts again and a bot (tools/bots) wins: THE HOLLOW STANDS; R again, the same recorded
 //       inputs replayed, reach the sim hash a fresh load of ?seed=1&fight=1 reaches at the same tick. --prove: each plant must make it FAIL
+//   node tools/play.mjs travel [--plant no-travel|forgets|open-early] [--prove]   the two rooms as one world: the lane north is shut while the
+//       notice is up; the Hollow won, he walks north into the Timberline (its crew of five at work, the room lethal and shut); idle he dies there and
+//       R starts the Timberline again; the crew down, THE TIMBERLINE IS QUIET; south is a Hollow at peace, north again a Timberline at peace; the
+//       yard gate says it is barred. --prove: each plant must make it FAIL
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -165,6 +169,83 @@ async function loopRun(plant) {
   finally { await h.close(); }
 }
 
-const CMDS = { boot, capture, determinism, perf, loop };
+// --- the world: win the Hollow, walk north into the Timberline, lose there, retry there, clear it, walk back and north again ---
+const TRAVEL_PLANTS = {
+  // the exit event dropped by the shell: he stands in the open lane and nothing happens
+  'no-travel': `(()=>{__game.app.travel=()=>{}; return 1})()`,
+  // a won room forgotten: he walks back into the Timberline and its crew is there again
+  'forgets': `(()=>{const A=__game.app, t=A.travel; A.travel=(to)=>{A.world.cleared={}; t(to); A.world.cleared={};}; return 1})()`,
+  // the Hollow left open before its fight: his feet at the barricade leave the room with the notice still up
+  'open-early': `(()=>{__game.scene.sim.canLeave=true; return 1})()`,
+};
+/** a walker for S.auto: to each waypoint in turn (within 5 px), then on along `then`; never fires */
+const WALK_JS = (pts, then) => `(()=>{const P=${JSON.stringify(pts)}, T=${JSON.stringify(then)}; let k=0; __game.scene.auto=(sim)=>{const p=sim.player; let mx=T[0], my=T[1];
+  while (k<P.length && Math.abs(P[k][0]-p.x)<5 && Math.abs(P[k][1]-p.y)<5) k++;
+  if (k<P.length) { const dx=P[k][0]-p.x, dy=P[k][1]-p.y; mx=Math.abs(dx)<2?0:Math.sign(dx); my=Math.abs(dy)<2?0:Math.sign(dy); }
+  return {mx,my,ax:p.x+mx*60,ay:p.y-18+my*60,fire:false,swing:false,roll:false,shove:false,interact:false,fireHeld:false,swingHeld:false}; }; return 1})()`;
+async function travel() {
+  if (argv.includes('--prove')) {
+    let missed = 0;
+    for (const plant of Object.keys(TRAVEL_PLANTS)) { const r = await travelRun(plant); const ok = !r.ok; if (!ok) missed++; console.log(`plant ${plant.padEnd(12)} -> ${ok ? 'CAUGHT' : 'MISSED'}${r.why ? ': ' + r.why : ''}`); }
+    if (missed) fail(`${missed} plant(s) missed`); else console.log('PASS travel --prove: every plant caught'); return;
+  }
+  const r = await travelRun(flag.plant || null);
+  console.log(JSON.stringify(r.log));
+  if (!r.ok) fail(r.why); else console.log(`PASS travel: won the Hollow, walked north, lost and retried in the Timberline, cleared it (${r.log.clear.how}), walked back and north again`);
+}
+async function travelRun(plant) {
+  const h = await launch(), log = {}, st = (p) => p.eval('__game.state()'), J = JSON.stringify;
+  const run = async (p, n, done, what) => { for (let k = 0; k < n; k++) { await p.eval('__game.step(30)'); const s = await st(p); if (done(s)) return s; } throw new Error(what + ` (${n * 30} ticks)`); };
+  try {
+    const p = await h.open('/index.html?seed=1&paused=1'); await p.waitFor('!!(window.__game || window.__errors && window.__errors.length)');
+    // 0. before the fight the lane is shut: he walks to the barricade and stays in the Hollow
+    if (plant === 'open-early') await p.eval(TRAVEL_PLANTS[plant]);
+    await p.eval(WALK_JS([[492, 208], [492, 60]], [0, -1])); let s = await run(p, 12, (q) => q.hero.y <= 66 || q.scene !== 'hollow', 'never reached the barricade');
+    await p.eval('__game.step(60)'); s = await st(p); if (s.scene !== 'hollow') throw new Error('he left the Hollow with the notice still up (scene ' + s.scene + ')');
+    // 1. the fight, won by the careful bot
+    await p.eval(`__game.goto('hollow', { fight: true })`); await p.eval(BOT_JS);
+    s = await run(p, 120, (q) => q.banner === 'THE HOLLOW STANDS' || q.over === 'dead', 'the Hollow was neither won nor lost'); if (s.banner !== 'THE HOLLOW STANDS') throw new Error('the bot lost the Hollow');
+    log.hollow = { tick: s.tick, hp: s.hp };
+    // 2. north through the opened lane: the Timberline, its crew at work, the room shut
+    if (plant === 'no-travel' || plant === 'forgets') await p.eval(TRAVEL_PLANTS[plant]);
+    await p.eval(WALK_JS([[492, 120], [492, 60]], [0, -1]));
+    s = await run(p, 40, (q) => q.scene === 'timberline', 'he stood in the open lane and never reached the Timberline');
+    const T = await p.eval(`(()=>{const m=__game.scene.sim; return {alive:m.alive, canLeave:m.canLeave, crewLeft:m.crewLeft, safe:!!m.room.safe, mood:__game.scene.mood}})()`);
+    await p.eval('__game.step(3)'); const T2 = await p.eval(`(()=>{const m=__game.scene.sim; return {alive:m.alive, canLeave:m.canLeave, crewLeft:m.crewLeft}})()`); s = await st(p);
+    log.arrive = { tick: s.tick, hero: s.hero, fight: s.fight, ...T2, mood: T.mood };
+    if (!s.fight || T2.alive !== 5 || T2.canLeave || T.safe) throw new Error('the Timberline is not a shut, lethal room with its crew of five: ' + J({ fight: s.fight, ...T2, safe: T.safe }));
+    // 3. standing still he dies there; R starts the Timberline again, not the Hollow
+    await p.eval(`__game.scene.auto = null`);
+    s = await run(p, 130, (q) => q.banner === 'BRAM IS DOWN', 'idle in the Timberline he never went down'); log.down = { tick: s.tick };
+    await p.key('KeyR'); await p.waitFor("__game.state().tick === 0 && __game.state().banner === ''", { timeout: 3000 }); s = await st(p);
+    if (s.scene !== 'timberline' || !s.fight) throw new Error('R in the Timberline started ' + s.scene + (s.fight ? '' : ' with no fight'));
+    // 4. the crew goes down (the careful bot if it can; otherwise the tool strikes each down, and says so), the room opens and names itself
+    await p.eval(BOT_JS); let how = 'the careful bot';
+    s = await run(p, 200, (q) => q.over === 'clear' || q.over === 'dead' || q.tick >= 5400, 'the Timberline fight never ended');
+    if (s.over !== 'clear') {
+      how = 'the tool struck the crew down (the bot ' + (s.over === 'dead' ? 'died' : 'ran out of time') + ' at tick ' + s.tick + ')';
+      await p.key('KeyR'); await p.waitFor("__game.state().tick === 0", { timeout: 3000 }); await p.eval('__game.pause()'); await p.eval('__game.step(5)');
+      await p.eval(`import('/src/game/combat.js').then((C)=>{const m=__game.scene.sim; __game.scene.auto=null; for (let i=0;i<m.enemies.length;i++) if (m.enemies[i].alive && m.enemies[i].state!=='die') C.killEnemy(m, i, 0, 'blast'); return 1})`);
+      s = await run(p, 20, (q) => q.over === 'clear', 'the crew struck down, the room never cleared');
+    }
+    s = await run(p, 20, (q) => q.banner === 'THE TIMBERLINE IS QUIET', 'no victory banner in the Timberline (banner ' + s.banner + ')'); log.clear = { tick: s.tick, how };
+    // 5. back south into a Hollow at peace, and north again into a Timberline at peace
+    await p.eval(WALK_JS([[400, 340]], [0, 1])); s = await run(p, 60, (q) => q.scene === 'hollow', 'the way back never opened');
+    const Hh = await p.eval(`(()=>{const m=__game.scene.sim; return {alive:m.alive, canLeave:m.canLeave, crew:m.crewDue.length, lesson:!!__game.scene.lesson}})()`); log.back = { hero: s.hero, ...Hh };
+    if (Hh.alive || !Hh.canLeave || Hh.crew || Hh.lesson) throw new Error('the Hollow he walked back into is not at peace: ' + J(Hh));
+    await p.eval(WALK_JS([], [0, -1])); s = await run(p, 20, (q) => q.scene === 'timberline', 'he could not walk north again');
+    await p.eval('__game.step(5)'); const T3 = await p.eval(`(()=>{const m=__game.scene.sim; return {alive:m.alive, canLeave:m.canLeave, fight:m.fight.on}})()`); log.again = T3;
+    if (T3.alive || T3.fight || !T3.canLeave) throw new Error('the won Timberline was not at peace when he came back: ' + J(T3));
+    // 6. the gate north-east leads nowhere yet, and says so
+    const g = await p.eval(`(()=>{const X=__game.scene.room.exits.find((e)=>e.to==='yard'); return [X.x+X.w/2, X.y+X.h/2]})()`);
+    await p.eval(WALK_JS([[g[0] - 60, g[1]], [g[0], g[1]]], [0, 0])); s = await run(p, 80, (q) => q.banner === 'THE YARD GATE IS BARRED' || q.scene !== 'timberline', 'he never reached the yard gate'); log.gate = { hero: s.hero, banner: s.banner };
+    if (s.scene !== 'timberline') throw new Error('the yard gate led to ' + s.scene);
+    const bad = [...p.errors, ...p.warnings, ...((await p.eval('window.__errors || []').catch(() => [])) || [])]; if (bad.length) throw new Error('console: ' + bad.slice(0, 3).join(' | '));
+    return { ok: true, log };
+  } catch (e) { return { ok: false, why: e.message, log }; }
+  finally { await h.close(); }
+}
+
+const CMDS = { boot, capture, determinism, perf, loop, travel };
 if (!CMDS[cmd]) { console.error('commands: ' + Object.keys(CMDS).join(', ')); process.exit(2); }
 try { await CMDS[cmd](); } catch (e) { console.error('ERROR ' + (e.stack || e.message)); process.exitCode = 2; }

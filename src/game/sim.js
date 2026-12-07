@@ -110,7 +110,7 @@ function startFight(sim) {
   if (sim.fight.on) return false;
   const room = sim.room, bi = room.props.findIndex((q) => q.type === 'barricade'), bar = bi >= 0 ? room.props[bi] : room.spawn; // once, never per tick
   sim.fight.on = true; sim.fight.tick = sim.tick; room.safe = false; sim.canLeave = false;
-  emit(sim, 'notice_torn', bar.x, bar.y, 0, 0, 0, 0, bi);
+  if (bi >= 0) emit(sim, 'notice_torn', bar.x, bar.y, 0, 0, 0, 0, bi); /* a room with no barricade has no notice to tear: its fight just starts */
   if (sim.dummy && !sim.dummy.gone) {
     const d = sim.dummy, e = sim.enemies[d.enemy]; d.gone = true;
     if (e && e.alive && e.kind === 'dummy') { e.alive = false; e.powder = 0; e.kbT = e.kbN = 0; }

@@ -19,6 +19,7 @@ import { installDebug } from './debug.js';
 import { banner, outcomeOf } from '../ui/banner.js';
 
 const SCENES = { lab: (o) => createLab(o), hollow: (o) => createHollow(o), timberline: (o) => createTimberline(o) };
+const BARRED = 'THE YARD GATE IS BARRED'; // the Timberline's north-east gate: the Authority's yard is not built
 
 export function boot(canvas, q, errors) {
   const seed = (Number(q.get('seed')) | 0) || 1, paused = q.get('paused') === '1', stress = q.get('stress') === '1', first = q.get('scene') || 'hollow', mute = q.get('mute') === '1', fight = q.get('fight') === '1';
@@ -42,27 +43,39 @@ export function boot(canvas, q, errors) {
       I.fire = s.fire; I.swing = s.swing; I.roll = s.roll; I.shove = s.shove; I.interact = s.interact; I.fireHeld = s.fireHeld; I.swingHeld = s.swingHeld;
       I.pointer = input.mouse.inside || s.ax !== S.hero.x || s.ay !== S.hero.y - 18; // false: nothing points anywhere (keys only), the scene aims along the walk
       S.step(I, v); input.tick(); AIM.x = I.ax; AIM.y = I.ay; app.cam.step(S.hero, I.pointer ? AIM : null, S.shake || null, false, S.hero); // aim look-ahead 28 px (addendum 3.2); with no pointer the aim is the body, so no look
+      /* last in the step (the scene changes under it): a won room is remembered, and his feet in an open exit that leads to a room that exists take him there */
+      if (S.sim) { if (S.sim.over === 'clear') app.world.cleared[app.sceneName] = true; const ev = S.sim.events; for (let i = 0; i < ev.length; i++) if (ev[i].type === 'exit' && SCENES[ev[i].k]) { app.travel(ev[i].k); break; } }
+    },
+    /** through an exit: the next room, at peace if it is already won, its fight on if not. Held keys carry over (he walks in) */
+    travel(to) {
+      const from = app.sceneName; if (to === 'hollow') app.world.cleared.hollow = true; // the only way back into the Hollow is its opened barricade
+      const won = !!app.world.cleared[to]; app.goto(to, { from, cleared: won, fight: !won }); app.outcome.on = app.outcome.gone = false;
     },
     draw(alpha) { const S = app.scene, h = S.hero; her.x = h.px + (h.x - h.px) * alpha; her.y = h.py + (h.y - h.py) * alpha; S.cam = app.cam.at(alpha, 1, her); D.draw(S, alpha); if (S.sim) audio.frame(S.sim, S.sim.player); if (!marks.frame) marks.frame = performance.now(); },
     // --- the player's holds and keys ---
     hold: { tool: paused, player: false }, muted: mute, banner: '', outcome: { on: false, gone: false, x: 0, y: 0 },
+    world: { cleared: {} }, // which rooms are won: a won room is entered at peace, its crew gone and its ways out open (R in it fights it again)
     /** who: 'player' (with the banner) | 'tool' (silent). Either one stops the loop */
     setHold(who, on) { app.hold[who] = !!on; loop.paused = app.hold.tool || app.hold.player; audio.mute(app.muted || app.hold.player); },
     setMute(on) { app.muted = !!on; audio.mute(app.muted || app.hold.player); },
-    /** the fight again on the same seed, the notice already torn: exactly a fresh load of ?seed=N&fight=1 */
-    retry() { input.clear(); app.goto('hollow', { fight: true }); app.outcome.on = app.outcome.gone = false; app.setHold('player', false); },
+    /** the fight of the room he is in, again, on the same seed (in the Hollow: the notice already torn, exactly a fresh load of ?seed=N&fight=1) */
+    retry() { const name = app.scene && app.scene.sim ? app.sceneName : 'hollow'; input.clear(); app.world.cleared[name] = false; app.goto(name, { fight: true }); app.outcome.on = app.outcome.gone = false; app.setHold('player', false); },
     /** once per frame, paused or not, before any step: the keys that are not the game's */
     frame() {
       const S = app.scene, game = !!(S && S.sim), out = game && S.banners !== false ? outcomeOf(S.sim, app.outcome) : '';
       if (input.take('pause') && game) app.setHold('player', !app.hold.player);
       if (input.take('mute')) app.setMute(!app.muted);
       if (input.take('retry') && game && (app.hold.player || out)) { app.retry(); return; }
-      app.banner = app.hold.player ? 'PAUSED' : out === 'down' ? 'BRAM IS DOWN' : out === 'stands' ? 'THE HOLLOW STANDS' : '';
+      const X = game && S.sim.exitIn >= 0 ? S.room.exits[S.sim.exitIn] : null; // his feet in an open exit that leads nowhere yet: the gate says so
+      app.banner = app.hold.player ? 'PAUSED' : out === 'down' ? 'BRAM IS DOWN' : out === 'stands' ? (S.winText || 'THE HOLLOW STANDS') : X && !SCENES[X.to] ? BARRED : '';
+      app.won = out === 'stands';
     },
     /** drawn over the HUD (draw.js onShell): the pause banner, the outcome banners. Never under the tools' hold alone */
     shellUi(ui) {
       if (!app.banner) return;
       if (app.banner === 'PAUSED') banner(ui, 'PAUSED', [[['key', 'ESC'], ['word', 'RESUME']], [['key', 'R'], ['word', 'START AGAIN']], [['key', 'M'], ['word', app.muted ? 'SOUND OFF' : 'SOUND ON']]]);
+      else if (app.banner === BARRED) banner(ui, BARRED, [[['word', 'THE ROAD ON IS STILL TO COME']]]);
+      else if (app.won && app.scene.winHint) banner(ui, app.banner, [[['word', app.scene.winHint]], [['key', 'R'], ['word', 'AGAIN']]]);
       else banner(ui, app.banner, [[['key', 'R'], ['word', 'AGAIN']]]);
     },
   };
