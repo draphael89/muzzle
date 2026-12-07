@@ -460,7 +460,7 @@ The blunderbuss shot: it has to read in its first three ticks, and its smoke has
 - **Casing**: one a shot, thrown across the aim and slightly back. A typed 3x2 cel in brass 7 and 4, turning in the air. It bounces twice by tick 16, then lies in a ring of 96 per room, cleared on a room change.
 - **Muzzle smoke**: 2 puffs (`GUN_PUFF`, 9 px wide at most, smoke 6 and 4) drifting off the line of fire on opposite sides. Two-lobed, then parted, then commas. Gone by tick 22.
 - **Hanging powder cloud** (the sim's zone): 6–10 small separate `ZONE_PUFF` cels (5, 8 or 11 px), most on the rim and one or two inside. Sized so they cover 35% of the disc or less (24% measured). Each bobs 1 px on its own clock. None is drawn over Bram's body box. They appear one by one and drop out one by one in the last 30 ticks.
-- **dry**: one 3x2 click puff (`DRY_PUFF`), about a tenth of a shot's smoke.
+- **dry**: one 3x2 click puff (`DRY_PUFF`), held 8 ticks: clearly smaller than a shot's two puffs of up to 9 px.
 
 ### Checks added (`node tools/fx-sheet.mjs --check`, exit 0; nothing loosened)
 
@@ -480,12 +480,13 @@ The blunderbuss shot: it has to read in its first three ticks, and its smoke has
 6. That fit was too strict, so the zones shrank to specks. Now the size comes from the radius first, and the rim count drops before the size does.
 7. The cloud end drops out puff by puff, which is clean. At 22.5° the upper prong joined the lens into one slab.
 8. 22.5° row 3 opened so the prong stands apart. Real frames: frame t and frame t+1 showed the same full fan, so frame 0 was not the single brightest.
-9. Holds changed from 2/2/2 to 1/2/3. Frame 0 is now the only full white fan, and the light drops with it. Powder blast and boar slam: nothing of mine covers Bram or a magenta shot.
-10. Dry-click sheet: tiny, and ends cleanly. Zoom on an early shot: the seven pellets fly abreast, so their tails knit into a lattice with the heads in a white bar. Heads now draw after all tails, and the tails are a step darker.
+9. Holds changed from 2/2/2 to 1/2/3. Frame 0 is now the only full white fan, and the light drops with it. Powder blast: nothing of mine covers Bram or a magenta shot.
+10. Dry-click sheet: tiny, and ends cleanly. Zoom on an early shot: the seven pellets fly abreast, so their tails knit into a lattice with the heads in a white bar. Heads now draw after all tails, and the tails are a step darker (looked at on the p9 recording; re-recorded as p10).
+11. Look only, on the p10 recording. Opened all four named moments (1-shot-and-kill, 13-shot-plain, 3-powder-blast, 6-boar-slam) and my four. (1) Frame 0 is the biggest and brightest wherever Bram fires. The white blobs at t+1..t+4 are the renderer's enemy hit flash, and the crescent in the boar slam is the slam's own. (2) Nothing of mine covers Bram, and `drawHostile` runs after `drawMuzzles`, so a magenta shot is always drawn over the flash. (3) Everything of mine ends cleanly. The hollow rings by the tank are round 4's blast cloud. (4) Counted near-white pieces in the raw frames of the first shot: the 7 heads touch as 3 blobs at t+3 and 6 pieces at t+4, and are 7 separate heads from t+5. The sim flies them under 2 px apart at first, and fx cannot change that.
 
 ### Weak spots
 
-- **Pellets fired abreast still read as a small grid or bar** at t+3 and t+4 when all seven fly close together (a short-range shot down-right). The heads stay on top now, but seven tails 1–2 px apart still knit.
+- **"All 7 visible" does not hold for the first ticks.** The sim spawns the seven pellets under 2 px apart, so their 2x2 heads touch: 3 pieces at t+3 and 6 at t+4 in the seed-21 first shot, and 7 separate from t+5. Together they read as a small white bar with a knitted grid of tails behind it. Separating them would mean changing the sim's spread, which is not allowed here.
 - **The 22.5° flash** is the weakest direction. Its upper prong lies nearly flat along the lens, so it reads as a lens and a bar rather than a fan. Only 16 typed directions cover 32 slots, so the flash can be up to 11° off the aim.
 - **The flame fringe runs all round the white**, which can read as an outline at 3x. At 1x it reads as heat.
 - **Aiming north**, the flash sits over Bram's head for its first ticks (the white tick and the split prongs).
